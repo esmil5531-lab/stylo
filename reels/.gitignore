@@ -1,0 +1,11 @@
+# بيئة Python والملفات المؤقتة
+.venv/
+.work/
+__pycache__/
+# المحتوى: الفيديوهات الخام والريلز الناتجة والموسيقى لا تُرفع إلى المستودع
+raw_videos/*
+!raw_videos/.gitkeep
+final_reels/*
+!final_reels/.gitkeep
+assets/music/*
+!assets/music/README.md

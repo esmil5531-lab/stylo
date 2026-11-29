@@ -58,6 +58,7 @@ Brand constants live in `mobile/src/constants/brand.ts`. Never hard-code the nam
 ├── database/
 │   ├── migrations/            ← numbered, forward-only SQL (0001_init.sql, 0002_…)
 │   └── seeds/                 ← dev-only data (never run in production)
+├── reels/                     ← marketing tool «مصنع الريلز»: raw_videos/ → final_reels/ (see reels/README.md)
 └── mobile/                    ← Expo app (see mobile/README.md and mobile/AGENTS.md)
     └── src/
         ├── app/               ← Expo Router routes ONLY ((tabs)/, product/[id], look/[id], …)
@@ -273,6 +274,13 @@ npm run install:all && npm run db:reset && npm run build && npm start
 
 # Every new version: git pull → npm run setup (install + db:migrate + build) → npm start → npm run check:site
 ```
+
+## 8b. Reels factory («مصنع الريلز», `reels/`)
+
+- Standalone marketing tool, not part of the app/API/CI: `npm run reels:setup` once, then `npm run make-reels` turns `reels/raw_videos/*` into 9:16 reels in `reels/final_reels/` (suggest → `plan.json` → produce; `--plan` to produce an edited plan). Full guide: `reels/README.md`.
+- Pipeline: faster-whisper word timestamps (`python/transcribe.py`) → clip scoring (`scripts/lib/select.mjs`) → FFmpeg cut → auto-editor silence cut → highpass/afftdn/two-pass loudnorm (−14 LUFS) → re-transcribe the cut clip → OpenCV face track (`python/facetrack.py`, needs OpenCV **4**: v5 dropped the haarcascades) → Remotion template (`src/`, rendered programmatically, one bundle per run).
+- Python lives in `reels/.venv` (`requirements.txt`). Remotion packages are pinned to one exact version together. Fonts are local only (brand IBM Plex Sans Arabic from `brand/fonts`, or `@fontsource/cairo`) — renders never fetch fonts.
+- Visual defaults follow the brand (`reels.config.json` → `style`: navy hook card, teal highlighted word). Raw videos, outputs and music are never committed (`reels/.gitignore`); music must be licensed for commercial use. Run `npm test` and `npm run typecheck` in `reels/` after changes.
 
 ## 9. Not built yet (next steps)
 

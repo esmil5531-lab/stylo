@@ -1,0 +1,27 @@
+{
+  "name": "stylo-reels",
+  "private": true,
+  "description": "مصنع الريلز — يحوّل الفيديوهات الخام إلى Reels 9:16 جاهزة للنشر",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "make-reels": "node scripts/make-reels.mjs",
+    "suggest": "node scripts/make-reels.mjs --plan-only",
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/lib/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/cairo": "5.2.7",
+    "@remotion/bundler": "4.0.541",
+    "@remotion/cli": "4.0.541",
+    "@remotion/renderer": "4.0.541",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.541"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  }
+}

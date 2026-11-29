@@ -1,0 +1,23 @@
+{
+  "clips": { "minSeconds": 30, "maxSeconds": 60, "perVideo": 3 },
+  "whisper": { "model": "auto", "language": "ar", "device": "auto" },
+  "silence": { "threshold": 0.04, "margin": "0.15s", "minCut": "0.3s" },
+  "audio": { "loudness": -14, "truePeak": -1.5, "lra": 11, "denoise": true },
+  "hook": { "seconds": 3, "maxWords": 7 },
+  "captions": { "maxWords": 4, "minWords": 3 },
+  "zoom": { "every": 4, "levels": [1.0, 1.12, 1.0, 1.18] },
+  "music": { "volume": 0.18, "duckedVolume": 0.05 },
+  "style": {
+    "font": "brand",
+    "textColor": "#FFFFFF",
+    "highlightColor": "#355E5A",
+    "highlightTextColor": "#FFFFFF",
+    "hookBackground": "rgba(11, 31, 46, 0.92)",
+    "hookTextColor": "#F8F6F1",
+    "hookAccent": "#355E5A",
+    "captionY": 0.66,
+    "captionFontSize": 76,
+    "hookFontSize": 62
+  },
+  "render": { "fps": 30, "crf": 18, "concurrency": null, "browserExecutable": null }
+}

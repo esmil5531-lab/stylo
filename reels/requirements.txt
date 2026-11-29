@@ -1,0 +1,6 @@
+# مصنع الريلز — أدوات Python (تُثبَّت في reels/.venv عبر: npm run setup)
+faster-whisper==1.2.1
+auto-editor==31.11.0
+# OpenCV 4: يحمل نماذج كشف الوجوه (haarcascades) التي حذفها الإصدار 5
+opencv-python-headless>=4.10,<5
+numpy>=1.26
