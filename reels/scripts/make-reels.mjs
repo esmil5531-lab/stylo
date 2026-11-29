@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// مصنع الريلز: raw_videos/ → final_reels/
+// مصنع الريلز — يقرأ من مجلد الإدخال وينتج الريلز في مجلد الإخراج (محلياً بالكامل، بدون أي رفع).
 //
-//   npm run make-reels                       يقترح أقوى المقاطع وينتجها كلها
-//   npm run make-reels -- --plan-only        يكتب الاقتراحات في final_reels/plan.json فقط (للمراجعة والتعديل)
-//   npm run make-reels -- --plan final_reels/plan.json   ينتج من خطة معدّلة يدوياً
-//   خيارات: --count 2  --only <اسم الملف>  --model medium  --no-music  --font cairo  --force
+//   npm run make-reels                 يحلّل كل الفيديوهات وينتج ريلاً واحداً: الأقوى الذي لم يُنتج بعد
+//   npm run make-reels -- --all        ينتج كل المقاطع المقترحة التي لم تُنتج بعد
+//   npm run make-reels -- --plan-only  الاقتراحات فقط → plan.json (للمراجعة والتعديل)
+//   npm run make-reels -- --plan plan.json   ينتج المقاطع المفعّلة في خطة معدّلة يدوياً
+//   npm run folders                    يعرض مجلدَي الإدخال والإخراج اللذين وجدهما على سطح المكتب
+//   خيارات: --profile ly-mobile|stylo  --input <مسار>  --output <مسار>  --count 2  --only <اسم>
+//           --model medium  --font cairo|brand  --no-music  --force  --clean
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,20 +16,28 @@ import { suggestClips } from './lib/select.mjs';
 import { buildCaptionPages, speechIntervals } from './lib/captions.mjs';
 import { cropPath, zoomKeyframes } from './lib/crop.mjs';
 import { ROOT, run, venvBin, probe, which, findBrowser } from './lib/proc.mjs';
+import { desktopCandidates, findDesktopFolders } from './lib/desktop.mjs';
+import { classifyTopic, detectModel, detectCallouts, phoneHook, postCaption } from './lib/phone.mjs';
+import { normaliseArabic } from './lib/arabic.mjs';
 import { toSrt } from './lib/srt.mjs';
 
 const VIDEO_EXT = new Set(['.mp4', '.mov', '.mkv', '.m4v', '.webm', '.avi']);
 const MUSIC_EXT = new Set(['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.flac']);
-const RAW = path.join(ROOT, 'raw_videos');
-const OUT = path.join(ROOT, 'final_reels');
 const WORK = path.join(ROOT, '.work');
 const PUBLIC = path.join(WORK, 'public');
 const MUSIC = path.join(ROOT, 'assets', 'music');
+const PLAN_FILE = path.join(ROOT, 'plan.json');
+const PRODUCED_FILE = path.join(WORK, 'produced.json');
 
 const { values: args } = parseArgs({
   options: {
     'plan-only': { type: 'boolean', default: false },
     plan: { type: 'string' },
+    all: { type: 'boolean', default: false },
+    folders: { type: 'boolean', default: false },
+    profile: { type: 'string' },
+    input: { type: 'string' },
+    output: { type: 'string' },
     count: { type: 'string' },
     only: { type: 'string' },
     model: { type: 'string' },
@@ -40,10 +51,19 @@ const { values: args } = parseArgs({
 const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'reels.config.json'), 'utf8'));
 if (args.count) config.clips.perVideo = Number(args.count);
 if (args.model) config.whisper.model = args.model;
-if (args.font) config.style.font = args.font;
+const profileName = args.profile ?? config.profile ?? 'ly-mobile';
+const profile = JSON.parse(fs.readFileSync(path.join(ROOT, 'profiles', `${profileName}.json`), 'utf8'));
+const font = args.font ?? profile.font ?? config.style.font ?? 'cairo';
 
 const log = (...m) => console.log('\u001b[36m[reels]\u001b[0m', ...m);
 const step = (id, msg) => console.log(`\u001b[33m  ↳ ${id}\u001b[0m ${msg}`);
+const fail = (msg) => {
+  console.error(`\u001b[31m✗\u001b[0m ${msg}`);
+  process.exit(1);
+};
+
+let IN;
+let OUT;
 
 async function main() {
   if (args.clean) {
@@ -51,31 +71,41 @@ async function main() {
     log('حُذفت الملفات المؤقتة (.work).');
     return;
   }
+  ({ input: IN, output: OUT } = resolveFolders());
+  log(`الإدخال:  ${IN}`);
+  log(`الإخراج:  ${OUT}`);
+  log(`الملف الشخصي: ${profile.name}`);
+  if (args.folders) return;
+
   await checkTools();
-  for (const d of [RAW, OUT, WORK, PUBLIC, MUSIC]) fs.mkdirSync(d, { recursive: true });
+  for (const d of [WORK, PUBLIC, MUSIC]) fs.mkdirSync(d, { recursive: true });
 
-  let plan;
+  let clips;
   if (args.plan) {
-    plan = JSON.parse(fs.readFileSync(path.resolve(args.plan), 'utf8'));
-    log(`الخطة من ${args.plan}: ${plan.clips.filter((c) => c.enabled !== false).length} مقطع مفعّل.`);
+    const plan = JSON.parse(fs.readFileSync(path.resolve(args.plan), 'utf8'));
+    clips = plan.clips.filter((c) => c.enabled !== false);
+    log(`الخطة من ${args.plan}: ${clips.length} مقطع مفعّل.`);
   } else {
-    plan = await buildPlan();
-    const planFile = path.join(OUT, 'plan.json');
-    fs.writeFileSync(planFile, JSON.stringify(plan, null, 2));
+    const plan = await buildPlan();
+    fs.writeFileSync(PLAN_FILE, JSON.stringify(plan, null, 2));
     printPlan(plan);
-    log(`الخطة محفوظة في ${path.relative(process.cwd(), planFile)} — عدّلي العنوان أو التوقيت أو enabled ثم: npm run make-reels -- --plan final_reels/plan.json`);
-    if (args['plan-only']) return;
-  }
-
-  const clips = plan.clips.filter((c) => c.enabled !== false);
-  if (!clips.length) {
-    log('لا توجد مقاطع للإنتاج.');
-    return;
+    if (args['plan-only']) {
+      log(`الخطة في ${PLAN_FILE}`);
+      log('عدّل hookTitle أو start/end أو enabled ثم: npm run make-reels -- --plan plan.json');
+      return;
+    }
+    const pending = plan.clips.filter((c) => !c.produced).sort((a, b) => b.score - a.score);
+    clips = args.all ? pending : pending.slice(0, 1);
+    if (!clips.length) {
+      log('كل المقاطع المقترحة أُنتجت من قبل. أضف فيديوهات جديدة إلى مجلد الإدخال، أو استخدم --force لإعادة الإنتاج.');
+      return;
+    }
+    if (!args.all) log(`إنتاج ريل واحد أولاً (الأقوى): ${clips[0].id}`);
   }
 
   prepareFonts();
   const music = listMusic();
-  if (!music.length && !args['no-music']) log('لا توجد موسيقى في assets/music — ستُنتج الريلز بدون موسيقى خلفية.');
+  if (!music.length && !args['no-music']) log('لا توجد موسيقى في assets/music — سيُنتج الريل بدون موسيقى خلفية.');
 
   const jobs = [];
   for (const [i, clip] of clips.entries()) {
@@ -87,6 +117,46 @@ async function main() {
   }
   if (!jobs.length) process.exit(1);
   await renderAll(jobs);
+
+  if (!args.all && !args.plan) {
+    const left = JSON.parse(fs.readFileSync(PLAN_FILE, 'utf8')).clips.filter((c) => !c.produced && !isProduced(c)).length;
+    if (left) log(`بقي ${left} مقطع مقترح — شغّل الأمر مرة أخرى للريل التالي، أو: npm run make-reels -- --all`);
+  }
+}
+
+// ───────────────────────── المجلدات ─────────────────────────
+
+function resolveFolders() {
+  const spec = {
+    input: args.input ?? process.env.REELS_INPUT ?? config.folders?.input ?? 'raw_videos',
+    output: args.output ?? process.env.REELS_OUTPUT ?? config.folders?.output ?? 'final_reels',
+  };
+  const wantedOnDesktop = Object.fromEntries(
+    Object.entries(spec).filter(([, s]) => s && typeof s === 'object' && s.desktop).map(([k, s]) => [k, s.desktop]),
+  );
+  const result = {};
+  if (Object.keys(wantedOnDesktop).length) {
+    const candidates = desktopCandidates();
+    const found = findDesktopFolders(candidates, wantedOnDesktop);
+    if (!found.ok) {
+      const lines = [`لم يُعثر على ${found.missing.map((k) => `«${wantedOnDesktop[k]}»`).join(' و ')} على سطح المكتب.`];
+      lines.push(`بحثت في: ${found.searched.length ? found.searched.join(' | ') : candidates.join(' | ')}`);
+      for (const n of found.nearMisses) {
+        lines.push(`يوجد مجلد قريب الاسم: «${n.found}» (${n.reason}) — أعد تسميته إلى «${n.wanted}» بالضبط.`);
+      }
+      lines.push('أو حدّد المسار مباشرة: npm run make-reels -- --input "<مسار>" --output "<مسار>"');
+      fail(lines.join('\n  '));
+    }
+    Object.assign(result, found.folders);
+  }
+  for (const [k, s] of Object.entries(spec)) {
+    if (result[k]) continue;
+    const p = path.resolve(ROOT, String(s));
+    if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) fail(`المجلد غير موجود: ${p}`);
+    result[k] = p;
+  }
+  if (path.resolve(result.input) === path.resolve(result.output)) fail('مجلد الإدخال والإخراج هما نفس المجلد.');
+  return result;
 }
 
 // ───────────────────────── أدوات ─────────────────────────
@@ -98,10 +168,7 @@ async function checkTools() {
   if (!venvBin('python') && !venvBin('python3')) missing.push('Python venv (.venv)');
   if (!venvBin('auto-editor')) missing.push('auto-editor');
   if (!fs.existsSync(path.join(ROOT, 'node_modules', 'remotion'))) missing.push('node_modules (Remotion)');
-  if (missing.length) {
-    console.error(`ناقص: ${missing.join('، ')}\nشغّلي أولاً: npm run setup`);
-    process.exit(1);
-  }
+  if (missing.length) fail(`ناقص: ${missing.join('، ')}\n  شغّل أولاً: npm install ثم npm run setup`);
 }
 
 const python = () => venvBin('python') ?? venvBin('python3');
@@ -112,6 +179,19 @@ function slugFor(file) {
   const hash = crypto.createHash('sha1').update(base).digest('hex').slice(0, 6);
   return ascii ? `${ascii}-${hash}` : `video-${hash}`;
 }
+
+const clipKey = (c) => `${c.source}|${c.start}|${c.end}`;
+function readProduced() {
+  try {
+    return JSON.parse(fs.readFileSync(PRODUCED_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+const isProduced = (c) => {
+  const p = readProduced()[clipKey(c)];
+  return !!p && fs.existsSync(p);
+};
 
 async function transcribe(input, output) {
   const w = config.whisper;
@@ -136,23 +216,49 @@ async function transcribeCached(file, dir) {
   return tr;
 }
 
+/** دمج عميق بسيط للإعدادات (الكائنات تُدمج، القيم والمصفوفات تُستبدل). */
+function merge(base, ...over) {
+  const out = structuredClone(base);
+  for (const o of over) {
+    if (!o) continue;
+    for (const [k, v] of Object.entries(o)) {
+      if (v === undefined) continue;
+      out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' ? merge(out[k], v) : v;
+    }
+  }
+  return out;
+}
+
+const relevanceWords = (profile.relevanceWords ?? []).map(normaliseArabic);
+function relevance(text) {
+  if (!relevanceWords.length) return 0;
+  const t = ` ${normaliseArabic(text)} `;
+  return Math.min(1, relevanceWords.filter((w) => t.includes(w)).length / 5);
+}
+
 // ───────────────────────── 1) الاقتراح ─────────────────────────
 
 async function buildPlan() {
-  let files = fs.readdirSync(RAW).filter((f) => VIDEO_EXT.has(path.extname(f).toLowerCase())).sort();
+  let files = fs.readdirSync(IN).filter((f) => VIDEO_EXT.has(path.extname(f).toLowerCase()) && !f.startsWith('.')).sort();
   if (args.only) files = files.filter((f) => f === args.only || f.includes(args.only));
   if (!files.length) {
-    log(`لا توجد فيديوهات في ${path.relative(process.cwd(), RAW) || RAW} (${[...VIDEO_EXT].join(' ')}).`);
+    log(`لا توجد فيديوهات في ${IN} (${[...VIDEO_EXT].join(' ')}).`);
     process.exit(0);
   }
   const clips = [];
   for (const file of files) {
-    const full = path.join(RAW, file);
+    const full = path.join(IN, file);
     const slug = slugFor(file);
     const dir = path.join(WORK, slug);
     fs.mkdirSync(dir, { recursive: true });
-    const info = await probe(full);
-    log(`${file} — ${info.width}×${info.height}, ${info.duration.toFixed(1)} ث`);
+    let info;
+    try {
+      info = await probe(full);
+    } catch (e) {
+      log(`تخطّي ${file}: لا يمكن قراءته (${e.message.split('\n')[0]}).`);
+      continue;
+    }
+    log(`${file} — ${info.width}×${info.height}، ${info.duration.toFixed(1)} ث`);
     if (!info.hasAudio || !info.hasVideo) {
       log(`  تخطّي: ${!info.hasAudio ? 'لا يوجد صوت' : 'لا يوجد فيديو'}.`);
       continue;
@@ -163,31 +269,47 @@ async function buildPlan() {
       minSeconds: config.clips.minSeconds,
       maxSeconds: config.clips.maxSeconds,
       count: config.clips.perVideo,
+      hookWords: profile.hookWords,
+      bonus: relevance,
     });
     if (!picks.length) log('  لم يُعثر على كلام كافٍ لريل.');
-    picks.forEach((p, i) =>
-      clips.push({
-        id: `${slug}-${i + 1}`,
+    picks.forEach((p, i) => {
+      const id = `${slug}-${i + 1}`;
+      const { key: topicKey } = classifyTopic(p.text, profile.topics, profile.defaultTopic);
+      const topic = profile.topics[topicKey] ?? Object.values(profile.topics)[0];
+      const model = detectModel(p.text);
+      const seed = parseInt(crypto.createHash('sha1').update(id).digest('hex').slice(0, 6), 16);
+      const hook = phoneHook({ segments: p.segments, topic, model, hookWords: profile.hookWords, maxWords: config.hook.maxWords, seed });
+      const clip = {
+        id,
         source: file,
         enabled: true,
         start: p.start,
         end: p.end,
         estimatedSeconds: p.estimatedSeconds,
         score: p.score,
-        hookTitle: p.hookTitle,
+        topic: topicKey,
+        topicLabel: topic.label ?? null,
+        editing: topic.editing ?? null,
+        model,
+        hookTitle: hook.text,
+        hookSource: hook.source,
         text: p.text,
         breakdown: p.breakdown,
-      }),
-    );
+      };
+      clip.produced = isProduced(clip) && !args.force;
+      clips.push(clip);
+    });
   }
-  return { createdAt: new Date().toISOString(), clips };
+  return { createdAt: new Date().toISOString(), profile: profileName, input: IN, output: OUT, clips };
 }
 
 function printPlan(plan) {
   log(`المقترح: ${plan.clips.length} ريل`);
-  for (const c of plan.clips) {
+  for (const c of [...plan.clips].sort((a, b) => b.score - a.score)) {
     console.log(
-      `  • ${c.id}  [${fmtTime(c.start)} → ${fmtTime(c.end)}] ≈${Math.round(c.estimatedSeconds)} ث  درجة ${c.score.toFixed(2)}\n    «${c.hookTitle}»`,
+      `  ${c.produced ? '✓' : '•'} ${c.id}  [${fmtTime(c.start)} → ${fmtTime(c.end)}] ≈${Math.round(c.estimatedSeconds)} ث  درجة ${c.score.toFixed(2)}` +
+        `  ${c.topicLabel ? `«${c.topicLabel}»` : ''}${c.model ? ` · ${c.model}` : ''}\n    العنوان: «${c.hookTitle}»${c.editing ? `\n    الأسلوب: ${c.editing}` : ''}`,
     );
   }
 }
@@ -196,14 +318,25 @@ const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSt
 
 // ───────────────────────── 2) تجهيز المقطع ─────────────────────────
 
+function settingsFor(clip) {
+  const topic = profile.topics[clip.topic] ?? {};
+  const base = merge(config, { style: profile.style });
+  const eff = merge(base, { style: topic.style, zoom: topic.zoom, music: topic.music, captions: topic.captions, silence: topic.silence });
+  eff.style.font = font;
+  return { eff, topic };
+}
+
 async function prepareClip(clip, musicFile) {
-  const src = path.join(RAW, clip.source);
+  const src = path.join(IN, clip.source);
+  if (!fs.existsSync(src)) throw new Error(`الملف غير موجود: ${src}`);
   const slug = slugFor(clip.source);
   const tmp = path.join(WORK, slug, clip.id);
   const pub = path.join(PUBLIC, 'jobs', clip.id);
   fs.mkdirSync(tmp, { recursive: true });
   fs.mkdirSync(pub, { recursive: true });
-  const fps = config.render.fps;
+  const { eff, topic } = settingsFor(clip);
+  const fps = eff.render.fps;
+  if (clip.editing) step(clip.id, `الأسلوب: «${clip.topicLabel}» — ${clip.editing}`);
 
   // أ) القص الدقيق (هامش صغير قبل وبعد حتى لا تُبتر الكلمات)
   step(clip.id, `قص ${fmtTime(clip.start)} → ${fmtTime(clip.end)}`);
@@ -218,7 +351,7 @@ async function prepareClip(clip, musicFile) {
   // ب) حذف الصمت (auto-editor) لإيقاع سريع
   step(clip.id, 'حذف فترات الصمت (auto-editor)…');
   const edited = path.join(tmp, 'edited.mkv');
-  const s = config.silence;
+  const s = eff.silence;
   await run(venvBin('auto-editor'), [
     cut, '-o', edited, '--edit', `audio:threshold=${s.threshold}`, '--margin', s.margin,
     '--smooth', `${s.minCut},0.1s`, '-c:v', 'libx264', '-crf', '14', '-c:a', 'pcm_s16le', '--no-open', '--progress', 'none',
@@ -226,7 +359,7 @@ async function prepareClip(clip, musicFile) {
 
   // ج) تنقية الصوت + loudnorm بمرورين (قياس ثم تطبيق خطي)
   step(clip.id, 'تنقية الصوت وتوحيد مستواه (loudnorm)…');
-  const a = config.audio;
+  const a = eff.audio;
   const pre = ['highpass=f=80', 'lowpass=f=14000', ...(a.denoise ? ['afftdn=nf=-25'] : [])].join(',');
   const target = `I=${a.loudness}:TP=${a.truePeak}:LRA=${a.lra}`;
   const { stderr } = await run('ffmpeg', ['-hide_banner', '-i', edited, '-af', `${pre},loudnorm=${target}:print_format=json`, '-f', 'null', '-'], { capture: true });
@@ -261,43 +394,39 @@ async function prepareClip(clip, musicFile) {
     musicSrc = name;
   }
 
-  const pages = buildCaptionPages(words, config.captions);
+  const pages = buildCaptionPages(words, eff.captions);
+  const callouts = detectCallouts(words);
   const props = {
     fps,
     durationInFrames: Math.max(1, Math.floor(info.duration * fps)),
     video: { src: `jobs/${clip.id}/clip.mp4`, width: info.width, height: info.height },
     captions: pages,
-    hook: { text: clip.hookTitle, seconds: config.hook.seconds },
+    hook: { text: clip.hookTitle, seconds: eff.hook.seconds },
     crop: cropPath(track),
     faceY,
-    zoom: zoomKeyframes(info.duration, pages.map((p) => p.start), config.zoom),
-    music: { src: musicSrc, volume: config.music.volume, duckedVolume: config.music.duckedVolume },
+    zoom: zoomKeyframes(info.duration, pages.map((p) => p.start), eff.zoom),
+    music: { src: musicSrc, volume: eff.music.volume, duckedVolume: eff.music.duckedVolume },
     speech: speechIntervals(words),
-    style: config.style,
+    style: eff.style,
+    topic: topic.label ? { label: topic.label } : null,
+    callouts,
+    watermark: profile.watermark ?? null,
   };
   fs.writeFileSync(path.join(tmp, 'props.json'), JSON.stringify(props));
-  return { clip, props, words, duration: info.duration };
+  return { clip, props, words, duration: info.duration, topic, tmp };
 }
 
 function prepareFonts() {
   const dest = path.join(PUBLIC, 'fonts');
   fs.mkdirSync(dest, { recursive: true });
   const sources = [
-    // خط هوية ستايلو من brand/fonts في المستودع
-    ...['IBMPlexSansArabic_700Bold.ttf', 'IBMPlexSansArabic_600SemiBold.ttf'].map((f) => path.resolve(ROOT, '..', 'brand', 'fonts', f)),
+    ...['IBMPlexSansArabic_700Bold.ttf', 'IBMPlexSansArabic_600SemiBold.ttf'].map((f) => path.join(ROOT, 'assets', 'fonts', f)),
     ...['cairo-arabic-700-normal.woff2', 'cairo-arabic-800-normal.woff2'].map((f) => path.join(ROOT, 'node_modules', '@fontsource', 'cairo', 'files', f)),
   ];
   for (const from of sources) {
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dest, path.basename(from)));
   }
-  if (config.style.font === 'brand' && !fs.existsSync(path.join(dest, 'IBMPlexSansArabic_700Bold.ttf'))) {
-    log('لم يُعثر على خط الهوية (brand/fonts) — سيُستخدم خط Cairo.');
-    config.style.font = 'cairo';
-  }
-  if (!['brand', 'cairo'].includes(config.style.font)) {
-    log(`خط غير معروف «${config.style.font}» — الخيارات: brand أو cairo. سيُستخدم brand.`);
-    config.style.font = 'brand';
-  }
+  if (!['brand', 'cairo'].includes(font)) fail(`خط غير معروف «${font}» — الخيارات: cairo أو brand.`);
 }
 
 function listMusic() {
@@ -309,21 +438,41 @@ function listMusic() {
     .map((f) => path.join(MUSIC, f));
 }
 
-// ───────────────────────── 3) التصيير (Remotion) ─────────────────────────
+// ───────────────────────── 3) التصيير والتسليم ─────────────────────────
+
+/** اسم ملف واضح وآمن في Windows، ولا يكتب فوق ملف موجود أبداً. */
+function outputName(clip, ext) {
+  const base = path.parse(clip.source).name;
+  const n = clip.id.split('-').pop();
+  const label = clip.topicLabel ? ` - ${clip.topicLabel}` : '';
+  const safe = `${base} - ريل ${n}${label}`.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '');
+  let name = `${safe}${ext}`;
+  for (let i = 2; fs.existsSync(path.join(OUT, name)); i++) name = `${safe} (${i})${ext}`;
+  return path.join(OUT, name);
+}
+
+/** نقل آمن (يعمل أيضاً بين قرصين مختلفين). */
+function moveFile(from, to) {
+  try {
+    fs.renameSync(from, to);
+  } catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    fs.copyFileSync(from, to);
+    fs.unlinkSync(from);
+  }
+}
 
 async function renderAll(jobs) {
   const { bundle } = await import('@remotion/bundler');
   const { renderMedia, selectComposition } = await import('@remotion/renderer');
   log('تجميع قالب Remotion…');
-  const serveUrl = await bundle({
-    entryPoint: path.join(ROOT, 'src', 'index.ts'),
-    publicDir: PUBLIC,
-  });
+  const serveUrl = await bundle({ entryPoint: path.join(ROOT, 'src', 'index.ts'), publicDir: PUBLIC });
   const browserExecutable = findBrowser(config.render.browserExecutable);
 
   for (const job of jobs) {
     const { clip, props } = job;
-    const outFile = path.join(OUT, `${clip.id}.mp4`);
+    // يُصيَّر في المجلد المؤقت ثم يُنقل: لا يظهر في مجلد الإخراج ملف ناقص أبداً
+    const tmpOut = path.join(job.tmp, 'render.mp4');
     const composition = await selectComposition({ serveUrl, id: 'Reel', inputProps: props, browserExecutable, logLevel: 'error' });
     let last = -1;
     await renderMedia({
@@ -334,7 +483,7 @@ async function renderAll(jobs) {
       audioCodec: 'aac',
       audioBitrate: '192k',
       pixelFormat: 'yuv420p',
-      outputLocation: outFile,
+      outputLocation: tmpOut,
       inputProps: props,
       browserExecutable,
       concurrency: config.render.concurrency,
@@ -349,30 +498,23 @@ async function renderAll(jobs) {
       },
     });
     process.stdout.write('\n');
-    fs.writeFileSync(path.join(OUT, `${clip.id}.srt`), toSrt(props.captions));
+    const outFile = outputName(clip, '.mp4');
+    moveFile(tmpOut, outFile);
+    // نص المنشور (للنسخ عند الرفع) بجانب الريل
+    const caption = postCaption({ hook: clip.hookTitle, topic: job.topic, model: clip.model, hashtags: profile.hashtags, callouts: props.callouts });
+    fs.writeFileSync(outFile.replace(/\.mp4$/, '.txt'), `${caption}\n`);
+    // التفاصيل والترجمة المنفصلة تبقى في .work (مجلد الإخراج للريلز فقط)
+    fs.writeFileSync(path.join(job.tmp, 'reel.srt'), toSrt(props.captions));
     fs.writeFileSync(
-      path.join(OUT, `${clip.id}.json`),
-      JSON.stringify(
-        {
-          id: clip.id,
-          source: clip.source,
-          sourceStart: clip.start,
-          sourceEnd: clip.end,
-          seconds: Math.round(job.duration * 10) / 10,
-          hookTitle: clip.hookTitle,
-          score: clip.score,
-          transcript: job.words.map((w) => w.text).join(' '),
-        },
-        null,
-        2,
-      ),
+      path.join(job.tmp, 'reel.json'),
+      JSON.stringify({ ...clip, output: outFile, seconds: Math.round(job.duration * 10) / 10, callouts: props.callouts, transcript: job.words.map((w) => w.text).join(' ') }, null, 2),
     );
-    log(`✓ ${path.relative(process.cwd(), outFile)} (${job.duration.toFixed(1)} ث)`);
+    const produced = readProduced();
+    produced[clipKey(clip)] = outFile;
+    fs.writeFileSync(PRODUCED_FILE, JSON.stringify(produced, null, 2));
+    log(`✓ ${outFile} (${job.duration.toFixed(1)} ث)`);
   }
-  log(`انتهى: ${jobs.length} ريل في ${path.relative(process.cwd(), OUT) || OUT}`);
+  log(`انتهى: ${jobs.length} ريل في ${OUT}`);
 }
 
-main().catch((e) => {
-  console.error(`\u001b[31m✗\u001b[0m ${e.stack || e.message}`);
-  process.exit(1);
-});
+main().catch((e) => fail(e.stack || e.message));

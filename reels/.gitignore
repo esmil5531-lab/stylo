@@ -2,10 +2,9 @@
 .venv/
 .work/
 __pycache__/
-# المحتوى: الفيديوهات الخام والريلز الناتجة والموسيقى لا تُرفع إلى المستودع
-raw_videos/*
-!raw_videos/.gitkeep
-final_reels/*
-!final_reels/.gitkeep
+plan.json
+# الفيديوهات والموسيقى لا تُرفع أبداً (الإدخال والإخراج في مجلدَي سطح المكتب)
+raw_videos/
+final_reels/
 assets/music/*
 !assets/music/README.md

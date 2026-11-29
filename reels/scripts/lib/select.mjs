@@ -36,6 +36,8 @@ function tri(x, lo, peakLo, peakHi, hi) {
 export function suggestClips(transcript, opts) {
   const { minSeconds, maxSeconds, count } = opts;
   const margin = opts.margin ?? 0.15;
+  // hookWords: كلمات خطّاف إضافية · bonus(text) → 0..1: ملاءمة المحتوى للحساب (مثلاً كلام عن الهواتف)
+  const extra = { hookWords: opts.hookWords ?? [], bonus: opts.bonus ?? null };
   const segs = transcript.segments.filter((s) => s.words?.length);
   if (!segs.length) return [];
 
@@ -43,7 +45,7 @@ export function suggestClips(transcript, opts) {
   // فيديو قصير أصلاً: ريل واحد من كل الكلام
   if (totalSpeech < minSeconds) {
     if (totalSpeech < 8) return [];
-    return [describe(segs, 0, segs.length - 1, margin, { short: true })];
+    return [describe(segs, 0, segs.length - 1, margin, extra, { short: true })];
   }
 
   const candidates = [];
@@ -55,7 +57,7 @@ export function suggestClips(transcript, opts) {
       if (j > i && segs[j].start - segs[j - 1].end > 8) break;
       const est = speechDuration(words, margin);
       if (est > maxSeconds) break;
-      if (est >= minSeconds) candidates.push(describe(segs, i, j, margin));
+      if (est >= minSeconds) candidates.push(describe(segs, i, j, margin, extra));
     }
   }
 
@@ -69,7 +71,7 @@ export function suggestClips(transcript, opts) {
   return picked.sort((a, b) => a.start - b.start);
 }
 
-function describe(segs, i, j, margin, extra = {}) {
+function describe(segs, i, j, margin, { hookWords = [], bonus = null } = {}, extra = {}) {
   const part = segs.slice(i, j + 1);
   const words = part.flatMap((s) => s.words);
   const start = part[0].start;
@@ -77,7 +79,7 @@ function describe(segs, i, j, margin, extra = {}) {
   const raw = end - start;
   const est = speechDuration(words, margin);
 
-  const hook = Math.max(hookScore(part[0].text), part[1] ? hookScore(part[1].text) * 0.6 : 0);
+  const hook = Math.max(hookScore(part[0].text, hookWords), part[1] ? hookScore(part[1].text, hookWords) * 0.6 : 0);
   const pace = tri(words.length / Math.max(est, 1), 1.2, 2.2, 3.4, 5); // كلمات/ثانية
   const density = Math.min(1, est / Math.max(raw, 1));
   const clarity = words.reduce((a, w) => a + (w.prob ?? 0.8), 0) / words.length;
@@ -86,15 +88,18 @@ function describe(segs, i, j, margin, extra = {}) {
   const ending = SENTENCE_END.test(lastText) || !next || next.start - end > 0.7 ? 1 : 0.4;
   const length = 1 - Math.min(1, Math.abs(est - 45) / 30);
 
-  const score = 0.3 * hook + 0.2 * pace + 0.15 * density + 0.15 * clarity + 0.1 * ending + 0.1 * length;
+  const text = part.map((s) => s.text.trim()).join(' ');
+  const relevance = bonus ? Math.max(0, Math.min(1, bonus(text))) : 0;
+  const score = 0.3 * hook + 0.2 * pace + 0.15 * density + 0.15 * clarity + 0.1 * ending + 0.1 * length + 0.15 * relevance;
   return {
     start: round(start),
     end: round(end),
     estimatedSeconds: round(est),
     score: round(score),
-    breakdown: { hook: round(hook), pace: round(pace), density: round(density), clarity: round(clarity), ending, length: round(length) },
-    hookTitle: pickHookTitle(part),
-    text: part.map((s) => s.text.trim()).join(' '),
+    breakdown: { hook: round(hook), pace: round(pace), density: round(density), clarity: round(clarity), ending, length: round(length), relevance: round(relevance) },
+    hookTitle: pickHookTitle(part, 7, hookWords),
+    text,
+    segments: part.map((s) => ({ start: s.start, end: s.end, text: s.text })),
     ...extra,
   };
 }

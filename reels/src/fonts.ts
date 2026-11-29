@@ -4,7 +4,7 @@ import type { ReelStyle } from './types';
 
 // الخطوط محلية (تنسخها make-reels إلى .work/public/fonts) — لا حاجة للإنترنت أثناء التصيير.
 const FONTS: Record<ReelStyle['font'], { family: string; files: { file: string; weight: string }[] }> = {
-  // خط هوية ستايلو (brand/fonts)
+  // IBM Plex Sans Arabic (assets/fonts، رخصة OFL)
   brand: {
     family: 'StyloPlexArabic',
     files: [

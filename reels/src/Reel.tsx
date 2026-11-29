@@ -1,6 +1,7 @@
 import { AbsoluteFill, Html5Audio, interpolate, staticFile, useVideoConfig } from 'remotion';
 import { Captions } from './components/Captions';
 import { HookTitle } from './components/HookTitle';
+import { SpecCallouts, TopBar } from './components/Overlays';
 import { SmartCropVideo } from './components/SmartCropVideo';
 import { useReelFont } from './fonts';
 import { duckedVolume } from './timeline';
@@ -21,7 +22,9 @@ export const Reel: React.FC<ReelProps> = (props) => {
             'linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.45) 100%)',
         }}
       />
+      <TopBar label={props.topic?.label ?? null} watermark={props.watermark} style={props.style} fontFamily={fontFamily} />
       <HookTitle text={props.hook.text} seconds={props.hook.seconds} style={props.style} fontFamily={fontFamily} />
+      <SpecCallouts callouts={props.callouts} style={props.style} fontFamily={fontFamily} avoidUntil={props.hook.seconds} />
       <Captions pages={props.captions} style={props.style} fontFamily={fontFamily} />
       {music.src ? (
         <Html5Audio

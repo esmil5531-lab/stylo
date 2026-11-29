@@ -1,0 +1,20 @@
+{
+  "name": "STYLO",
+  "description": "ستايلو: موضة (هوية كحلي/تركوازي)",
+  "watermark": null,
+  "font": "brand",
+  "defaultTopic": "general",
+  "hashtags": ["#ستايلو", "#موضة"],
+  "hookWords": [],
+  "relevanceWords": [],
+  "style": {
+    "highlightColor": "#355E5A",
+    "highlightTextColor": "#FFFFFF",
+    "hookBackground": "rgba(11, 31, 46, 0.92)",
+    "hookTextColor": "#F8F6F1",
+    "hookAccent": "#355E5A"
+  },
+  "topics": {
+    "general": { "label": null, "editing": "الأسلوب الافتراضي", "keywords": [], "hookTemplates": [] }
+  }
+}

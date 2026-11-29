@@ -30,4 +30,7 @@ export const previewProps: ReelProps = {
   music: { src: null, volume: 0.18, duckedVolume: 0.05 },
   speech: [{ start: 0.2, end: 2.6 }],
   style: defaultStyle,
+  topic: { label: 'بطارية' },
+  callouts: [{ t: 3.2, until: 5.6, kind: 'battery', text: '5000 mAh' }],
+  watermark: 'LY MOBILE',
 };

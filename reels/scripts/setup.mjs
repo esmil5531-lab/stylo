@@ -41,7 +41,8 @@ console.log('تثبيت faster-whisper و auto-editor و OpenCV…');
 await run(pip, ['install', '-q', '-r', path.join(ROOT, 'requirements.txt')]);
 ok('Python: faster-whisper, auto-editor, opencv');
 
-for (const d of ['raw_videos', 'final_reels', 'assets/music']) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
+fs.mkdirSync(path.join(ROOT, 'assets', 'music'), { recursive: true });
 if (failed) process.exit(1);
-console.log('\nجاهز. ضعي الفيديوهات في raw_videos/ والموسيقى في assets/music/ ثم: npm run make-reels');
-console.log('(أول تشغيل يحمّل نموذج Whisper من الإنترنت مرة واحدة.)');
+console.log('\nجاهز. ضع الفيديوهات في مجلد «LY MOBILE خام» على سطح المكتب (والموسيقى في assets/music) ثم: npm run make-reels');
+console.log('للتأكد من المجلدين: npm run folders');
+console.log('(أول تشغيل يحمّل نموذج Whisper مرة واحدة؛ لا يُرفع أي فيديو إلى أي مكان.)');

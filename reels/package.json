@@ -6,7 +6,9 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "make-reels": "node scripts/make-reels.mjs",
+    "folders": "node scripts/make-reels.mjs --folders",
     "suggest": "node scripts/make-reels.mjs --plan-only",
+    "export": "node scripts/export.mjs",
     "studio": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test scripts/lib/*.test.mjs"

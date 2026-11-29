@@ -25,8 +25,11 @@ def main() -> int:
 
     cap = cv2.VideoCapture(args.input)
     if not cap.isOpened():
-        print(f"cannot open {args.input}", file=sys.stderr)
-        return 1
+        # مثلاً مسار فيه حروف عربية على Windows: نكمل بتأطير في المنتصف بدل إيقاف الإنتاج
+        print(f"[face] cannot open {args.input} - using a centred crop", file=sys.stderr)
+        with open(args.output, "w", encoding="utf-8") as f:
+            json.dump({"width": 0, "height": 0, "duration": 0, "samples": []}, f)
+        return 0
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0

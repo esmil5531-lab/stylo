@@ -1,4 +1,9 @@
 {
+  "profile": "ly-mobile",
+  "folders": {
+    "input": { "desktop": "LY MOBILE خام" },
+    "output": { "desktop": "LY MOBILE جاهز" }
+  },
   "clips": { "minSeconds": 30, "maxSeconds": 60, "perVideo": 3 },
   "whisper": { "model": "auto", "language": "ar", "device": "auto" },
   "silence": { "threshold": 0.04, "margin": "0.15s", "minCut": "0.3s" },
@@ -8,13 +13,13 @@
   "zoom": { "every": 4, "levels": [1.0, 1.12, 1.0, 1.18] },
   "music": { "volume": 0.18, "duckedVolume": 0.05 },
   "style": {
-    "font": "brand",
+    "font": "cairo",
     "textColor": "#FFFFFF",
-    "highlightColor": "#355E5A",
+    "highlightColor": "#1565C0",
     "highlightTextColor": "#FFFFFF",
-    "hookBackground": "rgba(11, 31, 46, 0.92)",
-    "hookTextColor": "#F8F6F1",
-    "hookAccent": "#355E5A",
+    "hookBackground": "rgba(16, 20, 24, 0.94)",
+    "hookTextColor": "#FFFFFF",
+    "hookAccent": "#1565C0",
     "captionY": 0.66,
     "captionFontSize": 76,
     "hookFontSize": 62

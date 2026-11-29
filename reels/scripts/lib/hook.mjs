@@ -13,12 +13,13 @@ const HOOK_WORDS = [
 ];
 const NORMALISED_HOOKS = HOOK_WORDS.map(normaliseArabic);
 
-/** درجة بين 0 و 1. */
-export function hookScore(text) {
+/** درجة بين 0 و 1. extraWords: كلمات خطّاف إضافية من الملف الشخصي (مثل كلمات الهواتف). */
+export function hookScore(text, extraWords = []) {
   const t = ` ${normaliseArabic(text)} `;
   let score = 0;
   let hits = 0;
-  for (const w of NORMALISED_HOOKS) {
+  const words = extraWords.length ? [...NORMALISED_HOOKS, ...extraWords.map(normaliseArabic)] : NORMALISED_HOOKS;
+  for (const w of words) {
     if (t.includes(` ${w} `) || t.includes(` و${w} `) || t.includes(` ال${w} `)) hits += 1;
   }
   score += Math.min(hits, 3) * 0.22;
@@ -33,9 +34,9 @@ export function hookScore(text) {
 /**
  * عنوان قصير (≤ maxWords كلمة) من جمل المقطع: الأولى إن كانت قوية بما يكفي، وإلا الأقوى.
  */
-export function pickHookTitle(segments, maxWords = 7) {
+export function pickHookTitle(segments, maxWords = 7, extraWords = []) {
   if (!segments.length) return '';
-  const scored = segments.slice(0, 6).map((s, i) => ({ text: s.text, score: hookScore(s.text) - i * 0.03 }));
+  const scored = segments.slice(0, 6).map((s, i) => ({ text: s.text, score: hookScore(s.text, extraWords) - i * 0.03 }));
   const best = scored.reduce((a, b) => (b.score > a.score ? b : a));
   const chosen = scored[0].score >= best.score * 0.8 ? scored[0] : best;
   return shortenTitle(chosen.text, maxWords);

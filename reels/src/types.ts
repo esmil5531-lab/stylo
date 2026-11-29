@@ -30,4 +30,12 @@ export type ReelProps = {
   music: { src: string | null; volume: number; duckedVolume: number };
   speech: { start: number; end: number }[];
   style: ReelStyle;
+  /** شارة الموضوع (مراجعة، عرض، كاميرا…) أو null. */
+  topic: { label: string } | null;
+  /** بطاقات المواصفات/الأسعار عند نطقها. */
+  callouts: Callout[];
+  /** اسم المحل أعلى الشاشة (أو null). */
+  watermark: string | null;
 };
+
+export type Callout = { t: number; until: number; kind: string; text: string };
