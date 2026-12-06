@@ -21,6 +21,8 @@ export interface DatabaseConfig {
   url: string;
   ssl?: DbSslMode;
   caFile?: string;
+  /** Max connections in the pool (default 10). */
+  poolMax?: number;
 }
 
 const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|::1|\[::1\]|db|postgres|host\.docker\.internal)$/i;
@@ -77,7 +79,7 @@ export function poolOptions(cfg: DatabaseConfig): pg.PoolConfig {
       : mode === 'require'
         ? { rejectUnauthorized: false }
         : { rejectUnauthorized: true, ...(cfg.caFile ? { ca: readFileSync(cfg.caFile, 'utf8') } : {}) };
-  return { connectionString, ssl, max: 10, connectionTimeoutMillis: 10_000 };
+  return { connectionString, ssl, max: cfg.poolMax ?? 10, connectionTimeoutMillis: 10_000 };
 }
 
 export interface DbProblem {

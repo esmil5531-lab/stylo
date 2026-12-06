@@ -127,7 +127,9 @@ cd mobile && npx expo start --tunnel        # نافذة ثانية: يظهر ر
 
 ## للنشر على خادم حقيقي
 
-الدليل الكامل خطوة بخطوة (Docker + HTTPS + نسخ احتياطي + Google Search Console) في [docs/DEPLOY.md](docs/DEPLOY.md). الخلاصة:
+**بلا خادم خاص:** Vercel + Supabase، والدليل في [docs/VERCEL.md](docs/VERCEL.md).
+
+الدليل الكامل خطوة بخطوة لخادم خاص (Docker + HTTPS + نسخ احتياطي + Google Search Console) في [docs/DEPLOY.md](docs/DEPLOY.md). الخلاصة:
 
 في `api/.env`:
 

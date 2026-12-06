@@ -19,6 +19,7 @@ import { registerWebsites } from './web.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
 import { authRoutes, bearerToken } from './modules/auth/auth.routes.js';
 import { resolveSession } from './modules/auth/auth.service.js';
+import { cronRoutes } from './modules/maintenance/cron.routes.js';
 import { driverRoutes } from './modules/driver/driver.routes.js';
 import { cartRoutes } from './modules/cart/cart.routes.js';
 import { catalogRoutes } from './modules/catalog/catalog.routes.js';
@@ -248,6 +249,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
       await v1.register(usersRoutes);
       await v1.register(adminRoutes, { prefix: '/admin' });
       await v1.register(driverRoutes, { prefix: '/driver' });
+      await v1.register(cronRoutes);
     },
     { prefix: '/v1' },
   );

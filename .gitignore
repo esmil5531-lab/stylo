@@ -18,3 +18,4 @@ deploy/backups/
 /e2e/.staff-session.json
 /e2e/.store-session.json
 /e2e/e2e-errors.txt
+/.vercel/

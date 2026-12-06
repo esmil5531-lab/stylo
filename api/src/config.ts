@@ -20,6 +20,12 @@ const EnvSchema = z.object({
   DATABASE_SSL: z.enum(['disable', 'require', 'verify']).optional(),
   /** CA certificate file for DATABASE_SSL=verify (e.g. Supabase's prod-ca-2021.crt). */
   DATABASE_CA_FILE: z.string().optional(),
+  /** Connections per server process. Default 10; 3 on Vercel (many short-lived instances). */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).optional(),
+  /** Set by Vercel on every deployment: the API runs as a serverless function (api/src/vercel.ts). */
+  VERCEL: z.string().optional(),
+  /** Vercel Cron sends «Authorization: Bearer <CRON_SECRET>» to /v1/internal/cron/*. Unset = those routes are 404. */
+  CRON_SECRET: z.string().min(16).optional(),
   PORT: z.coerce.number().int().default(4000),
   HOST: z.string().default('0.0.0.0'),
   LOG_LEVEL: z.string().default('info'),
@@ -65,7 +71,8 @@ const EnvSchema = z.object({
   MEDIA_STORAGE: z.enum(['local', 'supabase']).default('local'),
   UPLOADS_DIR: z.string().optional(),
   /** Max size of one uploaded photo in MB (before compression). */
-  MEDIA_MAX_MB: z.coerce.number().positive().max(50).default(10),
+  /** Max upload in MB. Default 10; 4 on Vercel (its request limit is 4.5 MB; the back office shrinks big photos first). */
+  MEDIA_MAX_MB: z.coerce.number().positive().max(50).optional(),
   /** Code requests per IP per hour. Default 30 in production, 1000 in development (test runs). */
   OTP_MAX_PER_IP_HOUR: z.coerce.number().int().positive().optional(),
   /** New guest sessions per IP per hour. Default 60 in production, 1000 in development. */
@@ -162,6 +169,10 @@ export interface Config {
   env: 'development' | 'test' | 'production';
   databaseUrl: string;
   database: DatabaseConfig;
+  /** Running as a Vercel function: no timers, no local disk (jobs come from Vercel Cron). */
+  serverless: boolean;
+  /** Bearer secret of the /v1/internal/cron/* routes (Vercel Cron). */
+  cronSecret?: string;
   port: number;
   host: string;
   logLevel: string;
@@ -221,6 +232,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       throw new Error('Production needs a real channel: MESSAGING_PROVIDER=whatsapp (or sms_http)');
     }
   }
+  if (e.VERCEL && e.NODE_ENV !== 'test' && e.MEDIA_STORAGE !== 'supabase') {
+    // A serverless function has no lasting disk: photos must go to Supabase Storage.
+    throw new Error('On Vercel set MEDIA_STORAGE=supabase (with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)');
+  }
   if (e.MESSAGING_PROVIDER === 'whatsapp' && (!e.WHATSAPP_TOKEN || !e.WHATSAPP_PHONE_NUMBER_ID)) {
     throw new Error('MESSAGING_PROVIDER=whatsapp needs WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID');
   }
@@ -234,7 +249,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     env: e.NODE_ENV,
     databaseUrl: e.DATABASE_URL,
-    database: { url: e.DATABASE_URL, ssl: e.DATABASE_SSL, caFile: e.DATABASE_CA_FILE },
+    database: {
+      url: e.DATABASE_URL,
+      ssl: e.DATABASE_SSL,
+      caFile: e.DATABASE_CA_FILE,
+      poolMax: e.DATABASE_POOL_MAX ?? (e.VERCEL ? 3 : 10),
+    },
+    serverless: Boolean(e.VERCEL),
+    cronSecret: e.CRON_SECRET,
     port: e.PORT,
     host: e.HOST,
     logLevel: e.LOG_LEVEL,
@@ -281,7 +303,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     media: {
       driver: e.MEDIA_STORAGE,
       localDir: e.UPLOADS_DIR ?? REPO_DIR('uploads'),
-      maxBytes: Math.round(e.MEDIA_MAX_MB * 1_048_576),
+      maxBytes: Math.round((e.MEDIA_MAX_MB ?? (e.VERCEL ? 4 : 10)) * 1_048_576),
       supabase:
         e.SUPABASE_URL && e.SUPABASE_SERVICE_ROLE_KEY
           ? { url: e.SUPABASE_URL.replace(/\/$/, ''), serviceKey: e.SUPABASE_SERVICE_ROLE_KEY, bucket: e.SUPABASE_STORAGE_BUCKET }

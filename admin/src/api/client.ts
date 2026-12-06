@@ -63,14 +63,50 @@ export interface UploadedImage {
   height: number;
 }
 
-/** Sends one photo as-is (raw body, its own content type); the API checks, resizes and stores it. */
+/** Longest side and size above which a photo is shrunk in the browser before it is sent. */
+const UPLOAD_MAX_SIDE = 2400;
+const UPLOAD_SHRINK_ABOVE = 2.5 * 1_048_576;
+
+/**
+ * Phone photos are often 4–12 MB: shrink big ones in the browser (≤ 2400 px, JPEG 0.9) so the
+ * upload is quick on mobile networks and under the 4.5 MB request limit of serverless hosting
+ * (Vercel). The server still resizes to 320/800/1600. Anything the browser cannot draw (HEIC on
+ * some browsers) is sent unchanged.
+ */
+export async function shrinkPhoto(file: File): Promise<Blob> {
+  if (typeof createImageBitmap !== 'function' || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= UPLOAD_SHRINK_ABOVE) {
+      bitmap.close();
+      return file;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.fillStyle = '#ffffff'; // transparent PNGs become JPEG
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.9));
+    return blob && blob.size < file.size ? blob : file;
+  } catch {
+    return file;
+  }
+}
+
+/** Sends one photo (raw body, its own content type); the API checks, resizes and stores it. */
 export async function uploadImage(file: File, purpose: UploadPurpose): Promise<UploadedImage> {
-  const headers: Record<string, string> = { accept: 'application/json', 'content-type': file.type || 'application/octet-stream' };
+  const body = await shrinkPhoto(file);
+  const headers: Record<string, string> = { accept: 'application/json', 'content-type': body.type || 'application/octet-stream' };
   const token = getToken();
   if (token) headers.authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`${BASE}/admin/uploads?purpose=${purpose}`, { method: 'POST', headers, body: file });
+    res = await fetch(`${BASE}/admin/uploads?purpose=${purpose}`, { method: 'POST', headers, body });
   } catch {
     throw new ApiError(0, 'network', 'تعذّر رفع الصورة، تحققي من الاتصال');
   }

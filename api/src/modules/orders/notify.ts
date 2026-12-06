@@ -1,14 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 
+import { inBackground } from '../../lib/background.js';
 import { STATUS_AR, type OrderStatus } from '../admin/orders.admin.js';
 
 /**
  * Tell the customer (WhatsApp) that their order changed status. Fire-and-forget: it runs after the
- * response and never fails the request; every attempt is recorded in message_log.
+ * response and never fails the request; every attempt is recorded in message_log. On Vercel
+ * `inBackground` keeps the function alive until the message is sent.
  */
 export function notifyOrderStatus(app: FastifyInstance, orderId: string): void {
   if (!app.config.messaging.notifyOrderStatus) return;
-  void (async () => {
+  const task = (async () => {
     const { rows } = await app.db.query(
       `SELECT o.order_number, o.status, s.name_ar AS store_name, c.full_name,
               COALESCE(c.phone, o.shipping_address->>'phone') AS phone
@@ -29,4 +31,5 @@ export function notifyOrderStatus(app: FastifyInstance, orderId: string): void {
       orderId,
     );
   })().catch((err) => app.log.warn({ err, orderId }, 'order status notification failed'));
+  inBackground(task); // keeps a serverless function alive until it is sent
 }
