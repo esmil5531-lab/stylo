@@ -16,12 +16,54 @@ export async function slowDown(context: BrowserContext): Promise<void> {
   });
 }
 
-/** `test` with the optional slow-down applied to every journey's browser context. */
-export const test = base.extend<{ slowApi: void }>({
+/**
+ * Records what went wrong in the browser while a journey runs: /v1 answers ≥ 400 (with the
+ * server's message), requests that never got an answer, and page/console errors. Attached as
+ * «diagnostics» when the journey fails (and written to e2e/e2e-errors.txt by error-reporter.ts).
+ */
+export async function watchDiagnostics(context: BrowserContext, lines: string[]) {
+  const t0 = Date.now();
+  const at = () => `+${((Date.now() - t0) / 1000).toFixed(1)}s`;
+  context.on('response', async (res) => {
+    const url = new URL(res.url());
+    if (res.status() < 400 || !url.pathname.startsWith('/v1/')) return;
+    const body = await res.text().catch(() => '');
+    lines.push(`${at()} ${res.request().method()} ${url.pathname}${url.search} → ${res.status()} ${body.slice(0, 300)}`);
+  });
+  context.on('requestfailed', (req) => {
+    const url = new URL(req.url());
+    if (url.origin !== new URL(BASE).origin) return;
+    lines.push(`${at()} ${req.method()} ${url.pathname} failed: ${req.failure()?.errorText ?? '?'}`);
+  });
+  context.on('weberror', (err) => lines.push(`${at()} page error: ${err.error().message}`));
+  context.on('console', (msg) => {
+    if (msg.type() === 'error') lines.push(`${at()} console: ${msg.text().slice(0, 300)}`);
+  });
+}
+
+/** `test` with the optional slow-down and the diagnostics applied to every journey. */
+export const test = base.extend<{ slowApi: void; diagnostics: void }>({
   slowApi: [
     async ({ context }, use) => {
       await slowDown(context);
       await use();
+    },
+    { auto: true },
+  ],
+  diagnostics: [
+    async ({ context, page }, use, testInfo) => {
+      const lines: string[] = [];
+      await watchDiagnostics(context, lines);
+      await use();
+      if (testInfo.status !== testInfo.expectedStatus) {
+        lines.push(`page at the end: ${page.url()}`);
+        const visible = await page
+          .locator('body')
+          .innerText({ timeout: 2_000 })
+          .catch(() => '');
+        if (visible) lines.push(`text on screen: ${visible.replace(/\s+/g, ' ').slice(0, 600)}`);
+        await testInfo.attach('diagnostics', { body: lines.join('\n') || '(no failed requests or browser errors)', contentType: 'text/plain' });
+      }
     },
     { auto: true },
   ],
@@ -111,7 +153,10 @@ export async function simpleLauraProduct(): Promise<{ id: string; name: string; 
     const d = await api<{ variants: { stock: number }[] }>('GET', `/products/${p.id}`);
     if (d.variants.length === 1 && d.variants[0]!.stock > 2) return p;
   }
-  throw new Error('no single-variant Laura product in stock (run npm run db:reset)');
+  throw new Error(
+    `no single-variant «أزياء لورا» product with more than 2 in stock among ${list.items.length} products on sale ` +
+      '(repeated runs use up the seeded stock, or the store is outside the delivery area): run npm run db:reset',
+  );
 }
 
 /** Places an order as Sara through the API (setup for the store / driver / staff journeys). */

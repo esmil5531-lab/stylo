@@ -320,13 +320,25 @@ describe('WhatsApp messaging', () => {
     assert.deepEqual(log.rows[0], { channel: 'whatsapp', purpose: 'otp', status: 'sent', provider_id: `wamid.${sent.length}` });
   });
 
-  it('a refused WhatsApp send is reported (503) and logged', async () => {
+  it('a refused WhatsApp send is logged; development still shows the code, production answers 503', async () => {
     failNext = true;
-    const res = await wa.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '0910000022' } });
-    assert.equal(res.statusCode, 503);
-    assert.equal(res.json().error.code, 'message_failed');
-    const log = await pool.query(`SELECT status, error FROM message_log ORDER BY id DESC LIMIT 1`);
+    const dev = await wa.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '0910000023' } });
+    assert.equal(dev.statusCode, 200, dev.body);
+    assert.match(dev.json().devCode, /^\d{6}$/);
+    let log = await pool.query(`SELECT status, error FROM message_log ORDER BY id DESC LIMIT 1`);
     assert.equal(log.rows[0].status, 'failed');
+
+    wa.config.auth.otpDevEcho = false; // as in production
+    try {
+      failNext = true;
+      const res = await wa.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '0910000022' } });
+      assert.equal(res.statusCode, 503);
+      assert.equal(res.json().error.code, 'message_failed');
+      log = await pool.query(`SELECT status, error FROM message_log ORDER BY id DESC LIMIT 1`);
+      assert.equal(log.rows[0].status, 'failed');
+    } finally {
+      wa.config.auth.otpDevEcho = true;
+    }
   });
 
   it('notifies the customer on WhatsApp when the order status changes', async () => {

@@ -66,7 +66,10 @@ const EnvSchema = z.object({
   UPLOADS_DIR: z.string().optional(),
   /** Max size of one uploaded photo in MB (before compression). */
   MEDIA_MAX_MB: z.coerce.number().positive().max(50).default(10),
-  OTP_MAX_PER_IP_HOUR: z.coerce.number().int().positive().default(30),
+  /** Code requests per IP per hour. Default 30 in production, 1000 in development (test runs). */
+  OTP_MAX_PER_IP_HOUR: z.coerce.number().int().positive().optional(),
+  /** New guest sessions per IP per hour. Default 60 in production, 1000 in development. */
+  GUEST_MAX_PER_IP_HOUR: z.coerce.number().int().positive().optional(),
   /** A pending order older than this (minutes) is flagged in the back office (late, unconfirmed). */
   PENDING_ALERT_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(15),
   /** Cancel pending orders the store has not confirmed after this many minutes. 0 = never (default). */
@@ -244,13 +247,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       otpTtlSeconds: 300,
       otpMaxAttempts: 5,
       otpMaxPerHour: 5,
-      otpMaxPerIpHour: e.OTP_MAX_PER_IP_HOUR,
+      otpMaxPerIpHour: e.OTP_MAX_PER_IP_HOUR ?? (production ? 30 : 1000),
       otpResendSeconds: 30,
       customerAccessHours: 24,
       customerRefreshDays: 180,
       adminSessionHours: 12,
       guestRetentionDays: 30,
-      guestMaxPerIpHour: 60,
+      guestMaxPerIpHour: e.GUEST_MAX_PER_IP_HOUR ?? (production ? 60 : 1000),
     },
     messaging: {
       provider: e.MESSAGING_PROVIDER,

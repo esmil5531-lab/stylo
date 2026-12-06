@@ -69,7 +69,13 @@ export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: strin
     `INSERT INTO otp_codes (phone, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4)`,
     [phone, hashCode(cfg.otpPepper, phone, code), expiresAt, ctx.now],
   );
-  await messenger.sendOtp(phone, code);
+  try {
+    await messenger.sendOtp(phone, code);
+  } catch (err) {
+    // Development shows the code on screen anyway: a refused WhatsApp send (test numbers, an
+    // unapproved template) must not block sign-in there. Production reports it (503).
+    if (!cfg.otpDevEcho) throw err;
+  }
 
   return {
     phone,
