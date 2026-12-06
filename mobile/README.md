@@ -2,7 +2,7 @@
 
 **كل ستايل في مكان واحد** — للسوق الليبي، بالعربية واتجاه RTL، والأسعار بالدينار الليبي (د.ل).
 
-مبني على **Expo SDK 57** (React Native 0.86) مع Expo Router و React Query، ويتصل بخادم `api/`. قواعد المشروع الكاملة في [`../CLAUDE.md`](../CLAUDE.md).
+مبني على **Expo SDK 58** (React Native 0.88) مع Expo Router و React Query، ويتصل بخادم `api/`. قواعد المشروع الكاملة في [`../CLAUDE.md`](../CLAUDE.md).
 
 ## التشغيل
 
@@ -49,7 +49,7 @@ EXPO_PUBLIC_API_URL=https://api.example.ly/v1 npx expo start
 | `npm run start:lan` | خادم التطوير لهاتف على نفس الشبكة، مع مسح الذاكرة المؤقتة (يقرأ `mobile/.env` من جديد) |
 | `npm run typecheck` | فحص TypeScript |
 | `npm run lint` | فحص ESLint |
-| `npx expo install <pkg>` | إضافة مكتبة متوافقة مع SDK 57 (في بيئة معزولة: `EXPO_OFFLINE=1`) |
+| `npx expo install <pkg>` | إضافة مكتبة متوافقة مع SDK 58 (في بيئة معزولة: `EXPO_OFFLINE=1`) |
 
 ## الدخول
 
