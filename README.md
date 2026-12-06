@@ -29,6 +29,8 @@ npm run build
 npm start
 ```
 
+`npm run db:reset` يضع بيانات تجريبية: 7 متاجر و39 منتجاً، أغلبها لمتاجر طرابلس (`database/seeds/demo_tripoli.sql`)، مع صورتين مرسومتين لكل منتج، بلا أشخاص ولا علامات تجارية حقيقية. تُحفظ الصور كأنها مرفوعة (`uploads/product/demo/`، أو Supabase Storage إذا كان `MEDIA_STORAGE=supabase`). لإعادة رسمها: `npm --prefix api run db:demo-images -- --force`. ولا يعمل أي من ذلك على قاعدة إنتاج.
+
 ثم افتحي:
 - موقع الزبائن: `http://localhost:4000/`
 - موقع الإدارة والمتاجر: `http://localhost:4000/admin/`
