@@ -35,7 +35,9 @@ const run = (cmd, cwd = ROOT, env = {}) => {
 //    locally, folders that are already installed are kept).
 for (const app of ['api', 'admin', 'mobile']) {
   if (process.env.VERCEL || !existsSync(join(ROOT, app, 'node_modules'))) {
-    run('npm ci --no-audit --no-fund', join(ROOT, app));
+    // --include=dev: the build tools are devDependencies, and NODE_ENV=production (set in Vercel)
+    // would otherwise make npm skip them.
+    run('npm ci --include=dev --no-audit --no-fund', join(ROOT, app));
   }
 }
 
