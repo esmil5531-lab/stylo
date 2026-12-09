@@ -25,6 +25,8 @@ const OUT = join(ROOT, '.vercel', 'output');
 const FUNC = join(OUT, 'functions', 'index.func');
 const STATIC = join(OUT, 'static');
 const NODE_RUNTIME = process.env.STYLO_NODE_RUNTIME ?? 'nodejs22.x';
+// Next to the database: Supabase project in eu-west-1 (Ireland) → Vercel Dublin. Same value as vercel.json.
+const REGION = process.env.STYLO_VERCEL_REGION ?? 'dub1';
 
 const run = (cmd, cwd = ROOT, env = {}) => {
   console.log(`\n▶ ${cmd}${cwd === ROOT ? '' : `   (in ${cwd.slice(ROOT.length + 1)})`}`);
@@ -65,7 +67,14 @@ writeFileSync(join(FUNC, 'index.mjs'), "export { default } from './api/dist/verc
 writeFileSync(
   join(FUNC, '.vc-config.json'),
   JSON.stringify(
-    { runtime: NODE_RUNTIME, handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 30 },
+    {
+      runtime: NODE_RUNTIME,
+      handler: 'index.mjs',
+      launcherType: 'Nodejs',
+      shouldAddHelpers: false,
+      maxDuration: 30,
+      regions: [REGION],
+    },
     null,
     2,
   ),
