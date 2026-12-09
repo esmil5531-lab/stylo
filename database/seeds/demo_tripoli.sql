@@ -157,13 +157,13 @@ INSERT INTO products (id, store_id, category_id, slug, name_ar, brand, descripti
 SELECT x.id::uuid, s.id, c.id, x.slug, x.name_ar, x.brand, x.description_ar, x.price, x.compare_at, 'active', x.featured, x.sold,
        now() - (x.age_hours || ' hours')::interval
   FROM (VALUES
-    ('30000000-0000-0000-0000-000000000181', 'stylo-collection', 'shoes-sneakers', 'junior-white-sneakers',  'حذاء رياضي للأطفال',          'Stylo', 'حذاء رياضي خفيف بلاصق سهل للأطفال.',               89000,  105000, false, 160, 18),
+    ('30000000-0000-0000-0000-000000000181', 'stylo-collection', 'shoes-sneakers', 'junior-white-sneakers',  'حذاء رياضي للأطفال',          'Stylo', 'حذاء رياضي أبيض خفيف ومريح للأطفال.',               89000,  105000, false, 160, 18),
     ('30000000-0000-0000-0000-000000000182', 'stylo-collection', 'bags-backpacks', 'school-backpack', 'حقيبة ظهر مدرسية للأطفال',    'Stylo', 'حقيبة ظهر خفيفة بجيوب جانبية للمدرسة.',             69000,  NULL,   false, 140, 30),
     ('30000000-0000-0000-0000-000000000183', 'stylo-collection', 'acc-hats',       'kids-cap',             'قبعة كاب للأطفال',            'Stylo', 'قبعة قطن قابلة لضبط المقاس.',                       29000,  NULL,   false, 120, 42),
-    ('30000000-0000-0000-0000-000000000184', 'stylo-collection', 'watches',        'junior-digital-watch',   'ساعة رقمية للأطفال',          'Stylo', 'ساعة رقمية مقاومة للماء بسوار سيليكون.',            45000,  55000,  false, 90,  54),
-    ('30000000-0000-0000-0000-000000000185', 'stylo-collection', 'shoes-flats',    'girls-sandals',        'صندل بناتي',                  'Stylo', 'صندل مريح للبنات بإبزيم لامع.',                     59000,  NULL,   false, 110, 26),
-    ('30000000-0000-0000-0000-000000000186', 'stylo-collection', 'acc-jewelry',    'girls-hair-clips',     'طقم إكسسوارات شعر بناتي',     'Stylo', 'ستة مشابك شعر بألوان ناعمة.',                       25000,  NULL,   false, 150, 38),
-    ('30000000-0000-0000-0000-000000000187', 'stylo-collection', 'kids-boys',      'boys-print-tshirt',    'تيشيرت ولادي مطبوع',          'Stylo', 'تيشيرت قطن للأولاد بطبعة مرحة.',                    39000,  49000,  false, 190, 12)
+    ('30000000-0000-0000-0000-000000000184', 'stylo-collection', 'watches',        'junior-digital-watch',   'ساعة يد للأطفال',             'Stylo', 'ساعة يد بعقارب وسوار جلد ملوّن.',            45000,  55000,  false, 90,  54),
+    ('30000000-0000-0000-0000-000000000185', 'stylo-collection', 'shoes-flats',    'girls-sandals',        'صندل بناتي',                  'Stylo', 'صندل مريح للبنات بأشرطة لاصقة.',                     59000,  NULL,   false, 110, 26),
+    ('30000000-0000-0000-0000-000000000186', 'stylo-collection', 'acc-jewelry',    'girls-hair-clips',     'طقم إكسسوارات شعر بناتي',     'Stylo', 'مشابك شعر ذهبية بأشكال ورود.',                       25000,  NULL,   false, 150, 38),
+    ('30000000-0000-0000-0000-000000000187', 'stylo-collection', 'kids-boys',      'boys-print-tshirt',    'تيشيرت ولادي قطني',           'Stylo', 'تيشيرت قطن ناعم للأولاد بقصة مريحة.',                    39000,  49000,  false, 190, 12)
   ) AS x(id, store_slug, category_slug, slug, name_ar, brand, description_ar, price, compare_at, featured, sold, age_hours)
   JOIN stores s ON s.slug = x.store_slug
   JOIN categories c ON c.slug = x.category_slug;
@@ -174,14 +174,14 @@ SELECT x.product_id::uuid, x.sku, x.size, x.color_name, x.color_hex, x.stock, x.
     ('30000000-0000-0000-0000-000000000181', 'STY-KSN-WHT-30', '30', 'أبيض',  '#F4F4F2', 6, 1),
     ('30000000-0000-0000-0000-000000000181', 'STY-KSN-WHT-32', '32', 'أبيض',  '#F4F4F2', 8, 2),
     ('30000000-0000-0000-0000-000000000181', 'STY-KSN-WHT-34', '34', 'أبيض',  '#F4F4F2', 5, 3),
-    ('30000000-0000-0000-0000-000000000182', 'STY-KBP-NVY',    NULL, 'كحلي',  '#1F2F45', 15, 1),
-    ('30000000-0000-0000-0000-000000000183', 'STY-KCP-RED',    NULL, 'أحمر',  '#B23A3A', 20, 1),
-    ('30000000-0000-0000-0000-000000000184', 'STY-KWT-BLU',    NULL, 'أزرق',  '#2F6DB5', 12, 1),
+    ('30000000-0000-0000-0000-000000000182', 'STY-KBP-NVY',    NULL, 'رمادي داكن', '#3A3B3E', 15, 1),
+    ('30000000-0000-0000-0000-000000000183', 'STY-KCP-RED',    NULL, 'أصفر',  '#E0A526', 20, 1),
+    ('30000000-0000-0000-0000-000000000184', 'STY-KWT-BLU',    NULL, 'فيروزي', '#4FBFAE', 12, 1),
     ('30000000-0000-0000-0000-000000000185', 'STY-GSD-PNK-28', '28', 'وردي',  '#E8A6B6', 6, 1),
     ('30000000-0000-0000-0000-000000000185', 'STY-GSD-PNK-30', '30', 'وردي',  '#E8A6B6', 7, 2),
-    ('30000000-0000-0000-0000-000000000186', 'STY-GHC-MIX',    NULL, 'ألوان', '#E8C7D0', 25, 1),
-    ('30000000-0000-0000-0000-000000000187', 'STY-BTS-YEL-6',  '6 سنوات', 'أصفر', '#E8C547', 9, 1),
-    ('30000000-0000-0000-0000-000000000187', 'STY-BTS-YEL-8',  '8 سنوات', 'أصفر', '#E8C547', 11, 2)
+    ('30000000-0000-0000-0000-000000000186', 'STY-GHC-MIX',    NULL, 'ذهبي',  '#C9A54A', 25, 1),
+    ('30000000-0000-0000-0000-000000000187', 'STY-BTS-YEL-6',  '6 سنوات', 'أخضر فاتح', '#CFE3D2', 9, 1),
+    ('30000000-0000-0000-0000-000000000187', 'STY-BTS-YEL-8',  '8 سنوات', 'أخضر فاتح', '#CFE3D2', 11, 2)
   ) AS x(product_id, sku, size, color_name, color_hex, stock, pos);
 
 INSERT INTO looks (id, store_id, slug, title_ar, subtitle_ar, is_featured, sort_order) VALUES

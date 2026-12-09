@@ -133,7 +133,7 @@ describe('product page «كمّل اللوك»', () => {
   });
 
   it('kids fallback: a boys’ t-shirt (no look) gets kids’ pieces but nothing for girls', async () => {
-    const r = await ctl('تيشيرت ولادي مطبوع');
+    const r = await ctl('تيشيرت ولادي قطني');
     assert.equal(r.source, 'suggested');
     assert.equal(r.look, null);
     const names = r.items.map((p) => p.name);
