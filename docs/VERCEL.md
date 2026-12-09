@@ -29,7 +29,7 @@
 1. **Add New → Project** ← استيراد المستودع `esmil5531-lab/stylo` من GitHub.
 2. **Framework Preset:** Other، و**Root Directory** هو جذر المستودع `./`. اتركي أوامر البناء والتثبيت كما هي، لأن `vercel.json` يحددها.
    - إن عرض Vercel قائمة **Services** (مثل `admin` و`api` و`mobile`) لأنه وجد عدة ملفات `package.json`، فلا تنشري كل خدمة وحدها: انشري **مشروعاً واحداً** من الجذر بزر **Deploy** واحد. لوحة الإدارة وموقع الزبائن يطلبان `/v1` من النطاق نفسه، والخادم هو الذي يقدّم صفحات الموقع (روابط مثل `/product/<id>` ووسوم SEO)، فتقسيمها إلى مشاريع منفصلة يكسر الدخول والطلبات والـ SEO.
-3. **Settings → Functions → Region:** المنطقة نفسها التي اخترتها في Supabase (مثلاً Frankfurt `fra1`)، وإلا صار كل طلب أبطأ.
+3. **المنطقة:** محددة في `vercel.json` (`regions: dub1`، دبلن) لتكون بجانب قاعدة Supabase في `eu-west-1`. إن نقلتِ القاعدة إلى منطقة أخرى، غيّري القيمة هناك وفي `STYLO_VERCEL_REGION`.
 4. **Settings → Environment Variables** (للبيئة **Production**):
 
 | المتغير | القيمة |
