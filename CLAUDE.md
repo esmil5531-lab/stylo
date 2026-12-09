@@ -55,6 +55,7 @@ Brand constants live in `mobile/src/constants/brand.ts`. Never hard-code the nam
 │   ├── src/modules/<area>/    ← <area>.routes.ts (HTTP + validation) + <area>.service.ts (SQL + rules)
 │   ├── src/scripts/           ← migrate.ts, seed.ts
 │   └── test/                  ← integration tests against a real PostgreSQL
+├── supabase/                  ← only a copy of the RLS migration 0017 for Supabase's GitHub integration (see supabase/README.md)
 ├── database/
 │   ├── migrations/            ← numbered, forward-only SQL (0001_init.sql, 0002_…)
 │   └── seeds/                 ← dev-only data (never run in production)
@@ -202,7 +203,7 @@ Brand constants live in `mobile/src/constants/brand.ts`. Never hard-code the nam
 ## 7. Database rules
 
 - Migrations are **numbered, forward-only, immutable once committed/applied**: `NNNN_short_name.sql`, wrapped in `BEGIN; … COMMIT;`. To change the schema, add a new migration — never edit an applied one. Apply with `npm run db:migrate` (tracked in `schema_migrations`).
-- **Row-Level Security on every table (migration 0017)**: Supabase publishes the `public` schema through its data API; Stylo never uses it (the server connects as the table owner, which RLS does not restrict). Every table has RLS on with no policy, and the Supabase roles `anon`/`authenticated` hold no privileges. A new table must `ALTER TABLE … ENABLE ROW LEVEL SECURITY` in its migration (`api/test/migrations-status.test.ts` fails otherwise).
+- **Row-Level Security on every table (migration 0017)**: Supabase publishes the `public` schema through its data API; Stylo never uses it (the server connects as the table owner, which RLS does not restrict). Every table has RLS on with no policy, and the Supabase roles `anon`/`authenticated` hold no privileges. A new table must `ALTER TABLE … ENABLE ROW LEVEL SECURITY` in its migration (`api/test/migrations-status.test.ts` fails otherwise). `supabase/migrations/20261209000000_lock_supabase_data_api.sql` is an exact copy of 0017 for Supabase's GitHub integration (same test checks it); `supabase/` holds nothing else — the schema stays in `database/migrations/`.
 - IDs: `UUID DEFAULT gen_random_uuid()`. Timestamps: `TIMESTAMPTZ`. Money: `BIGINT` minor units + `currency CHAR(3)` (default `LYD`). Never floats for money.
 - Bilingual text columns: `*_ar` (required) and `*_en` (optional).
 - Order lines snapshot product name/SKU/price — never join back to the catalog to show a past order.

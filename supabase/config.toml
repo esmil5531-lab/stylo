@@ -1,0 +1,5 @@
+# Supabase CLI / GitHub integration. Only used to push supabase/migrations/ to the Supabase project.
+# The schema itself is managed by database/migrations/ (npm run db:migrate, also run by every
+# Vercel production build); this folder only carries the security migration 0017, so Supabase's
+# GitHub integration applies it too. It is idempotent: running it twice changes nothing.
+project_id = "stylo"

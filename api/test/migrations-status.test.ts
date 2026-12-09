@@ -89,6 +89,12 @@ describe('Supabase data API closed (migration 0017)', () => {
     );
   });
 
+  it('the copy for the Supabase GitHub integration matches migration 0017', async () => {
+    const ours = await readFile(`${ROOT}migrations/0017_lock_supabase_data_api.sql`, 'utf8');
+    const copy = await readFile(`${ROOT}../supabase/migrations/20261209000000_lock_supabase_data_api.sql`, 'utf8');
+    assert.equal(copy, ours);
+  });
+
   it('the server (table owner) still reads and writes with RLS on', async () => {
     const res = await app.inject('/v1/categories');
     assert.equal(res.statusCode, 200);
