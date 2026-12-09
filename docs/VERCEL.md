@@ -5,7 +5,7 @@
 | ما يعمل على Vercel | ما يعمل على Supabase |
 |---|---|
 | الدالة `index` (`api/src/vercel.ts`): كل الطلبات | قاعدة PostgreSQL |
-| ملفات البناء الثابتة (`/_expo/static`، `/assets`، `/admin/assets`) من الـ CDN | صور المنتجات (Storage، حاوية `media`) |
+| كل ملفات الموقعين غير صفحات HTML (السكربتات، الخطوط، الصور) من الـ CDN، فالدالة لا تقدّم ملفات | صور المنتجات (Storage، حاوية `media`) |
 | Vercel Cron: التنظيف اليومي (`/v1/internal/cron/daily`) | النسخ الاحتياطي اليومي لقاعدة البيانات |
 
 البناء يتولاه `scripts/vercel-build.mjs` عبر `vercel.json`. هذا السكربت يثبّت الحزم ويبني التطبيقات الثلاثة، ويطبّق migrations في نشر الإنتاج، ثم يُخرج المجلد `.vercel/output`.
