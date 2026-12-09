@@ -11,6 +11,8 @@ const SEED = fileURLToPath(new URL('../../../database/seeds/dev_seed.sql', impor
 const DEMO = fileURLToPath(new URL('../../../database/seeds/demo_tripoli.sql', import.meta.url));
 // The seed wipes users: give the owner's general manager account back (same SQL as the migration).
 const OWNER = fileURLToPath(new URL('../../../database/migrations/0018_owner_general_manager.sql', import.meta.url));
+// Real photos (Unsplash) for the demo products: the migration ran before the demo data existed.
+const PHOTOS = fileURLToPath(new URL('../../../database/migrations/0020_demo_product_photos.sql', import.meta.url));
 
 async function main() {
   const config = loadConfig();
@@ -20,11 +22,12 @@ async function main() {
     await pool.query(await readFile(SEED, 'utf8'));
     await pool.query(await readFile(DEMO, 'utf8'));
     await pool.query(await readFile(OWNER, 'utf8'));
+    await pool.query(await readFile(PHOTOS, 'utf8'));
     console.log('✓ seeded development data');
   } finally {
     await pool.end();
   }
-  // Drawn product photos (no people), stored like uploads. --no-images skips them.
+  // Drawn product photos for products still without one (no people). --no-images skips them.
   if (!process.argv.includes('--no-images')) await drawDemoImages([]);
 }
 

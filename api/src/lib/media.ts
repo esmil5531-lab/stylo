@@ -47,10 +47,15 @@ const ACCEPTED = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'heif']);
 /** URLs our uploads produce: /uploads/<key>-1600.webp, or a storage URL ending the same way. */
 const VARIANT = /-(320|800|1600)\.webp$/;
 
-/** Another size of an uploaded photo; external URLs are returned unchanged. */
+/** Unsplash image CDN links carry their width as `w=` (demo photos, migration 0020). */
+const UNSPLASH = /^https:\/\/images\.unsplash\.com\/[^?#]+\?(?:[^#]*&)?w=\d+/;
+
+/** Another size of an uploaded photo (or of an Unsplash link); other external URLs are unchanged. */
 export function mediaVariant<T extends string | null | undefined>(url: T, width: MediaWidth): T {
-  if (!url || !VARIANT.test(url)) return url;
-  return url.replace(VARIANT, `-${width}.webp`) as T;
+  if (!url) return url;
+  if (VARIANT.test(url)) return url.replace(VARIANT, `-${width}.webp`) as T;
+  if (UNSPLASH.test(url)) return url.replace(/([?&])w=\d+/, `$1w=${width}`) as T;
+  return url;
 }
 
 /** Image URL accepted in forms: an uploaded photo (/uploads/…webp) or an http(s) link. */
