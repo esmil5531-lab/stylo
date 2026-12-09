@@ -42,7 +42,18 @@ export async function watchDiagnostics(context: BrowserContext, lines: string[])
 }
 
 /** `test` with the optional slow-down and the diagnostics applied to every journey. */
-export const test = base.extend<{ slowApi: void; diagnostics: void }>({
+export const test = base.extend<{ slowApi: void; diagnostics: void; skipPromo: void }>({
+  // The promo splash («الدعاية المؤقتة») opens once per tab on the home page; the journeys start
+  // with it already seen (its own check in 1-customer clears this flag).
+  skipPromo: [
+    async ({ context }, use) => {
+      await context.addInitScript(() => {
+        if (!sessionStorage.getItem('stylo.e2e.promo')) sessionStorage.setItem('stylo.promoSeen', '1');
+      });
+      await use();
+    },
+    { auto: true },
+  ],
   slowApi: [
     async ({ context }, use) => {
       await slowDown(context);

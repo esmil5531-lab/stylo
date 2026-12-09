@@ -8,14 +8,16 @@ import {
 } from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { PlayfairDisplay_400Regular } from '@expo-google-fonts/playfair-display';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
+import { PromoSplash } from '@/components/home/PromoSplash';
 import { ensureRTL } from '@/i18n/rtl';
 import { loadOnboarding, useOnboardingSeen } from '@/lib/onboarding';
+import { markPromoShown, promoAlreadyShown } from '@/lib/promoSplash';
 import { loadSession, useSession } from '@/lib/session';
 import { colors } from '@/theme';
 
@@ -85,8 +87,35 @@ export default function RootLayout() {
       ) : (
         stack
       )}
+      <PromoGate onboarded={onboarded} />
     </QueryClientProvider>
   );
+}
+
+/**
+ * The promo splash opens only when the app (or a browser tab) starts on the home screen, after
+ * onboarding was seen — the first launch already gets the onboarding slides. Decided after mount,
+ * so the website's HTML (and search engines) never contain it.
+ */
+function PromoGate({ onboarded }: { onboarded: boolean | null }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (promoAlreadyShown()) return;
+    if (onboarded !== true || pathname !== '/') {
+      markPromoShown();
+      return;
+    }
+    // After the first paint, so the website's hydration matches its HTML.
+    const id = setTimeout(() => {
+      markPromoShown();
+      setOpen(true);
+    }, 0);
+    return () => clearTimeout(id);
+    // Decided once, at start-up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return open ? <PromoSplash onDone={() => setOpen(false)} /> : null;
 }
 
 const styles = StyleSheet.create({
