@@ -110,7 +110,7 @@ function MyStoreForm({ store }: { store: AdminStore }) {
                 label="وقت تجهيز الطلب"
                 required
                 error={show(errors.prepHours)}
-                hint="يُستخدم لحساب «يصلك اليوم / غداً» للزبائن"
+                hint="الوقت الذي يحتاجه المتجر قبل أن يستلم المندوب الطلب"
               >
                 <IntInput value={f.prepHours} onChange={(v) => set('prepHours', v)} unit="ساعة" />
               </Field>

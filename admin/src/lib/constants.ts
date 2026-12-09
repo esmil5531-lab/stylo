@@ -30,9 +30,10 @@ export const VEHICLE: Record<Vehicle, string> = {
   van: 'فان',
 };
 
+/** Every order now has the one «توصيل مباشر» (stored as `standard`); `fastest`/`unified` are older orders. */
 export const DELIVERY_MODE: Record<string, string> = {
-  fastest: 'أسرع توصيل',
-  standard: 'توصيل عادي',
+  fastest: 'توصيل مباشر (أولوية)',
+  standard: 'توصيل مباشر',
   unified: 'توصيل موحد',
 };
 

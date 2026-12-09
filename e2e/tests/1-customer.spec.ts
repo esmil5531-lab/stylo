@@ -23,7 +23,7 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
   await test.step(`2. product page «${product.name}» and add to cart as a guest`, async () => {
     await page.goto(`/product/${product.id}`);
     await expect(see(product.name)).toBeVisible({ timeout: 30_000 });
-    await expect(see(/يصلك/)).toBeVisible(); // Tripoli by default: a delivery estimate
+    await expect(see('توصيل مباشر')).toBeVisible(); // Tripoli by default: delivered there
     // Wait for the server to save it: opening /cart right away would cancel the request.
     // (The first add also creates the guest session: POST /v1/auth/guest.)
     await untilSaved(page, 'POST', /\/v1\/cart\/items$/, () => tap('أضيفي إلى السلة').click());
@@ -61,10 +61,10 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
   });
 
   let orderNumber = 0;
-  await test.step('6. «توصيل عادي» → place the order', async () => {
+  await test.step('6. one «توصيل مباشر» (no fast / regular choice) → place the order', async () => {
     await expect(page).toHaveURL(/\/cart/);
-    await expect(see('توصيل عادي')).toBeVisible();
-    await see('توصيل عادي').click();
+    await expect(see('توصيل مباشر')).toBeVisible();
+    await expect(page.getByText(/أسرع توصيل|توصيل عادي|يصلك/).filter({ visible: true })).toHaveCount(0);
     await untilSaved(page, 'POST', /\/v1\/checkout$/, () => tap(/^إتمام الطلب ·/).click());
     await expect(see('تم استلام طلبك 🎉')).toBeVisible();
     const placed = await see(/#\d{6}⁩? من «أزياء لورا»/).textContent();

@@ -5,11 +5,12 @@ import { requireAccount, type Ctx } from '../../lib/context.js';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors.js';
 import { buildCartView, loadLines } from '../cart/cart.service.js';
 import { restockOrder } from './restock.js';
-import type { DeliveryMode } from '../delivery/delivery.js';
+import { DIRECT_DELIVERY, type DeliveryMode } from '../delivery/delivery.js';
 import { deliveryArea, getServiceCities } from '../../lib/coverage.js';
 
 export interface CheckoutInput {
-  deliveryMode: DeliveryMode;
+  /** Ignored: every order now has the one direct delivery (older app builds still send it). */
+  deliveryMode?: DeliveryMode;
   addressId?: string;
   /** The total the customer saw (dirhams). If prices or the fee changed since: 409 price_changed. */
   expectedTotal?: number;
@@ -60,7 +61,7 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
       throw conflict('cart_has_issues', 'بعض المنتجات لم تعد متوفرة بالكمية المطلوبة', problems);
     }
 
-    const option = cart.delivery[input.deliveryMode];
+    const option = cart.delivery;
     const total = cart.subtotal + option.fee;
     if (input.expectedTotal !== undefined && input.expectedTotal !== total) {
       throw conflict('price_changed', 'تغيّر سعر بعض المنتجات أو رسوم التوصيل. راجعي السلة قبل تأكيد الطلب', {
@@ -82,7 +83,7 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
         cart.subtotal,
         option.fee,
         address,
-        input.deliveryMode,
+        DIRECT_DELIVERY,
         option.arrivesAt,
       ],
     );
@@ -110,7 +111,7 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
       id: order.id as string,
       orderNumber: order.order_number as number,
       store: cart.store,
-      deliveryMode: input.deliveryMode,
+      deliveryMode: DIRECT_DELIVERY,
       currency: cart.currency,
       subtotal: cart.subtotal,
       deliveryFee: option.fee,

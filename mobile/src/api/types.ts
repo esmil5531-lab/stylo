@@ -159,8 +159,10 @@ export interface Cart {
   itemsCount: number;
   subtotal: number;
   currency: string;
-  delivery: Record<DeliveryMode, DeliveryOption> | null;
-  totals: Record<DeliveryMode, number> | null;
+  /** «توصيل مباشر»: the one delivery (the store's fee); null when empty. */
+  delivery: DeliveryOption | null;
+  /** subtotal + delivery fee; null when empty. */
+  total: number | null;
   hasIssues: boolean;
   /** Outside the delivery area / store in another city: the message, and «إتمام الطلب» is blocked. */
   coverage: { code: 'outside_coverage' | 'store_other_city'; message: string; servedCities: string[] } | null;

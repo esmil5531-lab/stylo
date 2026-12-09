@@ -54,11 +54,6 @@ function OrderBody({ order }: { order: OrderDetail }) {
         <Text style={styles.meta}>
           {ar.orders.deliveryMode}: {deliveryModeLabel(order.deliveryMode)}
         </Text>
-        {order.estimatedDeliveryAt && !cancelled && (
-          <Text style={styles.meta}>
-            {ar.orders.expected}: {formatDate(order.estimatedDeliveryAt)}
-          </Text>
-        )}
       </View>
 
       {cancelled && order.cancelReason && (

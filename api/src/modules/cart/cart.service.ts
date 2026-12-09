@@ -88,9 +88,10 @@ export interface CartView {
   itemsCount: number;
   subtotal: number;
   currency: string;
-  /** «أسرع توصيل» / «توصيل عادي» for this store; null when empty. */
+  /** «توصيل مباشر» for this store (fee = the store's delivery fee); null when empty. */
   delivery: DeliveryQuote | null;
-  totals: { fastest: number; standard: number } | null;
+  /** subtotal + delivery fee; null when empty. */
+  total: number | null;
   hasIssues: boolean;
   /**
    * Why this cart cannot be delivered to the customer's address (outside the delivery area, or a
@@ -110,7 +111,7 @@ export function buildCartView(rows: LineRow[], area: DeliveryArea, ctx: Ctx): Ca
       subtotal: 0,
       currency: ctx.config.currency,
       delivery: null,
-      totals: null,
+      total: null,
       hasIssues: false,
       coverage: null,
     };
@@ -155,7 +156,7 @@ export function buildCartView(rows: LineRow[], area: DeliveryArea, ctx: Ctx): Ca
     subtotal,
     currency: first.currency,
     delivery,
-    totals: { fastest: subtotal + delivery.fastest.fee, standard: subtotal + delivery.standard.fee },
+    total: subtotal + delivery.fee,
     hasIssues: items.some((i) => i.issue),
     coverage: coverageIssue(area, { city: first.store_city, name: first.store_name }),
   };

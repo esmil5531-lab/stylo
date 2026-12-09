@@ -57,18 +57,16 @@ after(async () => {
 describe('delivery rules (pure)', () => {
   const cfg = loadConfig({ NODE_ENV: 'test' }).delivery;
 
-  it('fastest = store fee + express surcharge and arrives first; standard = store fee only', () => {
+  it('one direct delivery: the store fee only, no surcharge, prep + transit', () => {
     const q = quoteDelivery({ city: 'طرابلس', prepHours: 3, deliveryFee: 10000 }, 'طرابلس', NOW, cfg);
-    assert.equal(q.fastest.fee, 10000 + cfg.expressSurcharge);
-    assert.equal(q.standard.fee, 10000);
-    assert.equal(q.fastest.dayOffset, 0); // 3h prep + 3h transit → today
-    assert.equal(q.standard.dayOffset, 1); // next regular round → tomorrow
-    assert.ok(q.fastest.arrivesAt < q.standard.arrivesAt);
+    assert.equal(q.mode, 'standard');
+    assert.equal(q.fee, 10000);
+    assert.equal(q.dayOffset, 0); // 3h prep + 3h transit → today
   });
 
   it('intercity shipments cannot arrive today', () => {
     const q = quoteDelivery({ city: 'طرابلس', prepHours: 3, deliveryFee: 10000 }, 'بنغازي', NOW, cfg);
-    assert.equal(q.fastest.dayOffset, 1);
+    assert.equal(q.dayOffset, 1);
   });
 });
 
@@ -122,15 +120,15 @@ describe('catalog', () => {
 });
 
 describe('single-store cart', () => {
-  it('builds a cart for one store with both delivery options', async () => {
+  it('builds a cart for one store with the one direct delivery', async () => {
     await req('POST', '/cart/items', { variantId: variantIds[DRESS_M], quantity: 2 });
     const cart = (await req('POST', '/cart/items', { variantId: variantIds[SUNGLASSES] })).json();
     assert.equal(cart.store.slug, 'laura');
     assert.equal(cart.itemsCount, 3);
     assert.equal(cart.subtotal, 2 * 199000 + 89000);
-    assert.equal(cart.delivery.fastest.fee, 15000);
-    assert.equal(cart.delivery.standard.fee, 10000);
-    assert.equal(cart.totals.standard, cart.subtotal + 10000);
+    assert.equal(cart.delivery.fee, 10000);
+    assert.equal(cart.total, cart.subtotal + 10000);
+    assert.equal(cart.delivery.fastest, undefined); // no fast / regular choice any more
   });
 
   it('refuses an item from another store with cart_store_conflict and keeps the cart', async () => {
@@ -232,6 +230,20 @@ describe('looks, sharing and checkout', () => {
     const detail = (await req('GET', `/orders/${order.id}`)).json();
     assert.deepEqual(detail.history.map((h: { to: string }) => h.to), ['pending']);
     assert.equal(detail.items.length, 4);
+  });
+
+  it('checkout needs no delivery choice; an older app sending «fastest» pays the same direct fee', async () => {
+    await req('POST', '/cart/items', { variantId: variantIds[DRESS_M] });
+    const cart = (await req('GET', '/cart')).json();
+    const res = await req('POST', '/checkout', { deliveryMode: 'fastest', expectedTotal: cart.total });
+    assert.equal(res.statusCode, 201, res.body);
+    assert.equal(res.json().deliveryMode, 'standard');
+    assert.equal(res.json().deliveryFee, 10000);
+    await req('POST', `/orders/${res.json().id}/cancel`);
+    await req('POST', '/cart/items', { variantId: variantIds[DRESS_M] });
+    const plain = await req('POST', '/checkout', {});
+    assert.equal(plain.statusCode, 201, plain.body);
+    await req('POST', `/orders/${plain.json().id}/cancel`);
   });
 
   it('retired multi-store "unified" delivery is rejected', async () => {

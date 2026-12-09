@@ -263,7 +263,7 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
           label="رسوم التوصيل المباشر"
           required
           error={show(errors.fee)}
-          hint={fee !== null ? `${formatLYD(fee)} — «توصيل عادي»؛ «أسرع توصيل» يضيف رسوماً` : undefined}
+          hint={fee !== null ? `${formatLYD(fee)} — رسوم «توصيل مباشر» التي يدفعها الزبون مع كل طلب من هذا المتجر` : undefined}
         >
           <MoneyInput value={f.fee} onChange={(v) => set('fee', v)} />
         </Field>

@@ -15,7 +15,8 @@ export async function ordersRoutes(app: FastifyInstance) {
     enforceLimit(checkoutsPerUser, app.ctx(req).userId ?? req.ip, reply, 'checkout_limit', 'طلبات كثيرة خلال ساعة، تواصلي معنا إن احتجتِ المزيد');
     const body = z
       .object({
-        deliveryMode: z.enum(DELIVERY_MODES),
+        // Optional and ignored (one direct delivery); older app builds still send it.
+        deliveryMode: z.enum(DELIVERY_MODES).optional(),
         addressId: Id.optional(),
         expectedTotal: z.number().int().nonnegative().optional(),
       })

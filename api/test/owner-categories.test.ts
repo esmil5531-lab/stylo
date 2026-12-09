@@ -71,7 +71,8 @@ describe('makeup and skin care main categories (migration 0019)', () => {
     assert.deepEqual(subs('skincare'), [
       'skincare-cleansers', 'skincare-eye', 'skincare-masks', 'skincare-moisturizers', 'skincare-serums', 'skincare-sun',
     ]);
-    assert.deepEqual(subs('care'), ['care-body', 'care-hair', 'care-perfume']);
+    // «عناية بالشعر» became its own main category in 0021 (test/hair-care-categories.test.ts).
+    assert.deepEqual(subs('care'), ['care-body', 'care-perfume']);
     assert.ok(!rows.some((r) => r.slug === 'care-makeup' || r.slug === 'care-skin'));
   });
 });

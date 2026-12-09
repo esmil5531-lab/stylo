@@ -61,7 +61,7 @@ test.describe('returns, customer block, store bank account', () => {
     const res = await fetch(`${process.env.E2E_BASE_URL ?? 'http://localhost:4000'}/v1/checkout`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens().sara}` },
-      body: JSON.stringify({ deliveryMode: 'standard' }),
+      body: JSON.stringify({}),
     });
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe('customer_blocked');

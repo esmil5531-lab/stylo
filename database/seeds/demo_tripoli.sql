@@ -44,7 +44,11 @@ SELECT x.id::uuid, s.id, c.id, x.slug, x.name_ar, x.brand, x.description_ar, x.p
     ('30000000-0000-0000-0000-000000000166', 'luna', 'skincare-serums',  'hyaluronic-serum',      'سيروم هيالورونيك',       'Luna',  'ترطيب عميق للبشرة الجافة، 30 مل.',                     79000,  NULL,   false, 190, 40),
     ('30000000-0000-0000-0000-000000000167', 'luna', 'skincare-moisturizers', 'hydrating-face-cream', 'كريم ترطيب للوجه', 'Luna',  'كريم خفيف للاستخدام اليومي، 50 مل.',                   69000,  NULL,   false, 230, 24),
     ('30000000-0000-0000-0000-000000000168', 'luna', 'skincare-sun',     'spf50-sunscreen',       'واقي شمس SPF 50',        'Luna',  'واقي شمس خفيف لا يترك أثراً أبيض، 50 مل.',             59000,  69000,  false, 300, 58),
-    ('30000000-0000-0000-0000-000000000169', 'luna', 'skincare-cleansers','gentle-face-cleanser', 'غسول لطيف للوجه',        'Luna',  'غسول جل لطيف لكل أنواع البشرة، 150 مل.',               49000,  NULL,   false, 170, 74)
+    ('30000000-0000-0000-0000-000000000169', 'luna', 'skincare-cleansers','gentle-face-cleanser', 'غسول لطيف للوجه',        'Luna',  'غسول جل لطيف لكل أنواع البشرة، 150 مل.',               49000,  NULL,   false, 170, 74),
+    -- لونا — عناية بالشعر
+    ('30000000-0000-0000-0000-000000000171', 'luna', 'haircare-shampoo', 'hydrating-shampoo',     'شامبو مرطب',             'Luna',  'شامبو لطيف بالزيوت الطبيعية للشعر الجاف، 400 مل.',      55000,  65000,  false, 240, 30),
+    ('30000000-0000-0000-0000-000000000172', 'luna', 'haircare-oils',    'argan-hair-oil',        'زيت أرغان للشعر',        'Luna',  'زيت أرغان نقي للمعان والتغذية، 50 مل.',                 69000,  85000,  true,  200, 20),
+    ('30000000-0000-0000-0000-000000000173', 'luna', 'haircare-styling', 'scalp-massager-brush',  'فرشاة تدليك فروة الرأس', 'Luna',  'فرشاة سيليكون ناعمة لتدليك فروة الرأس أثناء الغسيل.',   35000,  NULL,   false, 150, 48)
   ) AS x(id, store_slug, category_slug, slug, name_ar, brand, description_ar, price, compare_at, featured, sold, age_hours)
   JOIN stores s ON s.slug = x.store_slug
   JOIN categories c ON c.slug = x.category_slug;
@@ -96,7 +100,10 @@ SELECT x.product_id::uuid, x.sku, x.size, x.color_name, x.color_hex, x.stock, x.
     ('30000000-0000-0000-0000-000000000166', 'LUN-SER-HYA',   NULL, 'شفاف',     '#D8E3E6', 20, 1),
     ('30000000-0000-0000-0000-000000000167', 'LUN-CRM-HYD',   NULL, 'أبيض',     '#F4F4F2', 26, 1),
     ('30000000-0000-0000-0000-000000000168', 'LUN-SUN-50',    NULL, 'أبيض',     '#F4F4F2', 30, 1),
-    ('30000000-0000-0000-0000-000000000169', 'LUN-CLN-GEL',   NULL, 'شفاف',     '#D8E3E6', 24, 1)
+    ('30000000-0000-0000-0000-000000000169', 'LUN-CLN-GEL',   NULL, 'شفاف',     '#D8E3E6', 24, 1),
+    ('30000000-0000-0000-0000-000000000171', 'LUN-SHM-HYD',   NULL, 'بيج',      '#CDB592', 28, 1),
+    ('30000000-0000-0000-0000-000000000172', 'LUN-OIL-ARG',   NULL, 'عنبري',    '#9A5B2E', 22, 1),
+    ('30000000-0000-0000-0000-000000000173', 'LUN-BRS-SCP',   NULL, 'أبيض',     '#F4F4F2', 30, 1)
   ) AS x(product_id, sku, size, color_name, color_hex, stock, pos);
 
 -- ---------------------------------------------------------------- demo looks (كمّل اللوك) — one store each, ≥ 2 pieces on sale

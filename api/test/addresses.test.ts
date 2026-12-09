@@ -132,7 +132,7 @@ describe('managing addresses', () => {
     const otherCity = (await req(newbie, 'GET', '/v1/cart')).json();
     // طرابلس store → بنغازي customer takes longer than same-city delivery.
     assert.ok(
-      Date.parse(otherCity.delivery.standard.arrivesAt) > Date.parse(sameCity.delivery.standard.arrivesAt),
+      Date.parse(otherCity.delivery.arrivesAt) > Date.parse(sameCity.delivery.arrivesAt),
       'intercity delivery is quoted after switching the default address',
     );
   });

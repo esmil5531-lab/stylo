@@ -97,7 +97,7 @@ function ProductBody({ product }: { product: ProductDetail }) {
             ) : null}
           </View>
           {product.delivery ? (
-            <DeliveryBadge dayOffset={product.delivery.dayOffset} />
+            <DeliveryBadge />
           ) : product.coverageNote ? (
             <View style={styles.coverage}>
               <Ionicons name="location-outline" size={18} color={colors.warning} />

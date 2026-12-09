@@ -8,17 +8,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/client';
 import { useCart, useCheckout, useMe, useSetCartQuantity, useShareCart } from '@/api/hooks';
-import type { Cart, CheckoutResult, DeliveryMode } from '@/api/types';
+import type { Cart, CheckoutResult } from '@/api/types';
 import { Button } from '@/components/Button';
 import { CartGroupCard } from '@/components/cart/CartGroupCard';
 import { addressLine } from '@/components/address/AddressCard';
-import { DeliveryOptionCard } from '@/components/DeliveryOptionCard';
+import { DirectDeliveryCard } from '@/components/DirectDeliveryCard';
 import { EmptyState, QueryState } from '@/components/QueryState';
 import { ar } from '@/i18n/ar';
-import { arrivalLabel, deliveryModeLabel, formatDate, formatPrice } from '@/lib/format';
+import { deliveryModeLabel, formatPrice } from '@/lib/format';
 import { colors, fonts, radius, spacing } from '@/theme';
 
-const MODES: DeliveryMode[] = ['fastest', 'standard'];
 
 export default function CartScreen() {
   const { signedIn, hasSession } = useSession();
@@ -100,7 +99,6 @@ function CartContent({
   shareError: string | null;
   onPlaced: (r: CheckoutResult) => void;
 }) {
-  const [mode, setMode] = useState<DeliveryMode>('fastest');
   const setQty = useSetCartQuantity();
   const checkout = useCheckout();
   // The default address prices delivery in this quote (city → same-city or intercity).
@@ -109,10 +107,10 @@ function CartContent({
 
   const signIn = () => router.push({ pathname: '/login', params: { next: '/cart' } });
 
-  // Non-empty carts always have a store, delivery quote and totals.
-  if (!cart.store || !cart.delivery || !cart.totals) return null;
-  const option = cart.delivery[mode];
-  const total = cart.totals[mode];
+  // Non-empty carts always have a store, the delivery and the total.
+  if (!cart.store || !cart.delivery || cart.total === null) return null;
+  const option = cart.delivery;
+  const total = cart.total;
 
   return (
     <>
@@ -193,26 +191,20 @@ function CartContent({
           </View>
         )}
 
-        {/* No delivery options or fees for an address that cannot be delivered to. */}
-        {!cart.coverage && <Text style={styles.section}>{ar.delivery.chooseTitle}</Text>}
-        <View style={[{ gap: spacing.sm }, cart.coverage && { display: 'none' }]}>
-          {MODES.map((m) => (
-            <DeliveryOptionCard
-              key={m}
-              option={cart.delivery![m]}
-              selected={mode === m}
-              onSelect={() => setMode(m)}
-              currency={cart.currency}
-            />
-          ))}
-        </View>
+        {/* One direct delivery (no fast / regular choice); hidden for an address it cannot reach. */}
+        {!cart.coverage && (
+          <>
+            <Text style={styles.section}>{ar.delivery.title}</Text>
+            <DirectDeliveryCard fee={option.fee} currency={cart.currency} />
+          </>
+        )}
 
         <View style={styles.summary}>
           <Row label={ar.cart.subtotal} value={formatPrice(cart.subtotal, cart.currency)} />
           {!cart.coverage && (
             <>
               <Row
-                label={`${ar.delivery.fee} · ${arrivalLabel(option.dayOffset)}`}
+                label={ar.delivery.fee}
                 value={option.fee === 0 ? ar.delivery.free : formatPrice(option.fee, cart.currency)}
               />
               <View style={styles.divider} />
@@ -239,7 +231,7 @@ function CartContent({
             if (address) {
               // The total she saw: the server refuses if a price changed meanwhile (price_changed).
               checkout.mutate(
-                { deliveryMode: mode, addressId: address.id, expectedTotal: total },
+                { addressId: address.id, expectedTotal: total },
                 { onSuccess: onPlaced },
               );
             }
@@ -272,7 +264,6 @@ function OrderPlaced({ result, onDone }: { result: CheckoutResult; onDone: () =>
           label={deliveryModeLabel(result.deliveryMode)}
           value={formatPrice(result.deliveryFee, result.currency)}
         />
-        <Row label={ar.orders.expected} value={formatDate(result.estimatedDeliveryAt)} />
         <Row label={ar.cart.total} value={formatPrice(result.total, result.currency)} strong />
       </View>
       <Button

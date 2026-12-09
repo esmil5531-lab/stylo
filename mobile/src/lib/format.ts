@@ -18,14 +18,6 @@ export function formatPrice(minor: number, currency = 'LYD'): string {
   return `${amount} ${SYMBOLS[currency] ?? currency}`;
 }
 
-/** 0 → "يصلك اليوم", 1 → "يصلك غداً", n → "يصلك خلال n أيام". */
-export function arrivalLabel(dayOffset: number | null | undefined): string {
-  if (dayOffset == null) return '';
-  if (dayOffset <= 0) return ar.delivery.today;
-  if (dayOffset === 1) return ar.delivery.tomorrow;
-  return ar.delivery.inDays(dayOffset);
-}
-
 export function formatDate(iso: string): string {
   const d = new Date(iso);
   return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
@@ -35,9 +27,9 @@ export function formatCount(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n);
 }
 
-/** «أسرع توصيل» · «توصيل عادي» · «توصيل موحد» (orders placed before single-store carts). */
+/** «توصيل مباشر» (every order; older ones were «fastest»/«standard») · «توصيل موحد» (before single-store carts). */
 export function deliveryModeLabel(mode: 'fastest' | 'standard' | 'unified'): string {
-  return ar.delivery[mode];
+  return mode === 'unified' ? ar.delivery.unified : ar.delivery.direct;
 }
 
 /** Libya time (UTC+2, no daylight saving) as "3:05 م" — the same on every phone, whatever its zone. */

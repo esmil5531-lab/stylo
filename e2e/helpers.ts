@@ -176,7 +176,7 @@ export async function placeOrderAsSara(token: string): Promise<{ id: string; ord
   const d = await api<{ variants: { id: string }[] }>('GET', `/products/${p.id}`);
   await api('DELETE', '/cart', undefined, token);
   await api('POST', '/cart/items', { variantId: d.variants[0]!.id, quantity: 1, replaceCart: true }, token);
-  return api('POST', '/checkout', { deliveryMode: 'standard' }, token);
+  return api('POST', '/checkout', {}, token);
 }
 
 /**

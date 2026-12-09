@@ -64,7 +64,7 @@ describe('checkout: the total she saw', () => {
     await req(SARA, 'DELETE', '/v1/cart');
     const v = (await pool.query(`SELECT id FROM product_variants WHERE sku = 'LAU-WRP-BRG-M'`)).rows[0].id;
     const cart = (await req(SARA, 'POST', '/v1/cart/items', { variantId: v, quantity: 1 })).json();
-    const total = cart.totals.standard as number;
+    const total = cart.total as number;
     let res = await req(SARA, 'POST', '/v1/checkout', { deliveryMode: 'standard', expectedTotal: total - 1000 });
     assert.equal(res.statusCode, 409);
     assert.equal(res.json().error.code, 'price_changed');

@@ -7,7 +7,6 @@ import type {
   Cart,
   Category,
   CheckoutResult,
-  DeliveryMode,
   Feed,
   Home,
   List,
@@ -220,7 +219,7 @@ export const useShareCart = () =>
 export function useCheckout() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { deliveryMode: DeliveryMode; addressId?: string; expectedTotal?: number }) =>
+    mutationFn: (v: { addressId?: string; expectedTotal?: number }) =>
       api.post<CheckoutResult>('/checkout', v),
     onError: (err) => {
       // A price or delivery fee changed since the cart was shown: show the new totals.

@@ -1,20 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { arrivalLabel } from '@/lib/format';
+import { ar } from '@/i18n/ar';
 import { colors, fonts, radius } from '@/theme';
 
-/** Green "يصلك اليوم" pill with a truck, as on the reference product cards. */
-export function DeliveryBadge({ dayOffset, compact }: { dayOffset: number; compact?: boolean }) {
-  const fast = dayOffset <= 1;
-  // «يصلك اليوم / غداً»: the brand teal (owner decision), neutral for later days.
-  const tint = fast ? colors.secondary : colors.inkMuted;
+/** Teal «توصيل مباشر» pill with a truck: the product can be delivered to the customer's city. */
+export function DeliveryBadge({ compact }: { compact?: boolean }) {
   return (
-    <View style={[styles.badge, { backgroundColor: fast ? colors.secondarySoft : colors.surfaceMuted }]}>
-      <Text style={[styles.text, compact && styles.compact, { color: tint }]} numberOfLines={1}>
-        {arrivalLabel(dayOffset)}
+    <View style={styles.badge}>
+      <Text style={[styles.text, compact && styles.compact]} numberOfLines={1}>
+        {ar.delivery.direct}
       </Text>
-      <MaterialCommunityIcons name="truck-fast-outline" size={compact ? 13 : 15} color={tint} />
+      <MaterialCommunityIcons name="truck-outline" size={compact ? 13 : 15} color={colors.secondary} />
     </View>
   );
 }
@@ -28,7 +25,8 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.sm,
     alignSelf: 'flex-start',
+    backgroundColor: colors.secondarySoft,
   },
-  text: { fontFamily: fonts.semiBold, fontSize: 12 },
-  compact: { fontSize: 11 },
+  text: { fontFamily: fonts.semiBold, fontSize: 12, lineHeight: 18, color: colors.secondary },
+  compact: { fontSize: 11, lineHeight: 16 },
 });
