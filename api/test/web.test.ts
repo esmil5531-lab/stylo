@@ -181,3 +181,38 @@ describe('customer build problems', () => {
     }
   });
 });
+
+describe('on Vercel (serverless): files come from the CDN, the function serves pages only', () => {
+  it('pages and the back office work without @fastify/static', async () => {
+    const dir = site({ script: true, bundle: true });
+    const adminDir = mkdtempSync(join(tmpdir(), 'stylo-admin-'));
+    writeFileSync(join(adminDir, 'index.html'), '<!doctype html><title>STYLO ADMIN</title>');
+    const a = await buildApp({
+      pool,
+      config: loadConfig({
+        NODE_ENV: 'test',
+        DATABASE_URL: TEST_DB,
+        VERCEL: '1',
+        MEDIA_STORAGE: 'supabase',
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'service-role-key-not-real-000',
+        CUSTOMER_WEB_DIR: dir,
+        ADMIN_WEB_DIR: adminDir,
+      }),
+      logger: false,
+    });
+    try {
+      for (const url of ['/', '/cart', '/admin/', '/admin/orders/123']) {
+        const res = await a.inject(url);
+        assert.equal(res.statusCode, 200, url);
+        assert.match(res.headers['content-type'] as string, /text\/html/, url);
+      }
+      // The JS bundle is not served by the function (Vercel's CDN has it, see vercel-build.mjs).
+      const js = await a.inject('/_expo/static/js/web/entry-111aaa.js');
+      assert.doesNotMatch(js.body, /console\.log\("stylo"\)/);
+      assert.equal((await a.inject('/v1/categories')).statusCode, 200);
+    } finally {
+      await a.close();
+    }
+  });
+});

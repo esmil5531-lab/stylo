@@ -12,7 +12,6 @@ import { securityHeaders } from './lib/security-headers.js';
 import { AppError } from './lib/errors.js';
 import { createMessenger, type FetchLike, type Messenger } from './lib/messaging.js';
 import { createStorage, type MediaStorage } from './lib/media.js';
-import fastifyStatic from '@fastify/static';
 import { mkdirSync } from 'node:fs';
 import { robotsTxt, sitemapXml } from './seo.js';
 import { registerWebsites } from './web.js';
@@ -256,7 +255,8 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
 
   // Uploaded photos on this server's disk (MEDIA_STORAGE=local). File names are random and never
   // change, so they are cached for a year.
-  if (config.media.driver === 'local') {
+  if (config.media.driver === 'local' && !config.serverless) {
+    const { default: fastifyStatic } = await import('@fastify/static');
     mkdirSync(config.media.localDir, { recursive: true });
     await app.register(fastifyStatic, {
       root: config.media.localDir,
@@ -279,7 +279,10 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   });
 
   // The customer site (/) and the back office (/admin) when built — see registerWebsites.
-  await registerWebsites(app, config.web, { db: pool, seo: config.seo, origin }, { production: config.env === 'production' });
+  await registerWebsites(app, config.web, { db: pool, seo: config.seo, origin }, {
+    production: config.env === 'production',
+    staticFiles: !config.serverless,
+  });
 
   return app;
 }

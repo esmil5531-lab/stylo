@@ -13,6 +13,10 @@ import { createPool } from './db.js';
  */
 let ready: Promise<FastifyInstance> | null = null;
 
+// A stray rejected promise must not kill the whole function instance (Node exits with code 1 by
+// default, which Vercel shows as FUNCTION_INVOCATION_FAILED for every request): log it instead.
+process.on('unhandledRejection', (err) => console.error('[stylo] unhandled rejection:', err));
+
 function instance(): Promise<FastifyInstance> {
   ready ??= (async () => {
     const config = loadConfig();

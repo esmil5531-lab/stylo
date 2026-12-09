@@ -8,8 +8,8 @@
  *   functions/index.func/   ONE Node function = the whole Fastify app (api/src/vercel.ts) with the
  *                           two built websites, the migrations and production node_modules, laid out
  *                           like the repository so every path the server uses stays the same.
- *   static/                 hashed, never-changing files (/_expo/static, /assets, /admin/assets)
- *                           served from Vercel's CDN; everything else goes to the function.
+ *   static/                 every non-HTML file of both websites (bundles, fonts, images, favicons)
+ *                           served from Vercel's CDN; pages and /v1 go to the function.
  *   config.json             routes + the daily clean-up cron (/v1/internal/cron/daily).
  *
  * On a production deployment with DATABASE_URL set, pending migrations are applied first
@@ -80,13 +80,15 @@ writeFileSync(
   ),
 );
 
-// 4. Hashed build files on the CDN (they never change; a year of cache).
+// 4. Every file of the two websites except their HTML pages goes to the CDN: the function does
+//    not serve files (no @fastify/static on Vercel, see staticFiles in api/src/web.ts). HTML pages
+//    stay in the function, which adds SEO tags, the CSP and the admin SPA fallback.
 const toStatic = (from, to) => {
-  if (existsSync(join(ROOT, from))) cpSync(join(ROOT, from), join(STATIC, to), { recursive: true });
+  if (!existsSync(join(ROOT, from))) return;
+  cpSync(join(ROOT, from), join(STATIC, to), { recursive: true, filter: (src) => !src.endsWith('.html') });
 };
-toStatic('mobile/dist/_expo/static', '_expo/static');
-toStatic('mobile/dist/assets', 'assets');
-toStatic('admin/dist/assets', 'admin/assets');
+toStatic('mobile/dist', '.');
+toStatic('admin/dist', 'admin');
 
 const immutable = {
   'cache-control': 'public, max-age=31536000, immutable',

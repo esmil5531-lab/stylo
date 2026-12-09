@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-import fastifyStatic from '@fastify/static';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 import type { Queryable } from './db.js';
@@ -39,13 +38,18 @@ export async function registerWebsites(
   app: FastifyInstance,
   dirs: { customerDir?: string; adminDir?: string },
   deps?: SeoDeps,
-  opts: { production?: boolean } = {},
+  opts: { production?: boolean; staticFiles?: boolean } = {},
 ) {
+  // Files (JS, fonts, images) are served from disk by @fastify/static, except on Vercel
+  // (staticFiles: false), where scripts/vercel-build.mjs puts every non-HTML file on the CDN and
+  // the function only answers pages and /v1 — the module is then never even loaded.
+  const serveFiles = opts.staticFiles !== false;
+  const fastifyStatic = serveFiles ? (await import('@fastify/static')).default : null;
   const adminDir = dirs.adminDir && resolve(dirs.adminDir);
   const customerDir = dirs.customerDir && resolve(dirs.customerDir);
 
   if (adminDir && existsSync(join(adminDir, 'index.html'))) {
-    await app.register(fastifyStatic, {
+    if (fastifyStatic) await app.register(fastifyStatic, {
       root: adminDir,
       prefix: '/admin/',
       decorateReply: false,
@@ -72,7 +76,7 @@ export async function registerWebsites(
   if (customerDir && existsSync(join(customerDir, 'index.html'))) {
     const routes = collectRoutes(customerDir);
     // Static files (JS, fonts, images). HTML pages go through the handler below so they get their tags.
-    await app.register(fastifyStatic, {
+    if (fastifyStatic) await app.register(fastifyStatic, {
       root: customerDir,
       prefix: '/',
       wildcard: false,
@@ -84,7 +88,7 @@ export async function registerWebsites(
     // Build output (JS bundles, fonts, images) is looked up on disk per request, so a rebuild
     // while the server runs still serves the new hashed files instead of 404s.
     for (const sub of ['_expo', 'assets']) {
-      if (!existsSync(join(customerDir, sub))) continue;
+      if (!fastifyStatic || !existsSync(join(customerDir, sub))) continue;
       await app.register(fastifyStatic, {
         root: join(customerDir, sub),
         prefix: `/${sub}/`,
