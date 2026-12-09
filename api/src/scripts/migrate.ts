@@ -14,6 +14,8 @@ async function main() {
   try {
     await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    // Hidden from Supabase's data API like every table (migration 0017); the owner is not affected.
+    await pool.query('ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY');
 
     // Baseline: databases set up by hand from CLAUDE.md before this runner existed.
     const { rows: base } = await pool.query(

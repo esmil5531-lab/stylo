@@ -202,6 +202,7 @@ Brand constants live in `mobile/src/constants/brand.ts`. Never hard-code the nam
 ## 7. Database rules
 
 - Migrations are **numbered, forward-only, immutable once committed/applied**: `NNNN_short_name.sql`, wrapped in `BEGIN; … COMMIT;`. To change the schema, add a new migration — never edit an applied one. Apply with `npm run db:migrate` (tracked in `schema_migrations`).
+- **Row-Level Security on every table (migration 0017)**: Supabase publishes the `public` schema through its data API; Stylo never uses it (the server connects as the table owner, which RLS does not restrict). Every table has RLS on with no policy, and the Supabase roles `anon`/`authenticated` hold no privileges. A new table must `ALTER TABLE … ENABLE ROW LEVEL SECURITY` in its migration (`api/test/migrations-status.test.ts` fails otherwise).
 - IDs: `UUID DEFAULT gen_random_uuid()`. Timestamps: `TIMESTAMPTZ`. Money: `BIGINT` minor units + `currency CHAR(3)` (default `LYD`). Never floats for money.
 - Bilingual text columns: `*_ar` (required) and `*_en` (optional).
 - Order lines snapshot product name/SKU/price — never join back to the catalog to show a past order.
@@ -237,6 +238,7 @@ delivered, cancelled → (terminal)
 - Checkout creates **one `orders` row** for the cart's store with `delivery_mode` `fastest` | `standard` (CHECK `orders_delivery_mode_single_store`). `unified` stays in the enum only for historical orders.
 - Guests, refresh tokens, deletion, failed delivery (migration 0012): `user_role` + `guest`; `users.deleted_at`; `users_contact_chk` allows guests/deleted; **`users_phone_format`** (`+2189[1-5]XXXXXXX`, NOT VALID = new rows) so one number = one account; `sessions.refresh_hash/refresh_expires_at/previous_refresh_hash/refreshed_at`; `orders.delivery_failure` (+ CHECK only when cancelled) and the shipped → cancelled transition.
 - Returns, block, bank (migration 0016): `return_reason` enum, `order_returns(number from 9001, order, store, reason, note, restocked, amount, commission_bps, commission_amount generated, payout_id, created_by)` + `order_return_items(return, order_item, quantity, amount)`; `payouts.returns_count/amount/commission` and `payout_amount` regenerated with them; `users.blocked_at/blocked_reason/blocked_by`; `stores.bank_name/bank_account_name/bank_iban/bank_account_number/bank_updated_*/bank_verified_*`; permissions `returns.manage`, `customers.block` (super admin, operations, support) and `stores.bank` (super admin).
+- Supabase data API closed (migration 0017): RLS on every `public` table (no policies), privileges of `anon`/`authenticated` revoked incl. default privileges (skipped where those roles do not exist).
 - Service cities (migration 0015): `service_cities(city PK, created_at)`, seeded with طرابلس.
 - Media (migration 0011): `media(purpose, store_id, storage, key UNIQUE, url, width, height, bytes, created_by)` — one row per upload.
 - Reviews (migration 0014): `reviews.updated_at`, `is_hidden` + `hidden_by`, CHECK `reviews_body_length` (≤ 500), indexes; permission `reviews.manage` (super admin, operations manager).

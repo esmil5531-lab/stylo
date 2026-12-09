@@ -21,7 +21,8 @@
    ```
    وعلى جهازك، لتشغيل `db:migrate` و`db:reset`، استخدمي **Session pooler** (المنفذ 5432) كما في [SUPABASE.md](SUPABASE.md).
 3. **الصور:** من **Storage** ← **New bucket**، الاسم `media`، وفعّلي **Public bucket**. ثم من **Project Settings ← API** انسخي `Project URL` ومفتاح `service_role`. هذا المفتاح سرّي للخادم فقط.
-4. **كلمة المرور:** إن ظهرت كلمة مرور قاعدة البيانات في أي مكان (محادثة، لقطة شاشة، ملف مرفوع)، غيّريها من **Database ← Settings ← Reset database password**، ثم حدّثي `DATABASE_URL` في `api/.env` وفي Vercel.
+4. **تنبيهات الأمان من Supabase** (`rls_disabled_in_public`، `sensitive_columns_exposed`): يغلقها الترحيل `0017_lock_supabase_data_api.sql`. يفعّل RLS على كل الجداول ويسحب صلاحيات `anon` و`authenticated`، فلا يصل أحد إلى البيانات عبر واجهة Supabase العامة، والخادم يعمل كما هو. يُطبَّق تلقائياً مع نشر الإنتاج، أو بلصقه في **SQL Editor** (آمن لو تكرر).
+5. **كلمة المرور:** إن ظهرت كلمة مرور قاعدة البيانات في أي مكان (محادثة، لقطة شاشة، ملف مرفوع)، غيّريها من **Database ← Settings ← Reset database password**، ثم حدّثي `DATABASE_URL` في `api/.env` وفي Vercel.
 
 ## 2) Vercel (مرة واحدة)
 

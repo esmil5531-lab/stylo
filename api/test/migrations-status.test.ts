@@ -74,3 +74,24 @@ describe('database older than the code', () => {
     assert.ok(!isOutdatedSchemaError({ code: '23505' }));
   });
 });
+
+describe('Supabase data API closed (migration 0017)', () => {
+  it('every table has Row-Level Security on, so Supabase API roles reach nothing', async () => {
+    const { rows } = await pool.query<{ relname: string }>(
+      `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity
+          AND c.relname <> 'schema_migrations'`, // made here by hand; migrate.ts turns RLS on for it
+    );
+    assert.deepEqual(
+      rows.map((r) => r.relname),
+      [],
+      'a new table needs ALTER TABLE … ENABLE ROW LEVEL SECURITY in its migration',
+    );
+  });
+
+  it('the server (table owner) still reads and writes with RLS on', async () => {
+    const res = await app.inject('/v1/categories');
+    assert.equal(res.statusCode, 200);
+    assert.ok(res.json().items.length > 0);
+  });
+});
