@@ -33,7 +33,7 @@ export async function request<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'network', 'تعذّر الاتصال بالخادم. تأكدي أن الـ API يعمل على المنفذ 4000');
+    throw new ApiError(0, 'network', 'تعذّر الاتصال بالخادم. تأكد أن الـ API يعمل على المنفذ 4000');
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -108,7 +108,7 @@ export async function uploadImage(file: File, purpose: UploadPurpose): Promise<U
   try {
     res = await fetch(`${BASE}/admin/uploads?purpose=${purpose}`, { method: 'POST', headers, body });
   } catch {
-    throw new ApiError(0, 'network', 'تعذّر رفع الصورة، تحققي من الاتصال');
+    throw new ApiError(0, 'network', 'تعذّر رفع الصورة، تحقق من الاتصال');
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {

@@ -131,10 +131,10 @@ function StaffForm({ member, roles, onClose }: { member: StaffMember | null; rol
   const [submitted, setSubmitted] = useState(false);
   const phone = normaliseLibyanPhone(f.phone);
   const errors = {
-    fullName: !member && f.fullName.trim().length < 2 ? 'اكتبي الاسم الكامل' : null,
+    fullName: !member && f.fullName.trim().length < 2 ? 'اكتب الاسم الكامل' : null,
     phone: !member && !phone ? 'رقم ليبي غير صحيح، مثال: 0912345678' : null,
     email: !member && f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email) ? 'بريد غير صحيح' : null,
-    store: role?.storeScoped && !f.storeId ? 'اختاري المتجر لهذا الدور' : null,
+    store: role?.storeScoped && !f.storeId ? 'اختر المتجر لهذا الدور' : null,
   };
   const show = (e: string | null) => (submitted ? e : null);
 
@@ -206,7 +206,7 @@ function StaffForm({ member, roles, onClose }: { member: StaffMember | null; rol
         {role?.storeScoped && (
           <Field label="المتجر" required error={show(errors.store)} hint="موظف المتجر يرى بيانات هذا المتجر فقط" full>
             <select className="select" value={f.storeId} onChange={(e) => set('storeId', e.target.value)}>
-              <option value="">اختاري المتجر…</option>
+              <option value="">اختر المتجر…</option>
               {stores.data?.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nameAr} — {s.city}

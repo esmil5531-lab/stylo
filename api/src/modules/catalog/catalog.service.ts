@@ -264,6 +264,8 @@ export interface CategoryNode {
   imageUrl: string | null;
   /** Active products in this category and, for a main category, in its sub-categories. */
   productCount: number;
+  /** Stores selling those products (what the «الأقسام» cards show). */
+  storeCount: number;
   children: CategoryNode[];
 }
 
@@ -274,12 +276,15 @@ export interface CategoryNode {
 export async function listCategories(ctx: Ctx): Promise<CategoryNode[]> {
   const { rows } = await ctx.db.query(
     `SELECT c.id, c.slug, c.name_ar, c.parent_id, c.icon, c.color, c.image_url,
-            (SELECT count(*) FROM products p JOIN stores s ON s.id = p.store_id AND s.status = 'active' AND ${storeServed()}
-               LEFT JOIN categories pc ON pc.id = p.category_id
-              WHERE p.status = 'active' AND (p.category_id = c.id OR (pc.parent_id = c.id AND pc.is_active)))::int
-              AS product_count
+            n.product_count, n.store_count
        FROM categories c
        LEFT JOIN categories parent ON parent.id = c.parent_id
+       CROSS JOIN LATERAL (
+         SELECT count(*)::int AS product_count, count(DISTINCT p.store_id)::int AS store_count
+           FROM products p JOIN stores s ON s.id = p.store_id AND s.status = 'active' AND ${storeServed()}
+           LEFT JOIN categories pc ON pc.id = p.category_id
+          WHERE p.status = 'active' AND (p.category_id = c.id OR (pc.parent_id = c.id AND pc.is_active))
+       ) n
       WHERE c.is_active AND (parent.id IS NULL OR parent.is_active)
       ORDER BY c.sort_order, c.name_ar`,
   );
@@ -293,12 +298,14 @@ export async function listCategories(ctx: Ctx): Promise<CategoryNode[]> {
       color: r.color,
       imageUrl: mediaVariant(r.image_url as string | null, 800),
       productCount: r.product_count,
+      storeCount: r.store_count,
       children: [],
     }),
   );
-  // Customers never see an empty shelf: categories without products on sale are left out (they
-  // stay in the back office, and come back as soon as a product is filed there).
-  const stocked = nodes.filter((n) => n.productCount > 0);
+  // Main categories are always listed (owner decision Dec 2026: «مكياج», «العناية بالبشرة»… must be
+  // visible from day one; an empty one shows «قريباً»). Empty sub-categories are left out (they stay
+  // in the back office, and come back as soon as a product is filed there).
+  const stocked = nodes.filter((n) => n.productCount > 0 || !n.parentId);
   const byId = new Map(stocked.map((n) => [n.id, n]));
   for (const n of stocked) if (n.parentId) byId.get(n.parentId)?.children.push(n);
   return stocked.filter((n) => !n.parentId);

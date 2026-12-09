@@ -32,6 +32,9 @@ before(async () => {
   await pool.query(`UPDATE products SET category_id = (SELECT id FROM categories WHERE slug = 'care-hair')
                      WHERE id = (SELECT id FROM products WHERE status = 'active' ORDER BY slug LIMIT 1)`);
   await pool.query(`UPDATE categories SET image_url = 'https://example.com/our-bags.jpg' WHERE slug = 'bags'`);
+  // Banner buttons with the old feminine wording (0022) and one written in the back office.
+  await pool.query(`INSERT INTO banners (title_ar, cta_ar, link, sort_order) VALUES
+    ('قديم', 'تسوقي الآن', '/products?feed=offers', 8), ('خاص', 'شوف الجديد', '/categories', 9)`);
   for (const f of files.filter((x) => x >= '0021')) await pool.query(await readFile(`${ROOT}migrations/${f}`, 'utf8'));
   await pool.query(await readFile(`${ROOT}seeds/demo_tripoli.sql`, 'utf8'));
   await pool.query(await readFile(HAIR, 'utf8')); // as seed.ts does after the demo data
@@ -88,6 +91,16 @@ describe('hair care + category photos (migration 0021)', () => {
       ['argan-hair-oil', 1],
       ['hydrating-shampoo', 1],
       ['scalp-massager-brush', 2],
+    ]);
+  });
+});
+
+describe('neutral wording (migration 0022)', () => {
+  it('rewrites only the old feminine banner buttons', async () => {
+    const { rows } = await pool.query(`SELECT title_ar, cta_ar FROM banners WHERE title_ar IN ('قديم', 'خاص') ORDER BY sort_order`);
+    assert.deepEqual(rows, [
+      { title_ar: 'قديم', cta_ar: 'تسوّق الآن' },
+      { title_ar: 'خاص', cta_ar: 'شوف الجديد' },
     ]);
   });
 });

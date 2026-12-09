@@ -109,7 +109,7 @@ export function categorySlug(nameEn: string | null | undefined, parentSlug?: str
 
 function checkIcon(icon: string | null | undefined) {
   if (icon && !(CATEGORY_ICONS as readonly string[]).includes(icon)) {
-    throw badRequest('invalid_icon', 'اختاري أيقونة من القائمة');
+    throw badRequest('invalid_icon', 'اختر أيقونة من القائمة');
   }
 }
 
@@ -118,7 +118,7 @@ async function checkParent(db: Queryable, parentId: string | null | undefined, s
   if (parentId === selfId) throw badRequest('invalid_parent', 'لا يمكن أن يكون القسم تابعاً لنفسه');
   const { rows } = await db.query(`SELECT id, slug, parent_id FROM categories WHERE id = $1`, [parentId]);
   if (!rows[0]) throw notFound('القسم الرئيسي');
-  if (rows[0].parent_id) throw badRequest('invalid_parent', 'اختاري قسماً رئيسياً (الأقسام مستويان فقط)');
+  if (rows[0].parent_id) throw badRequest('invalid_parent', 'اختر قسماً رئيسياً (الأقسام مستويان فقط)');
   return rows[0] as { id: string; slug: string };
 }
 
@@ -182,12 +182,12 @@ export async function deleteCategory(ctx: Ctx, id: string) {
   await inTransaction(ctx.db, async (db) => {
     const c = await findCategory(db, id, true);
     if (c.childrenCount > 0) {
-      throw conflict('category_has_children', 'احذفي الأقسام الفرعية أولاً، أو أخفي القسم بدلاً من حذفه');
+      throw conflict('category_has_children', 'احذف الأقسام الفرعية أولاً، أو أخفِ القسم بدلاً من حذفه');
     }
     if (c.productCount > 0) {
       throw conflict(
         'category_has_products',
-        `في هذا القسم ${c.productCount} منتج. انقليها لقسم آخر أو أخفي القسم بدلاً من حذفه`,
+        `في هذا القسم ${c.productCount} منتج. انقلها لقسم آخر أو أخفِ القسم بدلاً من حذفه`,
       );
     }
     await db.query(`DELETE FROM categories WHERE id = $1`, [id]);
@@ -204,7 +204,7 @@ export async function reorderCategories(ctx: Ctx, input: { parentId: string | nu
     );
     const siblings = new Set(rows.map((r) => r.id as string));
     if (siblings.size !== input.ids.length || !input.ids.every((i) => siblings.has(i))) {
-      throw badRequest('invalid_order', 'أرسلي كل أقسام هذا المستوى مرة واحدة بالترتيب الجديد');
+      throw badRequest('invalid_order', 'أرسل كل أقسام هذا المستوى مرة واحدة بالترتيب الجديد');
     }
     await db.query(
       `UPDATE categories c SET sort_order = x.pos
@@ -226,5 +226,5 @@ export async function assertCategoryUsable(db: Queryable, categoryId: string | n
     [categoryId],
   );
   if (!rows[0]) throw notFound('القسم');
-  if (!rows[0].visible) throw badRequest('category_hidden', 'هذا القسم مخفي حالياً، اختاري قسماً آخر');
+  if (!rows[0].visible) throw badRequest('category_hidden', 'هذا القسم مخفي حالياً، اختر قسماً آخر');
 }

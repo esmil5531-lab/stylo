@@ -19,11 +19,11 @@ const Optional = (max: number) => z.string().trim().max(max).nullish();
 // Update schemas must not carry defaults (.partial() would apply them) — see CLAUDE.md.
 const AddressFields = z.object({
   label: Optional(30),
-  recipientName: z.string().trim().min(2, 'اكتبي اسم المستلم').max(80),
+  recipientName: z.string().trim().min(2, 'اكتب اسم المستلم').max(80),
   phone: z.string().trim().min(9).max(20),
-  city: z.enum(CITIES, { message: 'اختاري المدينة من القائمة' }),
+  city: z.enum(CITIES, { message: 'اختر المدينة من القائمة' }),
   district: Optional(60),
-  street: z.string().trim().min(2, 'اكتبي الشارع').max(160),
+  street: z.string().trim().min(2, 'اكتب الشارع').max(160),
   building: Optional(60),
   landmark: Optional(120),
 });

@@ -62,14 +62,14 @@ export async function deleteAccount(ctx: Ctx) {
       return;
     }
     if (u.role !== 'customer') {
-      throw forbidden('حسابات الموظفين والمتاجر والمناديب تُدار من لوحة الإدارة. تواصلي مع المدير');
+      throw forbidden('حسابات الموظفين والمتاجر والمناديب تُدار من لوحة الإدارة. تواصل مع المدير');
     }
     const active = await db.query(
       `SELECT count(*)::int AS n FROM orders WHERE customer_id = $1 AND status IN ('pending', 'confirmed', 'processing', 'shipped')`,
       [userId],
     );
     if (active.rows[0].n > 0) {
-      throw conflict('active_orders', 'لديك طلبات قيد التنفيذ. انتظري تسليمها أو ألغيها، ثم احذفي الحساب');
+      throw conflict('active_orders', 'لديك طلبات قيد التنفيذ. انتظر تسليمها أو ألغيها، ثم احذف الحساب');
     }
     // Past orders keep their amounts (accounting) but lose who and where.
     await db.query(

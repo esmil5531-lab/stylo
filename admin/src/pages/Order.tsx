@@ -53,7 +53,7 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
                 الخطوة التالية
               </div>
               {forward.includes('shipped') && !order.driver && (
-                <div className="alert alert-info">أسندي الطلب لسائق أولاً، ثم حوّليه إلى «تم الشحن».</div>
+                <div className="alert alert-info">أسند الطلب لسائق أولاً، ثم حوّله إلى «تم الشحن».</div>
               )}
               <Field label="ملاحظة على التغيير (اختياري)">
                 <input
@@ -270,7 +270,7 @@ function AssignDriver({ order }: { order: AdminOrderDetail }) {
     <div className="stack" style={{ marginTop: 12 }}>
       <Field label={order.driver ? 'تغيير السائق' : 'إسناد لسائق متاح'}>
         <select className="select" value={driverId} onChange={(e) => setDriverId(e.target.value)}>
-          <option value="">اختاري سائقاً…</option>
+          <option value="">اختر سائقاً…</option>
           {sorted.map((d) => (
             <option key={d.id} value={d.id}>
               {d.fullName} — {d.city} · {VEHICLE[d.vehicle]}
@@ -362,7 +362,7 @@ function CancelDialog({
       <Field
         label={failedDelivery ? 'ملاحظة (اختياري)' : 'سبب الإلغاء'}
         required={!failedDelivery}
-        hint="يظهر للعميلة في تفاصيل الطلب"
+        hint="يظهر للعميل في تفاصيل الطلب"
       >
         <textarea className="textarea" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus={!failedDelivery} />
       </Field>

@@ -114,6 +114,8 @@ export interface Category {
   imageUrl: string | null;
   /** Visible products here and, for a main category, in its sub-categories. */
   productCount: number;
+  /** Stores selling in it (shown on the «الأقسام» cards). */
+  storeCount: number;
   children: Category[];
 }
 

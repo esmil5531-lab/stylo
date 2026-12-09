@@ -59,7 +59,7 @@ export function BannersPage() {
       <Async query={banners}>
         {(items) =>
           items.length === 0 ? (
-            <Empty title="لا توجد بنرات" hint="أضيفي أول بنر ليظهر في الصفحة الرئيسية" />
+            <Empty title="لا توجد بنرات" hint="أضف أول بنر ليظهر في الصفحة الرئيسية" />
           ) : (
             <div className="banner-list">
               {items.map((b, i) => (
@@ -212,7 +212,7 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
   const [f, setF] = useState({
     title: banner?.title ?? '',
     subtitle: banner?.subtitle ?? '',
-    cta: banner?.cta ?? 'تسوقي الآن',
+    cta: banner?.cta ?? 'تسوق الآن',
     imageUrl: banner?.imageUrl ?? '',
     linkKind: initialLink.kind,
     linkValue: initialLink.value,
@@ -235,8 +235,8 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
   const link = buildLink(f.linkKind, f.linkValue, f.linkKind === 'category' ? categoryName : f.linkKind === 'feed' ? feedName : undefined);
 
   const errors = {
-    title: f.title.trim().length < 2 ? 'اكتبي عنوان البنر' : null,
-    link: f.linkKind !== 'none' && f.linkKind !== 'categories' && !f.linkValue ? 'اختاري الصفحة التي يفتحها الزر' : null,
+    title: f.title.trim().length < 2 ? 'اكتب عنوان البنر' : null,
+    link: f.linkKind !== 'none' && f.linkKind !== 'categories' && !f.linkValue ? 'اختر الصفحة التي يفتحها الزر' : null,
     imageUrl: f.imageUrl && !isImageUrl(f.imageUrl) ? 'رابط صورة غير صالح' : null,
     endsAt: f.startsAt && f.endsAt && f.endsAt <= f.startsAt ? 'الانتهاء بعد البداية' : null,
   };
@@ -294,7 +294,7 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
         <Field label="الوصف" hint="سطر قصير تحت الزر (اختياري)">
           <input className="input" value={f.subtitle} maxLength={90} onChange={(e) => set('subtitle', e.target.value)} />
         </Field>
-        <Field label="نص الزر" hint="مثل: تسوقي الآن">
+        <Field label="نص الزر" hint="مثل: تسوق الآن">
           <input className="input" value={f.cta} maxLength={24} onChange={(e) => set('cta', e.target.value)} />
         </Field>
 
@@ -313,7 +313,7 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
         <Field label="الصفحة" required={f.linkKind !== 'none' && f.linkKind !== 'categories'} error={show(errors.link)}>
           {f.linkKind === 'feed' && (
             <select className="select" value={f.linkValue} onChange={(e) => set('linkValue', e.target.value)}>
-              <option value="">اختاري…</option>
+              <option value="">اختر…</option>
               {FEEDS.map((x) => (
                 <option key={x.value} value={x.value}>
                   {x.label}
@@ -323,7 +323,7 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
           )}
           {f.linkKind === 'category' && (
             <select className="select" value={f.linkValue} onChange={(e) => set('linkValue', e.target.value)}>
-              <option value="">اختاري…</option>
+              <option value="">اختر…</option>
               {categories.data
                 ?.filter((c) => !c.parentId)
                 .map((m) => (
@@ -342,7 +342,7 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
           )}
           {f.linkKind === 'store' && (
             <select className="select" value={f.linkValue} onChange={(e) => set('linkValue', e.target.value)}>
-              <option value="">اختاري…</option>
+              <option value="">اختر…</option>
               {stores.data?.map((s) => (
                 <option key={s.id} value={s.slug}>
                   {s.nameAr}
@@ -352,7 +352,7 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
           )}
           {f.linkKind === 'look' && (
             <select className="select" value={f.linkValue} onChange={(e) => set('linkValue', e.target.value)}>
-              <option value="">اختاري…</option>
+              <option value="">اختر…</option>
               {looks.data?.map((l) => (
                 <option key={l.id} value={l.slug}>
                   {l.title} — {l.store.name}
@@ -362,9 +362,9 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
           )}
           {f.linkKind === 'product' && (
             <div className="stack" style={{ gap: 6 }}>
-              <input className="input" placeholder="ابحثي باسم المنتج…" value={productQ} onChange={(e) => setProductQ(e.target.value)} />
+              <input className="input" placeholder="ابحث باسم المنتج…" value={productQ} onChange={(e) => setProductQ(e.target.value)} />
               <select className="select" value={f.linkValue} onChange={(e) => set('linkValue', e.target.value)}>
-                <option value="">اختاري…</option>
+                <option value="">اختر…</option>
                 {products.data?.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nameAr} — {p.store.name}

@@ -188,10 +188,10 @@ function notBuiltPage(site: 'customer' | 'admin', production: boolean, incomplet
     : `<p>الخادم يعمل ✓ لكن <b>${title}</b> ${
         incomplete ? 'بناؤه غير مكتمل (لا توجد ملفات JavaScript في <code dir="ltr">_expo/static/js/web</code>)' : 'لم يُبنَ بعد'
       }، لذلك لا توجد صفحة لعرضها هنا.</p>
-       <p>من مجلد المشروع شغّلي أحد الأمرين ثم أعيدي تشغيل الخادم:</p>
+       <p>من مجلد المشروع شغّل أحد الأمرين ثم أعد تشغيل الخادم:</p>
        <pre dir="ltr">${command}</pre>
        <pre dir="ltr">npm run build</pre>
-       <p class="muted">أو جرّبي التطبيق مباشرة: <code dir="ltr">npm run dev:mobile</code> (Expo Go)،
+       <p class="muted">أو جرّب التطبيق مباشرة: <code dir="ltr">npm run dev:mobile</code> (Expo Go)،
        ولوحة الإدارة أثناء التطوير: <code dir="ltr">npm --prefix admin run dev</code> ← <span dir="ltr">http://localhost:5174/admin/</span></p>
        <ul>
          <li><a href="/health" dir="ltr">/health</a> — فحص الخادم وقاعدة البيانات</li>

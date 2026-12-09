@@ -161,7 +161,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
       });
     }
     if (pgCode === '23514' && (err as { constraint?: string }).constraint === 'orders_shipped_needs_driver') {
-      return reply.status(400).send({ error: { code: 'driver_required', message: 'أسندي الطلب لسائق أولاً' } });
+      return reply.status(400).send({ error: { code: 'driver_required', message: 'أسند الطلب لسائق أولاً' } });
     }
     // New code on an old database (a migration was not applied): say so instead of a bare 500.
     if (isOutdatedSchemaError(err)) {
@@ -171,8 +171,8 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
         error: {
           code: 'database_outdated',
           message: dev
-            ? 'قاعدة البيانات أقدم من نسخة الخادم: شغّلي npm run db:migrate ثم أعيدي تشغيل الخادم'
-            : 'الخدمة غير متاحة مؤقتاً، حاولي بعد قليل',
+            ? 'قاعدة البيانات أقدم من نسخة الخادم: شغّل npm run db:migrate ثم أعد تشغيل الخادم'
+            : 'الخدمة غير متاحة مؤقتاً، حاول بعد قليل',
         },
       });
     }
@@ -190,7 +190,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
           code: 'database_unavailable',
           message: dev
             ? `تعذّر الاتصال بقاعدة البيانات. ${dbProblem.hintAr}`
-            : 'الخدمة غير متاحة مؤقتاً، حاولي بعد قليل',
+            : 'الخدمة غير متاحة مؤقتاً، حاول بعد قليل',
           details: dev ? { reason: dbProblem.code } : undefined,
         },
       });
@@ -203,7 +203,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
       return reply.status(status).send({ error: { code, message } });
     }
     req.log.error(err);
-    return reply.status(500).send({ error: { code: 'internal', message: 'حدث خطأ غير متوقع، حاولي مرة أخرى' } });
+    return reply.status(500).send({ error: { code: 'internal', message: 'حدث خطأ غير متوقع، حاول مرة أخرى' } });
   });
 
   app.get('/health', async (_req, reply) => {
@@ -217,7 +217,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
           database: 'connected',
           migrations: 'pending',
           pending,
-          ...(config.env !== 'production' ? { hint: 'شغّلي npm run db:migrate ثم أعيدي تشغيل الخادم' } : {}),
+          ...(config.env !== 'production' ? { hint: 'شغّل npm run db:migrate ثم أعد تشغيل الخادم' } : {}),
         });
       }
       return { ok: true, database: 'connected', migrations: pending ? 'up_to_date' : 'unknown' };

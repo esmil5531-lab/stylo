@@ -152,9 +152,9 @@ UPDATE product_variants v SET position = x.rn
 
 -- ---------------------------------------------------------------- banners
 INSERT INTO banners (title_ar, subtitle_ar, cta_ar, link, sort_order) VALUES
-  ('إطلالتك تبدأ من هنا', 'أزياء مختارة لك بعناية',        'تسوقي الآن',   '/products?feed=for_you', 1),
-  ('عروض حصرية',          'تخفيضات تصل إلى 25% بالدينار الليبي', 'تسوقي العروض', '/products?feed=offers', 2),
-  ('الأكثر طلباً',        'ما يحبه الجميع هذا الأسبوع',     'تسوقي الترند', '/products?feed=trending', 3);
+  ('إطلالتك تبدأ من هنا', 'أزياء مختارة لك بعناية',        'تسوّق الآن',   '/products?feed=for_you', 1),
+  ('عروض حصرية',          'تخفيضات تصل إلى 25% بالدينار الليبي', 'تسوّق العروض', '/products?feed=offers', 2),
+  ('الأكثر طلباً',        'ما يحبه الجميع هذا الأسبوع',     'تسوّق الترند', '/products?feed=trending', 3);
 
 -- ---------------------------------------------------------------- looks (كمّل اللوك) — one store each
 INSERT INTO looks (id, store_id, slug, title_ar, subtitle_ar, is_featured, sort_order) VALUES

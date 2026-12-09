@@ -19,8 +19,8 @@
    ```
    postgresql://postgres.<project-ref>:<كلمة-المرور>@aws-0-<region>.pooler.supabase.com:6543/postgres
    ```
-   وعلى جهازك، لتشغيل `db:migrate` و`db:reset`، استخدمي **Session pooler** (المنفذ 5432) كما في [SUPABASE.md](SUPABASE.md).
-3. **الصور:** من **Storage** ← **New bucket**، الاسم `media`، وفعّلي **Public bucket**. ثم من **Project Settings ← API** انسخي `Project URL` ومفتاح `service_role`. هذا المفتاح سرّي للخادم فقط.
+   وعلى جهازك، لتشغيل `db:migrate` و`db:reset`، استخدم **Session pooler** (المنفذ 5432) كما في [SUPABASE.md](SUPABASE.md).
+3. **الصور:** من **Storage** ← **New bucket**، الاسم `media`، وفعّلي **Public bucket**. ثم من **Project Settings ← API** انسخ `Project URL` ومفتاح `service_role`. هذا المفتاح سرّي للخادم فقط.
 4. **تنبيهات الأمان من Supabase** (`rls_disabled_in_public`، `sensitive_columns_exposed`): يغلقها الترحيل `0017_lock_supabase_data_api.sql`. يفعّل RLS على كل الجداول ويسحب صلاحيات `anon` و`authenticated`، فلا يصل أحد إلى البيانات عبر واجهة Supabase العامة، والخادم يعمل كما هو. يُطبَّق تلقائياً مع نشر الإنتاج، أو بلصقه في **SQL Editor** (آمن لو تكرر).
 5. **كلمة المرور:** إن ظهرت كلمة مرور قاعدة البيانات في أي مكان (محادثة، لقطة شاشة، ملف مرفوع)، غيّريها من **Database ← Settings ← Reset database password**، ثم حدّثي `DATABASE_URL` في `api/.env` وفي Vercel.
 
@@ -29,7 +29,7 @@
 1. **Add New → Project** ← استيراد المستودع `esmil5531-lab/stylo` من GitHub.
 2. **Framework Preset:** Other، و**Root Directory** هو جذر المستودع `./`. اتركي أوامر البناء والتثبيت كما هي، لأن `vercel.json` يحددها.
    - إن عرض Vercel قائمة **Services** (مثل `admin` و`api` و`mobile`) لأنه وجد عدة ملفات `package.json`، فلا تنشري كل خدمة وحدها: انشري **مشروعاً واحداً** من الجذر بزر **Deploy** واحد. لوحة الإدارة وموقع الزبائن يطلبان `/v1` من النطاق نفسه، والخادم هو الذي يقدّم صفحات الموقع (روابط مثل `/product/<id>` ووسوم SEO)، فتقسيمها إلى مشاريع منفصلة يكسر الدخول والطلبات والـ SEO.
-3. **المنطقة:** محددة في `vercel.json` (`regions: dub1`، دبلن) لتكون بجانب قاعدة Supabase في `eu-west-1`. إن نقلتِ القاعدة إلى منطقة أخرى، غيّري القيمة هناك وفي `STYLO_VERCEL_REGION`.
+3. **المنطقة:** محددة في `vercel.json` (`regions: dub1`، دبلن) لتكون بجانب قاعدة Supabase في `eu-west-1`. إن نقلتِ القاعدة إلى منطقة أخرى، غيّر القيمة هناك وفي `STYLO_VERCEL_REGION`.
 4. **Settings → Environment Variables** (للبيئة **Production**):
 
 | المتغير | القيمة |
@@ -63,15 +63,15 @@
 
 ## مرحلة التجربة (قبل WhatsApp)
 
-الإنتاج يرفض العمل دون مزوّد رسائل حقيقي. للتجربة قبل اعتماد قوالب WhatsApp، استخدمي مشروع Supabase **منفصلاً للتجربة**، ونشراً من نوع **Preview** في Vercel.
+الإنتاج يرفض العمل دون مزوّد رسائل حقيقي. للتجربة قبل اعتماد قوالب WhatsApp، استخدم مشروع Supabase **منفصلاً للتجربة**، ونشراً من نوع **Preview** في Vercel.
 
-**تنبيه:** Vercel يعدّ الفرع الافتراضي للمستودع على GitHub فرعَ الإنتاج. إن كان فرع العمل هو الافتراضي (لا يوجد `main`)، فكل نشر منه **Production**. للتجربة عندها: ضعي المتغيرات للبيئة Production مع `NODE_ENV=development`، وتأكدي من أن رابط الموقع محمي (افتحيه في نافذة خاصة: يجب أن يطلب تسجيل الدخول إلى Vercel)، وإلا فاجعلي `NODE_ENV=production` مع WhatsApp.
+**تنبيه:** Vercel يعدّ الفرع الافتراضي للمستودع على GitHub فرعَ الإنتاج. إن كان فرع العمل هو الافتراضي (لا يوجد `main`)، فكل نشر منه **Production**. للتجربة عندها: ضع المتغيرات للبيئة Production مع `NODE_ENV=development`، وتأكدي من أن رابط الموقع محمي (افتحيه في نافذة خاصة: يجب أن يطلب تسجيل الدخول إلى Vercel)، وإلا فاجعلي `NODE_ENV=production` مع WhatsApp.
 
-1. في Vercel ضعي المتغيرات للبيئة **Preview** وليس Production، ولا تضعي `NODE_ENV` أو اجعليه `development`. الرمز سيظهر على الشاشة.
+1. في Vercel ضع المتغيرات للبيئة **Preview** وليس Production، ولا تضعي `NODE_ENV` أو اجعله `development`. الرمز سيظهر على الشاشة.
 2. **مهم:** في وضع التطوير يمكن لأي شخص يفتح الرابط الدخول بأي رقم، لأن الرمز يظهر على الشاشة. لذلك:
    - أبقي **Vercel Authentication** مفعّلة (Settings ← Deployment Protection)، وهي مفعّلة افتراضياً لنشرات Preview، فلا يفتح الرابط إلا أعضاء فريقك.
    - لا تضعي بيانات حقيقية في مشروع التجربة.
-3. البيانات التجريبية (المتاجر و39 منتجاً مع صورها) تُرفع إلى Supabase من جهازك. ضعي في `api/.env`: `DATABASE_URL` لمشروع التجربة (Session pooler)، و`MEDIA_STORAGE=supabase`، و`SUPABASE_URL`، و`SUPABASE_SERVICE_ROLE_KEY`. ثم:
+3. البيانات التجريبية (المتاجر و39 منتجاً مع صورها) تُرفع إلى Supabase من جهازك. ضع في `api/.env`: `DATABASE_URL` لمشروع التجربة (Session pooler)، و`MEDIA_STORAGE=supabase`، و`SUPABASE_URL`، و`SUPABASE_SERVICE_ROLE_KEY`. ثم:
    ```bash
    npm run db:reset
    ```
@@ -84,7 +84,7 @@
 ## المهام الدورية
 
 - **التنظيف اليومي:** يستدعيه Vercel Cron يومياً الساعة 03:15 بتوقيت ليبيا، ويعمل على كل الخطط.
-- **الإلغاء التلقائي للطلبات غير المؤكدة** (`PENDING_AUTO_CANCEL_MINUTES`): يحتاج استدعاءً كل دقيقة، وهذا لا يتاح إلا في خطة Vercel Pro. هو معطّل افتراضياً. لتفعيله في خطة Pro أضيفي إلى `crons` في `scripts/vercel-build.mjs`:
+- **الإلغاء التلقائي للطلبات غير المؤكدة** (`PENDING_AUTO_CANCEL_MINUTES`): يحتاج استدعاءً كل دقيقة، وهذا لا يتاح إلا في خطة Vercel Pro. هو معطّل افتراضياً. لتفعيله في خطة Pro أضف إلى `crons` في `scripts/vercel-build.mjs`:
   ```js
   { path: '/v1/internal/cron/auto-cancel', schedule: '* * * * *' }
   ```

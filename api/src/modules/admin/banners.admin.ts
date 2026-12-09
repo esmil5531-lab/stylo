@@ -140,7 +140,7 @@ export async function reorderBanners(ctx: Ctx, ids: string[]) {
     const { rows } = await db.query(`SELECT id FROM banners FOR UPDATE`);
     const all = new Set(rows.map((r) => r.id as string));
     if (all.size !== ids.length || !ids.every((i) => all.has(i))) {
-      throw badRequest('invalid_order', 'أرسلي كل البنرات مرة واحدة بالترتيب الجديد');
+      throw badRequest('invalid_order', 'أرسل كل البنرات مرة واحدة بالترتيب الجديد');
     }
     await db.query(
       `UPDATE banners b SET sort_order = x.pos FROM unnest($1::uuid[]) WITH ORDINALITY AS x(id, pos) WHERE b.id = x.id`,

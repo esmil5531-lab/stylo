@@ -17,7 +17,7 @@ export interface ReviewInput {
 /** «سارة أ.» — first name + initial of the last, never the full name or phone. */
 function displayName(full: string | null): string {
   const parts = (full ?? '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'زبونة ستايلو';
+  if (parts.length === 0) return 'زبون ستايلو';
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1]![0]}.` : parts[0]!;
 }
 
@@ -81,7 +81,7 @@ export async function listReviews(ctx: Ctx, productId: string, limit: number, of
       id: r.id as string,
       rating: r.rating as number,
       body: (r.body as string | null) || null,
-      author: r.deleted_at ? 'زبونة ستايلو' : displayName(r.full_name as string),
+      author: r.deleted_at ? 'زبون ستايلو' : displayName(r.full_name as string),
       createdAt: (r.created_at as Date).toISOString(),
       edited: (r.updated_at as Date).getTime() - (r.created_at as Date).getTime() > 60_000,
     })),

@@ -61,7 +61,7 @@ export function LooksPage() {
       <Async query={looks}>
         {(items) =>
           items.length === 0 ? (
-            <Empty title="لا توجد لوكات بعد" hint="اختاري قطعتين أو أكثر من نفس المتجر لتكوين إطلالة كاملة" />
+            <Empty title="لا توجد لوكات بعد" hint="اختر قطعتين أو أكثر من نفس المتجر لتكوين إطلالة كاملة" />
           ) : (
             <section className="card">
               <div className="table-wrap">
@@ -234,9 +234,9 @@ function LookFormBody({
 
   const total = f.items.filter((i) => i.status === 'active').reduce((s, i) => s + i.price, 0);
   const errors = {
-    storeId: !f.storeId ? 'اختاري المتجر' : null,
-    title: f.title.trim().length < 2 ? 'اكتبي اسم اللوك' : null,
-    items: f.items.length < MIN_ITEMS ? `اختاري ${MIN_ITEMS} قطع على الأقل من المتجر` : null,
+    storeId: !f.storeId ? 'اختر المتجر' : null,
+    title: f.title.trim().length < 2 ? 'اكتب اسم اللوك' : null,
+    items: f.items.length < MIN_ITEMS ? `اختر ${MIN_ITEMS} قطع على الأقل من المتجر` : null,
     coverUrl: f.coverUrl && !isImageUrl(f.coverUrl) ? 'رابط صورة غير صالح' : null,
   };
   const show = (e: string | null) => (submitted ? e : null);
@@ -292,7 +292,7 @@ function LookFormBody({
               value={f.storeId}
               onChange={(e) => setF((s) => ({ ...s, storeId: e.target.value, items: [] }))}
             >
-              <option value="">اختاري…</option>
+              <option value="">اختر…</option>
               {stores.data?.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nameAr}
@@ -316,7 +316,7 @@ function LookFormBody({
         </div>
         <div className="full">
           {f.items.length === 0 ? (
-            <div className={`muted small${show(errors.items) ? ' field-error' : ''}`}>{show(errors.items) ?? 'اختاري القطع من القائمة أدناه.'}</div>
+            <div className={`muted small${show(errors.items) ? ' field-error' : ''}`}>{show(errors.items) ?? 'اختر القطع من القائمة أدناه.'}</div>
           ) : (
             <ol className="look-pieces">
               {f.items.map((p, i) => (
@@ -343,7 +343,7 @@ function LookFormBody({
 
         {f.storeId && (
           <div className="full stack" style={{ gap: 6 }}>
-            <input className="input" placeholder="ابحثي في منتجات المتجر…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input" placeholder="ابحث في منتجات المتجر…" value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="look-picker">
               {products.data
                 ?.filter((p) => !f.items.some((i) => i.id === p.id))

@@ -149,7 +149,7 @@ async function saveItems(db: Queryable, lookId: string, productIds: string[]) {
 
 export async function createLook(ctx: Ctx, staff: StaffContext, input: LookInput) {
   const storeId = staff.storeId ?? input.storeId;
-  if (!storeId) throw badRequest('store_required', 'اختاري المتجر');
+  if (!storeId) throw badRequest('store_required', 'اختر المتجر');
   const id = await inTransaction(ctx.db, async (db) => {
     await checkItems(db, storeId, input.productIds);
     const { rows } = await db.query(
@@ -209,7 +209,7 @@ export async function reorderLooks(ctx: Ctx, staff: StaffContext, ids: string[])
     const { rows } = await db.query(`SELECT id FROM looks FOR UPDATE`);
     const all = new Set(rows.map((r) => r.id as string));
     if (all.size !== ids.length || !ids.every((i) => all.has(i))) {
-      throw badRequest('invalid_order', 'أرسلي كل اللوكات مرة واحدة بالترتيب الجديد');
+      throw badRequest('invalid_order', 'أرسل كل اللوكات مرة واحدة بالترتيب الجديد');
     }
     await db.query(
       `UPDATE looks l SET sort_order = x.pos FROM unnest($1::uuid[]) WITH ORDINALITY AS x(id, pos) WHERE l.id = x.id`,

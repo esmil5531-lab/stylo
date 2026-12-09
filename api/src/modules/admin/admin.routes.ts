@@ -159,7 +159,7 @@ const CategoryUpdate = CategoryFields.partial();
 // Banners & looks: update schemas without defaults (see the note above).
 const IsoDate = z.iso.datetime({ offset: true });
 const BannerFields = z.object({
-  title: z.string().trim().min(2, 'اكتبي عنوان البنر').max(60),
+  title: z.string().trim().min(2, 'اكتب عنوان البنر').max(60),
   subtitle: z.string().trim().max(90).nullish(),
   cta: z.string().trim().max(24).nullish(),
   imageUrl: MediaUrl.nullish().or(z.literal('')),
@@ -178,7 +178,7 @@ const BannerUpdate = BannerFields.partial();
 
 const LookFields = z.object({
   storeId: Id.optional(),
-  title: z.string().trim().min(2, 'اكتبي اسم اللوك').max(60),
+  title: z.string().trim().min(2, 'اكتب اسم اللوك').max(60),
   subtitle: z.string().trim().max(90).nullish(),
   coverUrl: MediaUrl.nullish().or(z.literal('')),
   isActive: z.boolean(),
@@ -360,9 +360,9 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/uploads', async (req, reply) => {
     const { purpose } = z.object({ purpose: z.enum(['product', 'banner', 'look', 'category']) }).parse(req.query);
     const staff = can(req, UPLOAD_PERMISSION[purpose]);
-    enforceLimit(uploads, staff.userId, reply, 'upload_limit', 'صور كثيرة خلال ساعة، حاولي بعد قليل');
+    enforceLimit(uploads, staff.userId, reply, 'upload_limit', 'صور كثيرة خلال ساعة، حاول بعد قليل');
     if (!Buffer.isBuffer(req.body)) {
-      throw badRequest('image_required', 'أرسلي الصورة نفسها (JPG أو PNG أو WebP)');
+      throw badRequest('image_required', 'أرسل الصورة نفسها (JPG أو PNG أو WebP)');
     }
     const ctx = app.ctx(req);
     const img = await storeImage(app.media, req.body, purpose, ctx.now, app.config.media.maxBytes);

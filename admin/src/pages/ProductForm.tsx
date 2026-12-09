@@ -94,9 +94,9 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
   const basePrice = parseLYD(price);
   const compareAt = compare.trim() ? parseLYD(compare) : null;
   const errors = {
-    store: platform && !initial && !info.storeId ? 'اختاري المتجر' : null,
-    nameAr: info.nameAr.trim().length < 2 ? 'اكتبي اسم المنتج بالعربية' : null,
-    price: !basePrice ? 'أدخلي سعراً صحيحاً، مثل 199 أو 12.5' : null,
+    store: platform && !initial && !info.storeId ? 'اختر المتجر' : null,
+    nameAr: info.nameAr.trim().length < 2 ? 'اكتب اسم المنتج بالعربية' : null,
+    price: !basePrice ? 'أدخل سعراً صحيحاً، مثل 199 أو 12.5' : null,
     compare:
       compare.trim() && compareAt === null
         ? 'رقم غير صحيح'
@@ -176,7 +176,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
               {platform && !initial && (
                 <Field label="المتجر" required error={show(errors.store)} full>
                   <select className="select" value={info.storeId} onChange={(e) => set('storeId', e.target.value)}>
-                    <option value="">اختاري المتجر…</option>
+                    <option value="">اختر المتجر…</option>
                     {stores.data?.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.nameAr} — {s.city}
@@ -236,7 +236,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
               <Field
                 label="السعر قبل الخصم"
                 error={show(errors.compare)}
-                hint={discount ? `يظهر في «عروض» بخصم ${discount}%` : 'اتركيه فارغاً إن لم يكن هناك خصم'}
+                hint={discount ? `يظهر في «عروض» بخصم ${discount}%` : 'اتركه فارغاً إن لم يكن هناك خصم'}
               >
                 <MoneyInput value={compare} onChange={setCompare} />
               </Field>
@@ -246,7 +246,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
           {/* ---------------------------------------------------- sizes & colours */}
           <section className="card section-card">
             <h2>المقاسات والألوان</h2>
-            <div className="section-sub">اختاري نظام المقاسات ثم المقاسات المتوفرة، وأضيفي الألوان إن وُجدت</div>
+            <div className="section-sub">اختر نظام المقاسات ثم المقاسات المتوفرة، وأضف الألوان إن وُجدت</div>
             <SizePicker sizes={sizes} onChange={setSizes} />
             <ColorPicker colors={colors} onChange={setColors} />
           </section>
@@ -318,7 +318,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
             </div>
             {submitted && Object.values(cellErrors).some(Boolean) && (
               <div className="card-pad">
-                <div className="alert alert-error">أكملي الكمية لكل مقاس (0 أو أكثر)، والسعر الخاص يجب أن يكون رقماً صحيحاً.</div>
+                <div className="alert alert-error">أكمل الكمية لكل مقاس (0 أو أكثر)، والسعر الخاص يجب أن يكون رقماً صحيحاً.</div>
               </div>
             )}
           </section>
@@ -326,7 +326,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
           {/* ---------------------------------------------------- images */}
           <section className="card section-card">
             <h2>الصور</h2>
-            <div className="section-sub">حتى 8 صور. الأولى هي الرئيسية في البطاقات؛ رتّبيها بالأسهم. تُضغط تلقائياً وتُزال منها بيانات الهاتف والموقع.</div>
+            <div className="section-sub">حتى 8 صور. الأولى هي الرئيسية في البطاقات؛ رتّبها بالأسهم. تُضغط تلقائياً وتُزال منها بيانات الهاتف والموقع.</div>
             <ImageGallery value={images} onChange={setImages} />
           </section>
         </div>
@@ -374,7 +374,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
                 {initial ? 'حفظ التعديلات' : 'إضافة المنتج'}
               </button>
               {saved && <div className="alert alert-info">تم الحفظ ✓</div>}
-              {submitted && hasErrors && <div className="alert alert-error">راجعي الحقول المعلّمة بالأحمر</div>}
+              {submitted && hasErrors && <div className="alert alert-error">راجع الحقول المعلّمة بالأحمر</div>}
               {save.isError && <ErrorAlert error={save.error} />}
             </div>
           )}

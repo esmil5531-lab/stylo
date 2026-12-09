@@ -68,7 +68,7 @@ describe('banners', () => {
     let res = await req(OPS, 'POST', '/v1/admin/banners', {
       title: 'تشكيلة العيد',
       subtitle: 'فساتين وعبايات بالدينار الليبي',
-      cta: 'اكتشفي',
+      cta: 'اكتشف',
       link: '/products?category=women-abayas',
     });
     assert.equal(res.statusCode, 201, res.body);

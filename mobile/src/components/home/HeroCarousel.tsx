@@ -16,7 +16,7 @@ const MARK = require('../../../assets/brand/mark-silver.png');
 /**
  * Home hero in the STYLO reference style: a dark editorial card — the campaign photo (with a navy
  * veil for legibility) or, without a photo, navy fabric with the silver monogram — white headline,
- * silver line and an ivory «اكتشفي ←» button. Rotates; the dots switch banners.
+ * silver line and an ivory «اكتشف ←» button. Rotates; the dots switch banners.
  */
 export function HeroCarousel({ banners }: { banners: Banner[] }) {
   const [index, setIndex] = useState(0);

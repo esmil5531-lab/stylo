@@ -24,7 +24,7 @@ export function requireUser(ctx: Ctx): string {
 export function requireAccount(ctx: Ctx): string {
   const id = requireUser(ctx);
   if (ctx.guest) {
-    throw new AppError(401, 'sign_in_required', 'سجّلي الدخول برقم هاتفك لإكمال هذه الخطوة');
+    throw new AppError(401, 'sign_in_required', 'سجّل الدخول برقم هاتفك لإكمال هذه الخطوة');
   }
   return id;
 }

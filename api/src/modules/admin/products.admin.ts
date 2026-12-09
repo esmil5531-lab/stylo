@@ -47,7 +47,7 @@ function resolveStoreId(staff: StaffContext, requested?: string): string {
     if (requested && requested !== staff.storeId) throw forbidden('يمكنك إدارة منتجات متجرك فقط');
     return staff.storeId;
   }
-  if (!requested) throw badRequest('store_required', 'اختاري المتجر');
+  if (!requested) throw badRequest('store_required', 'اختر المتجر');
   return requested;
 }
 
@@ -161,7 +161,7 @@ export async function getProduct(ctx: Ctx, staff: StaffContext, id: string) {
 // ---------------------------------------------------------------- validation shared by create/update
 
 function normaliseVariants(input: VariantInput[]): VariantInput[] {
-  if (input.length === 0) throw badRequest('variants_required', 'أضيفي مقاساً أو لوناً واحداً على الأقل مع الكمية');
+  if (input.length === 0) throw badRequest('variants_required', 'أضف مقاساً أو لوناً واحداً على الأقل مع الكمية');
   const seen = new Set<string>();
   return input.map((v) => {
     const size = v.size?.trim() || null;

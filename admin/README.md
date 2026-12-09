@@ -33,7 +33,7 @@ React 19 + Vite + TypeScript + React Query + React Router، بالعربية و�
 
 ## التشغيل
 
-شغّلي الـ API أولاً:
+شغّل الـ API أولاً:
 
 ```bash
 cd api && npm run db:reset && npm run dev
@@ -45,7 +45,7 @@ cd api && npm run db:reset && npm run dev
 cd admin && npm install && npm run dev
 ```
 
-افتحي `http://localhost:5174`.
+افتح `http://localhost:5174`.
 
 | الأمر | الوظيفة |
 |---|---|

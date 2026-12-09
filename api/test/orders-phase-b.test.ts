@@ -83,7 +83,7 @@ describe('checkout: the total she saw', () => {
     assert.deepEqual(await stockOf(orderId), before.map((s) => s + 1));
     const h = (await pool.query(`SELECT changed_by, note FROM order_status_history WHERE order_id = $1 AND to_status = 'cancelled'`, [orderId])).rows[0];
     assert.equal(h.changed_by, SARA);
-    assert.match(h.note, /ألغته الزبونة: طلبت بالخطأ/);
+    assert.match(h.note, /ألغته الزبون: طلبت بالخطأ/);
     assert.equal((await req(SARA, 'POST', `/v1/orders/${orderId}/cancel`)).json().error.code, 'cannot_cancel');
   });
 

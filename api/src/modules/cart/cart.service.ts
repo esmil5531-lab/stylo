@@ -348,7 +348,7 @@ export async function shareCart(ctx: Ctx) {
   const userId = requireUser(ctx);
   const cart = await ctx.db.query<{ store_id: string }>(`SELECT store_id FROM carts WHERE user_id = $1`, [userId]);
   const storeId = cart.rows[0]?.store_id;
-  if (!storeId) throw badRequest('cart_empty', 'السلة فارغة، أضيفي منتجات قبل المشاركة');
+  if (!storeId) throw badRequest('cart_empty', 'السلة فارغة، أضف منتجات قبل المشاركة');
 
   const token = newToken();
   const { rows } = await ctx.db.query(

@@ -163,12 +163,12 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
   const phone = f.phone.trim() ? normaliseLibyanPhone(f.phone) : null;
   const ownerPhone = normaliseLibyanPhone(f.ownerPhone);
   const errors = {
-    nameAr: f.nameAr.trim().length < 2 ? 'اكتبي اسم المتجر بالعربية' : null,
+    nameAr: f.nameAr.trim().length < 2 ? 'اكتب اسم المتجر بالعربية' : null,
     fee: fee === null ? 'رقم غير صحيح، مثل 10 أو 12.5' : fee > 500_000 ? 'أقصى رسوم 500 د.ل' : null,
     commission: commission === null || commission > 5000 ? 'نسبة من 0 إلى 50%' : null,
     prep: prep === null ? 'من 0 إلى 72 ساعة' : null,
     phone: f.phone.trim() && !phone ? 'رقم ليبي غير صحيح' : null,
-    ownerName: !store && f.ownerName.trim().length < 2 ? 'اكتبي اسم صاحب/ة المتجر' : null,
+    ownerName: !store && f.ownerName.trim().length < 2 ? 'اكتب اسم صاحب/ة المتجر' : null,
     ownerPhone: !store && !ownerPhone ? 'رقم ليبي غير صحيح، مثال: 0912345678' : null,
     ownerEmail: !store && f.ownerEmail.trim() && !/^\S+@\S+\.\S+$/.test(f.ownerEmail) ? 'بريد غير صحيح' : null,
   };

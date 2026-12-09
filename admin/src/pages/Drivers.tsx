@@ -21,7 +21,7 @@ export function DriversPage() {
     <div className="stack">
       <PageHead
         title="السائقون"
-        subtitle="أضيفي السائقين وتابعي توفرهم. تتحول الحالة إلى «في توصيلة» تلقائياً عند الشحن، وتعود «متاح» بعد التسليم"
+        subtitle="أضف السائقين وتابع توفرهم. تتحول الحالة إلى «في توصيلة» تلقائياً عند الشحن، وتعود «متاح» بعد التسليم"
         actions={
           <Can permission="drivers.write">
             <button className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -152,7 +152,7 @@ function DriverForm({ onClose }: { onClose: () => void }) {
   const [submitted, setSubmitted] = useState(false);
   const phone = normaliseLibyanPhone(f.phone);
   const errors = {
-    fullName: f.fullName.trim().length < 2 ? 'اكتبي الاسم الكامل' : null,
+    fullName: f.fullName.trim().length < 2 ? 'اكتب الاسم الكامل' : null,
     phone: !phone ? 'رقم ليبي غير صحيح، مثال: 0912345678' : null,
   };
   const show = (e: string | null) => (submitted ? e : null);
@@ -205,7 +205,7 @@ function DriverForm({ onClose }: { onClose: () => void }) {
         </Field>
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        يُضاف السائق بحالة «غير متصل»؛ اجعليه «متاح للتوصيل» عند بدء نوبته.
+        يُضاف السائق بحالة «غير متصل»؛ اجعله «متاح للتوصيل» عند بدء نوبته.
       </p>
       <ErrorAlert error={create.error} />
     </Modal>

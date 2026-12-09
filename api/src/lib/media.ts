@@ -90,7 +90,7 @@ export function createStorage(cfg: MediaConfig, fetchImpl: FetchLike = (u, i) =>
           signal: AbortSignal.timeout(30_000),
         }).catch(() => null);
         if (!res?.ok) {
-          throw new AppError(502, 'storage_failed', 'تعذّر حفظ الصورة في التخزين، حاولي مرة أخرى', {
+          throw new AppError(502, 'storage_failed', 'تعذّر حفظ الصورة في التخزين، حاول مرة أخرى', {
             status: res?.status,
           });
         }
@@ -143,7 +143,7 @@ export async function storeImage(
     throw badRequest('not_an_image', 'الملف ليس صورة صالحة (JPG أو PNG أو WebP)');
   }
   if (Math.min(meta.width, meta.height) < 200) {
-    throw badRequest('image_too_small', 'الصورة صغيرة جداً، استخدمي صورة بعرض 600 بكسل على الأقل');
+    throw badRequest('image_too_small', 'الصورة صغيرة جداً، استخدم صورة بعرض 600 بكسل على الأقل');
   }
 
   const yyyy = String(now.getUTCFullYear());
@@ -163,7 +163,7 @@ export async function storeImage(
       .catch(() => null);
     if (!result) {
       // e.g. iPhone HEIC (HEVC) or a truncated file: readable header, undecodable pixels.
-      throw badRequest('unsupported_image', 'تعذّرت قراءة الصورة. احفظيها بصيغة JPG أو PNG ثم أعيدي الرفع');
+      throw badRequest('unsupported_image', 'تعذّرت قراءة الصورة. احفظها بصيغة JPG أو PNG ثم أعد الرفع');
     }
     const { data, info } = result;
     out[w] = await storage.put(`${key}-${w}.webp`, data, 'image/webp');

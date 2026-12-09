@@ -83,7 +83,7 @@ export async function createAddress(ctx: Ctx, input: AddressInput) {
     const { rows } = await db.query(`SELECT count(*)::int AS n FROM addresses WHERE user_id = $1`, [userId]);
     const count = rows[0].n as number;
     if (count >= MAX_ADDRESSES) {
-      throw conflict('too_many_addresses', `يمكن حفظ ${MAX_ADDRESSES} عناوين كحد أقصى، احذفي عنواناً قديماً أولاً`);
+      throw conflict('too_many_addresses', `يمكن حفظ ${MAX_ADDRESSES} عناوين كحد أقصى، احذف عنواناً قديماً أولاً`);
     }
     const ins = await db.query(
       `INSERT INTO addresses (user_id, label, recipient_name, phone, country_code, city, district, street, building, landmark)

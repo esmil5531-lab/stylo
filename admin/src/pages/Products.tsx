@@ -84,7 +84,7 @@ export function ProductsPage() {
         <Async query={products}>
           {(items) =>
             items.length === 0 ? (
-              <Empty title="لا توجد منتجات" hint="أضيفي أول منتج مع مقاساته وكمياته" />
+              <Empty title="لا توجد منتجات" hint="أضف أول منتج مع مقاساته وكمياته" />
             ) : (
               <div className="table-wrap">
                 <table className="table">

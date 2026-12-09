@@ -26,7 +26,7 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
     await expect(see('توصيل مباشر')).toBeVisible(); // Tripoli by default: delivered there
     // Wait for the server to save it: opening /cart right away would cancel the request.
     // (The first add also creates the guest session: POST /v1/auth/guest.)
-    await untilSaved(page, 'POST', /\/v1\/cart\/items$/, () => tap('أضيفي إلى السلة').click());
+    await untilSaved(page, 'POST', /\/v1\/cart\/items$/, () => tap('أضف إلى السلة').click());
   });
 
   await test.step('3. cart as a guest → «إتمام الطلب» asks to sign in', async () => {
@@ -48,7 +48,7 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
   await test.step('5. back in the cart (piece kept) → add a Tripoli address', async () => {
     await expect(page).toHaveURL(/\/cart/);
     await expect(see('طلبك من «أزياء لورا»')).toBeVisible();
-    await see('أضيفي عنوان التوصيل').click();
+    await see('أضف عنوان التوصيل').click();
     await expect(page).toHaveURL(/\/addresses\/new/);
     await page.getByText('طرابلس', { exact: true }).filter({ visible: true }).first().click();
     await page.getByLabel('الشارع').filter({ visible: true }).fill('شارع عمر المختار');

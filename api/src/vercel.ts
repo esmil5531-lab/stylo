@@ -38,7 +38,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     console.error('[stylo] start-up failed:', err);
     res.statusCode = 503;
     res.setHeader('content-type', 'application/json; charset=utf-8');
-    res.end(JSON.stringify({ error: { code: 'startup_failed', message: 'الخدمة غير متاحة مؤقتاً، حاولي بعد قليل' } }));
+    res.end(JSON.stringify({ error: { code: 'startup_failed', message: 'الخدمة غير متاحة مؤقتاً، حاول بعد قليل' } }));
     return;
   }
   await new Promise<void>((done) => {

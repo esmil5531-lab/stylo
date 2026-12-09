@@ -40,7 +40,7 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
     );
     const address = addr.rows[0];
     if (!address && input.addressId) throw notFound('العنوان');
-    if (!address) throw badRequest('address_required', 'أضيفي عنوان توصيل لإتمام الطلب');
+    if (!address) throw badRequest('address_required', 'أضف عنوان توصيل لإتمام الطلب');
 
     const rows = await loadLines(client, { kind: 'cart', userId }, true);
     const area = deliveryArea(address.city as string, await getServiceCities(client));
@@ -64,7 +64,7 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
     const option = cart.delivery;
     const total = cart.subtotal + option.fee;
     if (input.expectedTotal !== undefined && input.expectedTotal !== total) {
-      throw conflict('price_changed', 'تغيّر سعر بعض المنتجات أو رسوم التوصيل. راجعي السلة قبل تأكيد الطلب', {
+      throw conflict('price_changed', 'تغيّر سعر بعض المنتجات أو رسوم التوصيل. راجع السلة قبل تأكيد الطلب', {
         expectedTotal: input.expectedTotal,
         total,
       });
@@ -270,16 +270,16 @@ export async function cancelOwnOrder(ctx: Ctx, id: string, reason?: string) {
     ]);
     if (!rows[0]) throw notFound('الطلب');
     if (rows[0].status !== 'pending') {
-      throw conflict('cannot_cancel', 'لا يمكن إلغاء الطلب بعد أن أكّده المتجر. تواصلي مع خدمة العملاء');
+      throw conflict('cannot_cancel', 'لا يمكن إلغاء الطلب بعد أن أكّده المتجر. تواصل مع خدمة العملاء');
     }
-    const note = reason?.trim() ? `ألغته الزبونة: ${reason.trim()}` : 'ألغته الزبونة';
+    const note = reason?.trim() ? `ألغته الزبون: ${reason.trim()}` : 'ألغته الزبون';
     await db.query(`SELECT set_config('stylo.actor_id', $1, true), set_config('stylo.status_note', $2, true)`, [
       userId,
       note,
     ]);
     await db.query(`UPDATE orders SET status = 'cancelled', cancel_reason = $2 WHERE id = $1`, [
       id,
-      reason?.trim() || 'ألغته الزبونة',
+      reason?.trim() || 'ألغته الزبون',
     ]);
     await restockOrder(db, id);
   });

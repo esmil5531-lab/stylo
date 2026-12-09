@@ -37,7 +37,7 @@ function MyStoreForm({ store }: { store: AdminStore }) {
   const phone = f.phone.trim() ? normaliseLibyanPhone(f.phone) : null;
   const prep = parseIntInput(f.prepHours, 0, 72);
   const errors = {
-    nameAr: f.nameAr.trim().length < 2 ? 'اكتبي اسم المتجر' : null,
+    nameAr: f.nameAr.trim().length < 2 ? 'اكتب اسم المتجر' : null,
     phone: f.phone.trim() && !phone ? 'رقم ليبي غير صحيح، مثال: 0912345678' : null,
     prepHours: prep === null ? 'من 0 إلى 72 ساعة' : null,
   };
@@ -130,7 +130,7 @@ function MyStoreForm({ store }: { store: AdminStore }) {
 
         <aside className="card section-card">
           <h2>يحددها فريق ستايلو</h2>
-          <div className="section-sub">للتعديل تواصلي مع فريق ستايلو</div>
+          <div className="section-sub">للتعديل تواصل مع فريق ستايلو</div>
           <dl className="kv">
             <dt>حالة المتجر</dt>
             <dd>

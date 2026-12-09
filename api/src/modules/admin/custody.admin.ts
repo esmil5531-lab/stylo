@@ -202,13 +202,13 @@ export async function settleCustody(ctx: Ctx, staff: StaffContext, input: Settle
     if (orders.length === 0) throw conflict('nothing_to_settle', 'لا توجد مبالغ في عُهدة هذا المندوب');
     const expected = orders.reduce((s, o) => s + o.total, 0);
     if (input.expectedAmount !== undefined && input.expectedAmount !== expected) {
-      throw conflict('custody_changed', 'تغيّرت عُهدة المندوب (وصل طلب جديد). راجعي المبلغ ثم أعيدي التقفيل', {
+      throw conflict('custody_changed', 'تغيّرت عُهدة المندوب (وصل طلب جديد). راجع المبلغ ثم أعد التقفيل', {
         expected,
       });
     }
     const note = input.note?.trim() || null;
     if (input.amountReceived !== expected && !note) {
-      throw badRequest('note_required', 'المبلغ المستلم يختلف عن المطلوب، اكتبي سبب الفرق في الملاحظة');
+      throw badRequest('note_required', 'المبلغ المستلم يختلف عن المطلوب، اكتب سبب الفرق في الملاحظة');
     }
 
     const ins = await db.query(

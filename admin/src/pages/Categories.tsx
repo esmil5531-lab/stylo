@@ -215,7 +215,7 @@ function CategoryForm({
 
   const hasChildren = (category?.childrenCount ?? 0) > 0;
   const errors = {
-    nameAr: f.nameAr.trim().length < 2 ? 'اكتبي اسم القسم' : null,
+    nameAr: f.nameAr.trim().length < 2 ? 'اكتب اسم القسم' : null,
     slug: f.slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.slug) ? 'حروف لاتينية صغيرة وأرقام وشرطات فقط، مثل women-dresses' : null,
     color: !/^#[0-9A-Fa-f]{6}$/.test(f.color) ? 'لون بصيغة #RRGGBB' : null,
     imageUrl: f.imageUrl && !isImageUrl(f.imageUrl) ? 'رابط صورة غير صالح' : null,
@@ -254,7 +254,7 @@ function CategoryForm({
               className="btn btn-ghost"
               style={{ marginInlineEnd: 'auto', color: 'var(--red)' }}
               disabled={!canDelete || remove.isPending}
-              title={canDelete ? undefined : 'لا يُحذف قسم فيه منتجات أو أقسام فرعية — أخفيه بدلاً من ذلك'}
+              title={canDelete ? undefined : 'لا يُحذف قسم فيه منتجات أو أقسام فرعية — أخفِه بدلاً من ذلك'}
               onClick={() => (confirmDelete ? remove.mutate(category.id, { onSuccess: onClose }) : setConfirmDelete(true))}
             >
               {confirmDelete ? 'تأكيد الحذف' : 'حذف القسم'}
@@ -296,7 +296,7 @@ function CategoryForm({
               ))}
           </select>
         </Field>
-        <Field label="الرابط المختصر (slug)" error={show(errors.slug)} hint="اتركيه فارغاً ليُكوَّن تلقائياً">
+        <Field label="الرابط المختصر (slug)" error={show(errors.slug)} hint="اتركه فارغاً ليُكوَّن تلقائياً">
           <input className="input" dir="ltr" value={f.slug} onChange={(e) => set('slug', e.target.value.toLowerCase())} placeholder="women-dresses" />
         </Field>
 
@@ -347,7 +347,7 @@ function CategoryForm({
       </div>
       {category && !canDelete && (
         <div className="muted small">
-          لا يُحذف قسم فيه منتجات أو أقسام فرعية. أخفيه بدلاً من ذلك، أو انقلي منتجاته لقسم آخر من صفحة المنتج.
+          لا يُحذف قسم فيه منتجات أو أقسام فرعية. أخفِه بدلاً من ذلك، أو انقل منتجاته لقسم آخر من صفحة المنتج.
         </div>
       )}
       <ErrorAlert error={save.error ?? remove.error} />

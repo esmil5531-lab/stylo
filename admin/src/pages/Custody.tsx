@@ -24,7 +24,7 @@ export function CustodyPage() {
     <div className="stack">
       <PageHead
         title="عُهدة المناديب"
-        subtitle="المبالغ النقدية التي حصّلها المناديب من طلبات الدفع عند الاستلام ولم تُسلَّم بعد. عند استلام المبلغ اعملي «تقفيل العُهدة» فتعود العُهدة إلى صفر."
+        subtitle="المبالغ النقدية التي حصّلها المناديب من طلبات الدفع عند الاستلام ولم تُسلَّم بعد. عند استلام المبلغ اعمل «تقفيل العُهدة» فتعود العُهدة إلى صفر."
       />
 
       <Async query={custody}>
@@ -284,7 +284,7 @@ function Breakdown({ data }: { data: CustodyBreakdown }) {
             <tr>
               <th>الطلب</th>
               <th>المتجر</th>
-              <th>الزبونة</th>
+              <th>الزبون</th>
               <th>سُلِّم</th>
               <th>المبلغ</th>
             </tr>
@@ -348,8 +348,8 @@ function DriverCustodyBody({
   const received = parseLYD(amount);
   const diff = received === null ? 0 : received - c.totals.amount;
   const errors = {
-    amount: received === null ? 'اكتبي المبلغ المستلم بالدينار' : null,
-    note: received !== null && diff !== 0 && !note.trim() ? 'المبلغ يختلف عن المطلوب: اكتبي السبب' : null,
+    amount: received === null ? 'اكتب المبلغ المستلم بالدينار' : null,
+    note: received !== null && diff !== 0 && !note.trim() ? 'المبلغ يختلف عن المطلوب: اكتب السبب' : null,
   };
 
   const submit = () => {

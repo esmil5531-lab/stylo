@@ -56,11 +56,11 @@ export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: strin
   if (lastAt) {
     const wait = Math.ceil(cfg.otpResendSeconds - (ctx.now.getTime() - lastAt.getTime()) / 1000);
     if (wait > 0) {
-      throw new AppError(429, 'otp_cooldown', `انتظري ${wait} ثانية قبل طلب رمز جديد`, { retryAfter: wait });
+      throw new AppError(429, 'otp_cooldown', `انتظر ${wait} ثانية قبل طلب رمز جديد`, { retryAfter: wait });
     }
   }
   if (rows[0].last_hour >= cfg.otpMaxPerHour) {
-    throw new AppError(429, 'otp_limit', 'طلبتِ رموزاً كثيرة، حاولي بعد ساعة');
+    throw new AppError(429, 'otp_limit', 'طلبت رموزاً كثيرة، حاول بعد ساعة');
   }
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -113,10 +113,10 @@ export async function verifyOtp(ctx: Ctx, input: VerifyInput) {
   );
   const otp = rows[0];
   if (!otp || (otp.expires_at as Date) <= ctx.now) {
-    throw badRequest('code_expired', 'انتهت صلاحية الرمز، اطلبي رمزاً جديداً');
+    throw badRequest('code_expired', 'انتهت صلاحية الرمز، اطلب رمزاً جديداً');
   }
   if (otp.attempts >= cfg.otpMaxAttempts) {
-    throw new AppError(429, 'too_many_attempts', 'محاولات خاطئة كثيرة، اطلبي رمزاً جديداً');
+    throw new AppError(429, 'too_many_attempts', 'محاولات خاطئة كثيرة، اطلب رمزاً جديداً');
   }
   if (!/^\d{6}$/.test(code) || !sameHash(otp.code_hash, hashCode(cfg.otpPepper, phone, code))) {
     const upd = await ctx.db.query<{ attempts: number }>(
@@ -133,7 +133,7 @@ export async function verifyOtp(ctx: Ctx, input: VerifyInput) {
       `SELECT id FROM otp_codes WHERE id = $1 AND consumed_at IS NULL AND attempts < $2 FOR UPDATE`,
       [otp.id, cfg.otpMaxAttempts],
     );
-    if (!lock.rows[0]) throw badRequest('code_expired', 'انتهت صلاحية الرمز، اطلبي رمزاً جديداً');
+    if (!lock.rows[0]) throw badRequest('code_expired', 'انتهت صلاحية الرمز، اطلب رمزاً جديداً');
 
     let user = (await findUserByPhone(db, phone)) ?? null;
 
@@ -143,12 +143,12 @@ export async function verifyOtp(ctx: Ctx, input: VerifyInput) {
         ? await db.query(`SELECT is_active FROM staff_members WHERE user_id = $1`, [user.id])
         : { rows: [] };
       if (!staff.rows[0]?.is_active) {
-        throw forbidden('هذا الرقم غير مسجّل كموظف في ستايلو. تواصلي مع المدير.');
+        throw forbidden('هذا الرقم غير مسجّل كموظف في ستايلو. تواصل مع المدير.');
       }
     } else if (!user) {
       const fullName = input.fullName?.trim();
       // The code stays valid so the customer can resubmit it with their name.
-      if (!fullName || fullName.length < 2) throw badRequest('name_required', 'أهلاً بك! اكتبي اسمك لإنشاء الحساب');
+      if (!fullName || fullName.length < 2) throw badRequest('name_required', 'أهلاً بك! اكتب اسمك لإنشاء الحساب');
       const created = await db.query(
         `INSERT INTO users (full_name, phone, role) VALUES ($1, $2, 'customer') RETURNING id, full_name, phone, role`,
         [fullName, phone],
@@ -258,7 +258,7 @@ const REFRESH_GRACE_SECONDS = 60;
 export async function refreshSession(ctx: Ctx, refreshToken: string): Promise<IssuedSession> {
   const cfg = ctx.config.auth;
   const h = hashToken(refreshToken);
-  const expired = () => new AppError(401, 'session_expired', 'انتهت الجلسة، سجّلي الدخول من جديد');
+  const expired = () => new AppError(401, 'session_expired', 'انتهت الجلسة، سجّل الدخول من جديد');
   const result = await inTransaction(ctx.db, async (db): Promise<IssuedSession | 'expired'> => {
     const { rows } = await db.query(
       `SELECT s.id, s.refresh_hash = $1 AS current, s.refreshed_at, s.refresh_expires_at, u.deleted_at

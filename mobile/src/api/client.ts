@@ -122,11 +122,11 @@ export function ensureSession(): Promise<void> {
   creatingGuest ??= (async () => {
     try {
       const r = await rawPost<IssuedSession>('/auth/guest');
-      if (!r.ok || !r.data) throw new ApiError(r.status, 'guest_failed', 'تعذّر بدء السلة، حاولي مرة أخرى');
+      if (!r.ok || !r.data) throw new ApiError(r.status, 'guest_failed', 'تعذّر بدء السلة، حاول مرة أخرى');
       await setSession(asStored(r.data, true));
     } catch (e) {
       if (e instanceof ApiError) throw e;
-      throw new ApiError(0, 'network', 'تعذّر الاتصال بالخادم، تحققي من الإنترنت وحاولي مرة أخرى');
+      throw new ApiError(0, 'network', 'تعذّر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى');
     } finally {
       creatingGuest = null;
     }
@@ -165,7 +165,7 @@ export async function apiRequest<T>(method: Method, path: string, body?: unknown
     // In development, say which address failed: it is almost always the wrong IP, the API not
     // running, or the firewall closing port 4000.
     const where = __DEV__ ? `\n(${resolveApiUrl()})` : '';
-    throw new ApiError(0, 'network', `تعذّر الاتصال بالخادم، تحققي من الإنترنت وحاولي مرة أخرى${where}`);
+    throw new ApiError(0, 'network', `تعذّر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى${where}`);
   } finally {
     clearTimeout(timer);
   }

@@ -45,11 +45,11 @@ npm run dev           # http://localhost:4000  (watch mode)
 | POST | `/cart/share` | إنشاء رابط مشاركة → `{ token, url, expiresAt }` |
 | GET | `/shared-carts/:token` | عرض السلة المشتركة |
 | POST | `/shared-carts/:token/import` | نسخها إلى سلة المستخدم الحالي (`{ replaceCart? }`) |
-| POST | `/checkout` | `{ deliveryMode: 'fastest' \| 'standard', addressId?, expectedTotal? }` → طلب واحد للمتجر. إن اختلف `expectedTotal` (ما رأته الزبونة) عن الإجمالي الحالي: `409 price_changed` |
+| POST | `/checkout` | `{ deliveryMode: 'fastest' \| 'standard', addressId?, expectedTotal? }` → طلب واحد للمتجر. إن اختلف `expectedTotal` (ما رأته الزبون) عن الإجمالي الحالي: `409 price_changed` |
 | GET | `/orders` · `/orders/:id` | الطلبات / التفاصيل مع سجل الحالات |
-| POST | `/orders/:id/cancel` | `{ reason? }` ⇐ تلغي الزبونة طلبها ما دام «قيد الانتظار»، وتعود القطع للمخزون |
+| POST | `/orders/:id/cancel` | `{ reason? }` ⇐ تلغي الزبون طلبها ما دام «قيد الانتظار»، وتعود القطع للمخزون |
 | DELETE | `/me` | «حذف حسابي»: يمحو الاسم والرقم والعناوين والسلة والمفضلة والرسائل. يُرفض مع طلب قيد التنفيذ (`active_orders`) ولحسابات الموظفين |
-| GET | `/me/notifications?limit=` | الإشعارات: آخر تحديثات حالات طلبات الزبونة (الأحدث أولاً)، مع سبب الإلغاء فقط |
+| GET | `/me/notifications?limit=` | الإشعارات: آخر تحديثات حالات طلبات الزبون (الأحدث أولاً)، مع سبب الإلغاء فقط |
 | GET / PUT / DELETE | `/wishlist` · `/wishlist/:productId` | المفضلة |
 | GET · PATCH | `/me` | المستخدم وعنوانه الأساسي وعدد عناوينه · تعديل الاسم `{ fullName }` |
 | GET | `/cities` | المدن التي يوصل لها ستايلو (مدينة العنوان من هذه القائمة) |
@@ -167,7 +167,7 @@ npm run dev           # http://localhost:4000  (watch mode)
                "requestedStore": { "slug": "chic", "name": "شيك" }, "itemsCount": 3 } } }
 ```
 
-بعد موافقة العميلة يعيد التطبيق الطلب نفسه مع `replaceCart: true`: تُفرَّغ السلة وتُربط بالمتجر الجديد في معاملة واحدة.
+بعد موافقة العميل يعيد التطبيق الطلب نفسه مع `replaceCart: true`: تُفرَّغ السلة وتُربط بالمتجر الجديد في معاملة واحدة.
 
 ## قواعد التوصيل (`src/modules/delivery/delivery.ts`)
 

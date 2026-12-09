@@ -32,7 +32,7 @@ export function OrdersPage() {
 
   return (
     <div className="stack">
-      <PageHead title="الطلبات" subtitle="تابعي الطلبات وحرّكي حالاتها الست حتى التسليم" />
+      <PageHead title="الطلبات" subtitle="تابع الطلبات وحرّك حالاتها الست حتى التسليم" />
 
       <div className="row">
         <div className="tabs" role="tablist">

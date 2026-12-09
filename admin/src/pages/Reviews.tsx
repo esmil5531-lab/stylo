@@ -25,7 +25,7 @@ export function ReviewsPage() {
     <div className="stack">
       <PageHead
         title="التقييمات"
-        subtitle="تقييمات الزبائن بعد الاستلام. أخفي التقييم المسيء أو الذي يحتوي بيانات شخصية؛ يُستبعد من صفحة المنتج ومن متوسط تقييمه."
+        subtitle="تقييمات الزبائن بعد الاستلام. أخفِ التقييم المسيء أو الذي يحتوي بيانات شخصية؛ يُستبعد من صفحة المنتج ومن متوسط تقييمه."
       />
       <div className="row" role="tablist">
         {FILTERS.map((f) => (
@@ -52,7 +52,7 @@ export function ReviewsPage() {
                   <tr>
                     <th>التقييم</th>
                     <th>المنتج</th>
-                    <th>الزبونة</th>
+                    <th>الزبون</th>
                     <th>التاريخ</th>
                     <th />
                   </tr>

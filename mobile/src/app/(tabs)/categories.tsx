@@ -25,7 +25,7 @@ function CategoryCard({ c, index }: { c: Category; index: number }) {
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${c.name}، ${ar.categories.products(c.productCount)}`}
+      accessibilityLabel={`${c.name}، ${ar.categories.stores(c.storeCount)}`}
       onPress={() => openCategory(c)}
     >
       <ProductImage
@@ -39,7 +39,7 @@ function CategoryCard({ c, index }: { c: Category; index: number }) {
         <Text style={styles.cardName} numberOfLines={1}>
           {c.name}
         </Text>
-        <Text style={styles.cardCount}>{ar.categories.products(c.productCount)}</Text>
+        <Text style={styles.cardCount}>{ar.categories.stores(c.storeCount)}</Text>
       </View>
     </Pressable>
   );

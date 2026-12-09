@@ -36,6 +36,8 @@ interface Node {
   icon: string | null;
   color: string | null;
   productCount: number;
+  storeCount: number;
+  parentId: string | null;
   children: Node[];
 }
 const tree = async (): Promise<Node[]> => (await req(null, 'GET', '/v1/categories')).json().items;
@@ -63,18 +65,33 @@ after(async () => {
 describe('customer category tree', () => {
   it('main categories in order, each with its sub-categories, icon and colour', async () => {
     const t = await tree();
-    // «عناية وجمال» has no product on sale in the seed: customers don't see an empty shelf.
+    // Every main category is listed, even without products on sale (owner decision Dec 2026: beauty
+    // shelves must be visible from day one; the app shows «قريباً»).
     assert.deepEqual(
       t.map((c) => c.slug),
-      ['women', 'men', 'kids', 'bags', 'shoes', 'accessories', 'watches'],
+      ['women', 'men', 'kids', 'bags', 'shoes', 'accessories', 'watches', 'makeup', 'skincare', 'haircare', 'care'],
     );
+    const care = t.find((c) => c.slug === 'care')!;
+    assert.equal(care.productCount, 0);
+    assert.equal(care.storeCount, 0);
+    assert.deepEqual(care.children, [], 'empty sub-categories stay hidden');
     const women = t[0]!;
     assert.equal(women.name, 'نساء');
     assert.equal(women.icon, 'hanger');
     assert.match(women.color!, /^#[0-9A-F]{6}$/i);
     assert.equal(women.children[0]!.name, 'فساتين');
     const all = t.flatMap((c) => [c, ...c.children]);
-    assert.ok(all.every((c) => c.productCount > 0), 'no empty category for customers');
+    assert.ok(all.filter((c) => c.parentId).every((c) => c.productCount > 0), 'no empty sub-category for customers');
+    // Store count = distinct stores selling in the category (and its sub-categories).
+    const { rows } = await pool.query(
+      `SELECT count(DISTINCT p.store_id)::int AS n FROM products p
+         JOIN stores s ON s.id = p.store_id AND s.status = 'active' AND s.city = 'طرابلس'
+         JOIN categories c ON c.id = p.category_id
+         JOIN categories m ON m.id = coalesce(c.parent_id, c.id)
+        WHERE p.status = 'active' AND m.slug = 'women'`,
+    );
+    assert.equal(women.storeCount, rows[0].n);
+    assert.ok(women.storeCount >= 1);
     // The back office still lists every category, empty ones included.
     const admin = await adminList();
     assert.ok(admin.some((c: { slug: string }) => c.slug === 'care'));

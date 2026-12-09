@@ -38,7 +38,7 @@ export interface PageMeta {
 const SITE_NAME = 'ستايلو';
 const TAGLINE = 'كل ستايل في مكان واحد';
 const DEFAULT_DESCRIPTION =
-  'ستايلو — كل ستايل في مكان واحد. تسوّقي أزياء النساء والأحذية والحقائب من أفضل المتاجر الليبية في مكان واحد، بالدينار الليبي، مع توصيل سريع في طرابلس وبنغازي والدفع عند الاستلام.';
+  'ستايلو — كل ستايل في مكان واحد. تسوّق أزياء النساء والأحذية والحقائب من أفضل المتاجر الليبية في مكان واحد، بالدينار الليبي، مع توصيل سريع في طرابلس وبنغازي والدفع عند الاستلام.';
 
 /** Pages that belong to one person: never indexed. */
 const PRIVATE = /^(cart|wishlist|account|login|profile|notifications|delete-account|onboarding|addresses(\/.*)?|orders(\/.*)?|driver|shared-cart\/.+)$/;
@@ -88,7 +88,7 @@ export async function pageMeta(db: Queryable, path: string, query: URLSearchPara
     return {
       ...base,
       title: `الأقسام | ${SITE_NAME}`,
-      description: clip(`تسوّقي حسب القسم في ستايلو: ${rows.map((r) => r.name_ar).join('، ')}.`),
+      description: clip(`تسوّق حسب القسم في ستايلو: ${rows.map((r) => r.name_ar).join('، ')}.`),
       summary: {
         heading: 'الأقسام',
         lines: [],
@@ -186,7 +186,7 @@ export async function pageMeta(db: Queryable, path: string, query: URLSearchPara
     );
     return {
       title: `${s.name_ar} — ${s.city} | ${SITE_NAME}`,
-      description: clip(`${s.description_ar ?? `تسوّقي من ${s.name_ar} في ${s.city}`} — على ستايلو مع توصيل سريع والدفع عند الاستلام.`),
+      description: clip(`${s.description_ar ?? `تسوّق من ${s.name_ar} في ${s.city}`} — على ستايلو مع توصيل سريع والدفع عند الاستلام.`),
       path: `/store/${encodeURIComponent(s.slug)}`,
       image: s.cover_url ?? s.logo_url,
       type: 'profile',
@@ -222,7 +222,7 @@ export async function pageMeta(db: Queryable, path: string, query: URLSearchPara
     if (!l) return { ...base, title: `اللوك غير موجود | ${SITE_NAME}`, noindex: true, status: 404 };
     return {
       title: `${l.title_ar} — ${l.store_name} | ${SITE_NAME}`,
-      description: clip(`${l.subtitle_ar ?? 'كمّلي اللوك'}: لوك كامل من «${l.store_name}» تضيفينه إلى السلة بضغطة واحدة على ستايلو.`),
+      description: clip(`${l.subtitle_ar ?? 'كمّل اللوك'}: لوك كامل من «${l.store_name}» تضيفينه إلى السلة بضغطة واحدة على ستايلو.`),
       path: `/look/${encodeURIComponent(l.slug)}`,
       image: l.cover_url,
       summary: { heading: l.title_ar, lines: [l.subtitle_ar ?? '', `من ${l.store_name}`].filter(Boolean) },

@@ -91,7 +91,7 @@ export async function setDriverStatus(ctx: Ctx, driver: DriverCtx, status: 'avai
     [driver.id],
   );
   if (rows[0] && status === 'offline') {
-    throw conflict('has_active_delivery', 'لديك طلب قيد التوصيل. سلّميه أولاً ثم غيّري حالتك');
+    throw conflict('has_active_delivery', 'لديك طلب قيد التوصيل. سلّمه أولاً ثم غيّر حالتك');
   }
   // While a parcel is on the road the driver stays «في توصيلة».
   await ctx.db.query(`UPDATE drivers SET status = $2::driver_status WHERE user_id = $1`, [

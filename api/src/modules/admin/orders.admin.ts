@@ -210,17 +210,17 @@ export async function changeOrderStatus(
       throw forbidden('موظفو المتجر يؤكدون الطلب ويجهّزونه فقط؛ الشحن والتسليم من فريق ستايلو');
     }
     if (input.to === 'shipped' && !row.driver_id) {
-      throw badRequest('driver_required', 'أسندي الطلب لسائق قبل تحويله إلى «تم الشحن»');
+      throw badRequest('driver_required', 'أسند الطلب لسائق قبل تحويله إلى «تم الشحن»');
     }
     const failed = from === 'shipped' && input.to === 'cancelled';
     if (failed && !input.failureReason) {
-      throw badRequest('failure_reason_required', 'اختاري سبب تعذّر التسليم');
+      throw badRequest('failure_reason_required', 'اختر سبب تعذّر التسليم');
     }
     if (failed) {
       // Failed delivery: the reason from the list is the cancellation reason (+ optional note).
       input = { ...input, cancelReason: failureNote(input.failureReason!, input.cancelReason || input.note) };
     } else if (input.to === 'cancelled' && !input.cancelReason?.trim()) {
-      throw badRequest('cancel_reason_required', 'اكتبي سبب الإلغاء');
+      throw badRequest('cancel_reason_required', 'اكتب سبب الإلغاء');
     }
 
     // Read by the status trigger → recorded in order_status_history.

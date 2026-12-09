@@ -59,15 +59,15 @@ cd stylo && git pull && cd deploy && docker compose up -d --build
 
 ما تفعلينه بعد النشر:
 
-1. ادخلي إلى [Google Search Console](https://search.google.com/search-console) وأضيفي النطاق.
-2. التحقق: «HTML tag» ← ضعي قيمة `content` في `GOOGLE_SITE_VERIFICATION` ثم `docker compose up -d`. أو سجل TXT في DNS.
-3. «Sitemaps» ← أرسلي `https://<النطاق>/sitemap.xml`.
+1. ادخل إلى [Google Search Console](https://search.google.com/search-console) وأضف النطاق.
+2. التحقق: «HTML tag» ← ضع قيمة `content` في `GOOGLE_SITE_VERIFICATION` ثم `docker compose up -d`. أو سجل TXT في DNS.
+3. «Sitemaps» ← أرسل `https://<النطاق>/sitemap.xml`.
 4. «URL Inspection» لصفحة منتج ← «Request indexing». واختبري المنتج في [Rich Results Test](https://search.google.com/test/rich-results).
 5. الظهور يبدأ عادة خلال أيام إلى أسابيع، ويتحسن بالصور الحقيقية ووصف جيد لكل منتج وروابط من حسابات ستايلو في التواصل الاجتماعي.
 
 ## تطبيق الجوال على النطاق الحقيقي
 
-عند بناء التطبيق للمتاجر (EAS Build) اجعليه يتصل بالخادم الحقيقي:
+عند بناء التطبيق للمتاجر (EAS Build) اجعله يتصل بالخادم الحقيقي:
 
 ```bash
 EXPO_PUBLIC_API_URL=https://<النطاق>/v1 eas build --platform all

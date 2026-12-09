@@ -12,7 +12,7 @@ export async function ordersRoutes(app: FastifyInstance) {
   const checkoutsPerUser = optionalLimiter(limits.enabled, limits.checkoutPerUserHour, 3_600_000);
 
   app.post('/checkout', async (req, reply) => {
-    enforceLimit(checkoutsPerUser, app.ctx(req).userId ?? req.ip, reply, 'checkout_limit', 'طلبات كثيرة خلال ساعة، تواصلي معنا إن احتجتِ المزيد');
+    enforceLimit(checkoutsPerUser, app.ctx(req).userId ?? req.ip, reply, 'checkout_limit', 'طلبات كثيرة خلال ساعة، تواصل معنا إن احتجت المزيد');
     const body = z
       .object({
         // Optional and ignored (one direct delivery); older app builds still send it.

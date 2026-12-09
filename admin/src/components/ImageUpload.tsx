@@ -17,7 +17,7 @@ function useUploader(purpose: UploadPurpose) {
     setError(null);
     for (const file of files) {
       if (!file.type.startsWith('image/')) {
-        setError('اختاري ملف صورة (JPG أو PNG أو WebP)');
+        setError('اختر ملف صورة (JPG أو PNG أو WebP)');
         continue;
       }
       setBusy((n) => n + 1);
@@ -92,7 +92,7 @@ export function ImageUpload({
         ) : (
           <button type="button" className="upload-empty" onClick={() => input.current?.click()} disabled={up.busy}>
             <Icon name="plus" size={22} />
-            <span>اختاري صورة أو اسحبيها هنا</span>
+            <span>اختر صورة أو اسحبها هنا</span>
             {hint && <span className="upload-hint">{hint}</span>}
           </button>
         )}

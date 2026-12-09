@@ -165,7 +165,7 @@ export function createMessenger(cfg: MessagingConfig, deps: Deps): Messenger {
         await record({ channel: 'whatsapp', purpose: 'otp', to, template: wa.otpTemplate, ...r });
         if (!r.ok) {
           deps.log(`[whatsapp] OTP to ${to} failed: ${r.error}`);
-          throw new AppError(503, 'message_failed', 'تعذّر إرسال الرمز عبر واتساب، حاولي بعد قليل');
+          throw new AppError(503, 'message_failed', 'تعذّر إرسال الرمز عبر واتساب، حاول بعد قليل');
         }
       },
       async sendOrderStatus(to, msg, orderId) {
@@ -183,10 +183,10 @@ export function createMessenger(cfg: MessagingConfig, deps: Deps): Messenger {
       async sendOtp(to, code) {
         const r = await post(sms.url, sms.token, {
           to,
-          text: `رمز الدخول إلى ستايلو: ${code}\nصالح لمدة 5 دقائق. لا تشاركيه مع أحد.`,
+          text: `رمز الدخول إلى ستايلو: ${code}\nصالح لمدة 5 دقائق. لا تشاركه مع أحد.`,
         });
         await record({ channel: 'sms', purpose: 'otp', to, ...r });
-        if (!r.ok) throw new AppError(503, 'message_failed', 'تعذّر إرسال الرسالة، حاولي بعد قليل');
+        if (!r.ok) throw new AppError(503, 'message_failed', 'تعذّر إرسال الرسالة، حاول بعد قليل');
       },
       async sendOrderStatus(to, msg, orderId) {
         const r = await post(sms.url, sms.token, { to, text: orderStatusText(msg) });

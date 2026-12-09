@@ -39,7 +39,7 @@ export function enforceLimit(
   key: string,
   reply: { header(name: string, value: string): unknown },
   code = 'rate_limited',
-  message = 'طلبات كثيرة، حاولي بعد قليل',
+  message = 'طلبات كثيرة، حاول بعد قليل',
 ): void {
   const wait = limiter?.hit(key) ?? 0;
   if (wait > 0) {

@@ -108,7 +108,7 @@ export function diagnoseDbError(err: unknown, url: string): DbProblem | null {
       return {
         code: 'db_host_not_found',
         hintAr:
-          'عنوان Supabase المباشر (db.…supabase.co) يعمل على IPv6 فقط. استخدمي رابط «Session pooler» من Supabase (Connect) في DATABASE_URL، أو تأكدي أن المشروع غير متوقف (Paused).',
+          'عنوان Supabase المباشر (db.…supabase.co) يعمل على IPv6 فقط. استخدم رابط «Session pooler» من Supabase (Connect) في DATABASE_URL، أو تأكد أن المشروع غير متوقف (Paused).',
         hint:
           `Cannot resolve ${host}. Supabase direct connections are IPv6-only and most networks (and Windows) cannot reach them. ` +
           'Use the Session pooler URL instead: Supabase Dashboard → Connect → Session pooler, e.g. ' +
@@ -118,7 +118,7 @@ export function diagnoseDbError(err: unknown, url: string): DbProblem | null {
     }
     return {
       code: 'db_host_not_found',
-      hintAr: `لا يمكن العثور على خادم قاعدة البيانات «${host}». تحققي من DATABASE_URL ومن الاتصال بالإنترنت.`,
+      hintAr: `لا يمكن العثور على خادم قاعدة البيانات «${host}». تحقق من DATABASE_URL ومن الاتصال بالإنترنت.`,
       hint: `Cannot resolve the database host "${host}". Check DATABASE_URL and the network/DNS.`,
     };
   }
@@ -132,7 +132,7 @@ export function diagnoseDbError(err: unknown, url: string): DbProblem | null {
   if (code === 'ETIMEDOUT' || code === 'ENETUNREACH' || code === 'EHOSTUNREACH' || /timeout/i.test(msg)) {
     return {
       code: 'db_timeout',
-      hintAr: 'انتهت مهلة الاتصال بقاعدة البيانات. تحققي من الإنترنت أو جدار الحماية، أو استخدمي رابط Session pooler من Supabase.',
+      hintAr: 'انتهت مهلة الاتصال بقاعدة البيانات. تحقق من الإنترنت أو جدار الحماية، أو استخدم رابط Session pooler من Supabase.',
       hint: `Timed out reaching ${host}. A firewall or missing IPv6 route? For Supabase use the Session pooler URL.`,
     };
   }
@@ -160,21 +160,21 @@ export function diagnoseDbError(err: unknown, url: string): DbProblem | null {
   if (/self[- ]signed certificate|unable to verify|certificate/i.test(msg) || code === 'SELF_SIGNED_CERT_IN_CHAIN') {
     return {
       code: 'db_ssl',
-      hintAr: 'مشكلة في شهادة SSL. ضعي DATABASE_SSL=require في api/.env، أو DATABASE_CA_FILE لملف شهادة Supabase.',
+      hintAr: 'مشكلة في شهادة SSL. ضع DATABASE_SSL=require في api/.env، أو DATABASE_CA_FILE لملف شهادة Supabase.',
       hint: 'SSL certificate rejected. Set DATABASE_SSL=require, or DATABASE_SSL=verify with DATABASE_CA_FILE=<Supabase CA .crt>.',
     };
   }
   if (/does not support SSL|SSL off|no pg_hba\.conf entry.*SSL/i.test(msg)) {
     return {
       code: 'db_ssl',
-      hintAr: 'إعداد SSL لا يناسب خادم قاعدة البيانات. جرّبي DATABASE_SSL=disable (محلياً) أو require (سحابياً).',
+      hintAr: 'إعداد SSL لا يناسب خادم قاعدة البيانات. جرّب DATABASE_SSL=disable (محلياً) أو require (سحابياً).',
       hint: 'SSL mismatch with the server: try DATABASE_SSL=disable (local) or require (cloud).',
     };
   }
   if (code === '42P01' && /relation .* does not exist/i.test(msg)) {
     return {
       code: 'db_not_migrated',
-      hintAr: 'جداول قاعدة البيانات غير موجودة. شغّلي npm run db:reset (أو db:migrate) أولاً.',
+      hintAr: 'جداول قاعدة البيانات غير موجودة. شغّل npm run db:reset (أو db:migrate) أولاً.',
       hint: 'Tables are missing: run `npm run db:reset` (or `npm run db:migrate`).',
     };
   }

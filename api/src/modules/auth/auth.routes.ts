@@ -23,14 +23,14 @@ export async function authRoutes(app: FastifyInstance) {
     const wait = perIp.hit(req.ip);
     if (wait > 0) {
       reply.header('retry-after', String(wait));
-      throw new AppError(429, 'otp_ip_limit', 'طلبات رموز كثيرة من هذا الاتصال، حاولي بعد قليل', { retryAfter: wait });
+      throw new AppError(429, 'otp_ip_limit', 'طلبات رموز كثيرة من هذا الاتصال، حاول بعد قليل', { retryAfter: wait });
     }
     return requestOtp(app.ctx(req), app.messenger, phone);
   });
 
   app.post('/auth/otp/verify', async (req, reply) => {
     // Per phone: 5 wrong attempts per code. Per IP: guessing across many numbers.
-    enforceLimit(verifiesPerIp, req.ip, reply, 'otp_verify_limit', 'محاولات كثيرة من هذا الاتصال، حاولي بعد قليل');
+    enforceLimit(verifiesPerIp, req.ip, reply, 'otp_verify_limit', 'محاولات كثيرة من هذا الاتصال، حاول بعد قليل');
     const body = z
       .object({
         phone: Phone,
@@ -57,7 +57,7 @@ export async function authRoutes(app: FastifyInstance) {
     const wait = guestsPerIp.hit(req.ip);
     if (wait > 0) {
       reply.header('retry-after', String(wait));
-      throw new AppError(429, 'guest_limit', 'طلبات كثيرة من هذا الاتصال، حاولي بعد قليل', { retryAfter: wait });
+      throw new AppError(429, 'guest_limit', 'طلبات كثيرة من هذا الاتصال، حاول بعد قليل', { retryAfter: wait });
     }
     reply.status(201);
     return createGuest(app.ctx(req), req.headers['user-agent']);

@@ -27,7 +27,7 @@ const phoneToInput = (p: string | null | undefined) => (p ? p.replace(/^\+218/, 
 interface Props {
   /** Editing an existing address, or defaults for a new one (the customer's name and phone). */
   initial?: Partial<Address>;
-  /** Show «اجعليه العنوان الأساسي» (new addresses that are not the first). */
+  /** Show «اجعله العنوان الأساسي» (new addresses that are not the first). */
   showDefaultToggle?: boolean;
   submitting?: boolean;
   error?: string | null;
