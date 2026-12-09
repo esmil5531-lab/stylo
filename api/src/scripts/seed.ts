@@ -9,6 +9,8 @@ import { main as drawDemoImages } from './demo-images.js';
 const SEED = fileURLToPath(new URL('../../../database/seeds/dev_seed.sql', import.meta.url));
 // Extra Tripoli catalogue for trying the app (API tests load dev_seed.sql alone).
 const DEMO = fileURLToPath(new URL('../../../database/seeds/demo_tripoli.sql', import.meta.url));
+// The seed wipes users: give the owner's general manager account back (same SQL as the migration).
+const OWNER = fileURLToPath(new URL('../../../database/migrations/0018_owner_general_manager.sql', import.meta.url));
 
 async function main() {
   const config = loadConfig();
@@ -17,6 +19,7 @@ async function main() {
   try {
     await pool.query(await readFile(SEED, 'utf8'));
     await pool.query(await readFile(DEMO, 'utf8'));
+    await pool.query(await readFile(OWNER, 'utf8'));
     console.log('✓ seeded development data');
   } finally {
     await pool.end();
