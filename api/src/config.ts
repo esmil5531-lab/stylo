@@ -81,6 +81,12 @@ const EnvSchema = z.object({
   PENDING_ALERT_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(15),
   /** Cancel pending orders the store has not confirmed after this many minutes. 0 = never (default). */
   PENDING_AUTO_CANCEL_MINUTES: z.coerce.number().int().min(0).max(7 * 24 * 60).default(0),
+  /** «إدارة العمليات»: a confirmed order still without a driver after this many minutes is late. */
+  SLA_ASSIGN_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(20),
+  /** «إدارة العمليات»: a shipped order not delivered after this many minutes is late. */
+  SLA_DELIVERY_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(90),
+  /** A driver position older than this (minutes) shows as «موقع قديم» on the operations map. */
+  DRIVER_LOCATION_STALE_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(15),
   /** Days after delivery during which staff may record a return (the returns policy says 3). */
   RETURN_WINDOW_DAYS: z.coerce.number().int().min(0).max(60).default(3),
   /** Failed deliveries (refused / no answer) from which the back office warns about a customer. */
@@ -207,6 +213,10 @@ export interface LimitsConfig {
 /** «تنبيهات الطلبات»: when an unconfirmed order counts as late, and the optional auto-cancel. */
 export interface OrderAlertsConfig {
   pendingAlertMinutes: number;
+  /** «إدارة العمليات» delays (minutes): no driver yet after confirmation / still on the road. */
+  assignMinutes: number;
+  deliveryMinutes: number;
+  driverLocationStaleMinutes: number;
   /** 0 = off. Otherwise pending orders older than this are cancelled (restocked, customer told). */
   autoCancelPendingMinutes: number;
 }
@@ -307,6 +317,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     returns: { windowDays: e.RETURN_WINDOW_DAYS, refusalWarnAt: e.REFUSAL_WARN_AT },
     orderAlerts: {
       pendingAlertMinutes: e.PENDING_ALERT_MINUTES,
+      assignMinutes: e.SLA_ASSIGN_MINUTES,
+      deliveryMinutes: e.SLA_DELIVERY_MINUTES,
+      driverLocationStaleMinutes: e.DRIVER_LOCATION_STALE_MINUTES,
       autoCancelPendingMinutes: e.PENDING_AUTO_CANCEL_MINUTES,
     },
     limits: {

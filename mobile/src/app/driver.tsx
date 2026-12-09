@@ -20,6 +20,7 @@ import { SignInPrompt } from '@/components/SignInPrompt';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ar } from '@/i18n/ar';
 import { deliveryModeLabel, formatDate, formatLibyaTime, formatPrice, whatsappNumber } from '@/lib/format';
+import { useDriverLocationUpdates } from '@/lib/driverLocation';
 import { useNewAssignments } from '@/lib/driverNewOrders';
 import { useSession } from '@/lib/session';
 import { colors, fonts, radius, shadow, spacing } from '@/theme';
@@ -41,6 +42,8 @@ export default function DriverScreen() {
   const home = useDriverHome();
   const orders = useDriverOrders();
   const fresh = useNewAssignments(orders.data?.active.map((o) => o.id));
+  // Last position for the staff map, every minute while on duty and this screen is open.
+  useDriverLocationUpdates(home.data !== undefined && home.data.driver.status !== 'offline');
   const notDriver =
     (me.data !== undefined && me.data.role !== 'driver') ||
     (home.error instanceof ApiError && home.error.status === 403);

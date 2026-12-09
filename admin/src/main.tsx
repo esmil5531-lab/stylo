@@ -7,13 +7,16 @@ import './tokens.css';
 import './styles.css';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
 import { ApiError } from './api/client';
 import { Layout } from './components/Layout';
-import { Empty } from './components/ui';
+import { Empty, Spinner } from './components/ui';
+
+// Leaflet (the map) only downloads for «إدارة العمليات».
+const OperationsPage = lazy(() => import('./pages/Operations').then((m) => ({ default: m.OperationsPage })));
 import { DashboardPage } from './pages/Dashboard';
 import { BannersPage } from './pages/Banners';
 import { CategoriesPage } from './pages/Categories';
@@ -48,6 +51,14 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<DashboardPage />} />
+            <Route
+              path="operations"
+              element={
+                <Suspense fallback={<Spinner />}>
+                  <OperationsPage />
+                </Suspense>
+              }
+            />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderPage />} />
             <Route path="products" element={<ProductsPage />} />

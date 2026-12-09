@@ -32,7 +32,9 @@ export type Permission =
   | 'finance.view'
   | 'returns.manage'
   | 'customers.block'
-  | 'stores.bank';
+  | 'stores.bank'
+  | 'operations.view'
+  | 'launch.reset';
 
 export interface Me {
   id: string;
@@ -547,4 +549,81 @@ export interface OrderAlerts {
   };
   unassigned: { count: number; oldestAt: string | null } | null;
   autoCancelMinutes: number;
+}
+
+// ---------------------------------------------------------------- «إدارة العمليات»
+export type OperationBucket = 'new' | 'preparing' | 'awaiting_driver' | 'delivering' | 'delivered' | 'cancelled';
+export interface MapPoint {
+  lat: number;
+  lng: number;
+  /** true = district/city centre, not an exact address. */
+  approx: boolean;
+}
+export interface OperationsOrder {
+  id: string;
+  orderNumber: number;
+  status: OrderStatus;
+  bucket: OperationBucket;
+  late: boolean;
+  lateReason: string | null;
+  minutes: number;
+  placedAt: string;
+  since: string;
+  total: number;
+  paymentMethod: string;
+  itemsCount: number;
+  store: { id: string; name: string; phone: string | null };
+  customer: { name: string; phone: string | null };
+  address: { city: string | null; district: string | null; street: string | null; landmark: string | null };
+  location: MapPoint | null;
+  driver: { id: string; name: string } | null;
+}
+export interface OperationsDriver {
+  id: string;
+  name: string;
+  phone: string | null;
+  city: string;
+  vehicle: Vehicle;
+  status: DriverStatus;
+  activeOrders: number;
+  custody: number | null;
+  location: { lat: number; lng: number; at: string; stale: boolean } | null;
+}
+export interface OperationsStore {
+  id: string;
+  name: string;
+  district: string | null;
+  phone: string | null;
+  activeOrders: number;
+  location: MapPoint | null;
+}
+export interface Operations {
+  now: string;
+  sla: { pendingMinutes: number; assignMinutes: number; deliveryMinutes: number; driverLocationStaleMinutes: number };
+  counts: Record<OperationBucket, { count: number; late: number }>;
+  orders: OperationsOrder[];
+  drivers: OperationsDriver[];
+  stores: OperationsStore[];
+}
+export interface LaunchResetPlan {
+  plan: {
+    orders: number;
+    returns: number;
+    payouts: number;
+    settlements: number;
+    reviews: number;
+    carts: number;
+    sharedCarts: number;
+    customers: number;
+    guests: number;
+    sessions: number;
+    messages: number;
+    demoStores: number;
+    demoProducts: number;
+    demoBanners: number;
+    demoPeople: number;
+    openCustody: number;
+  };
+  command: string;
+  executed: false;
 }

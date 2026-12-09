@@ -20,6 +20,7 @@ const NAV: {
   storeOnly?: boolean;
 }[] = [
   { to: '/', label: 'الرئيسية', icon: 'dashboard', permission: 'dashboard.view' },
+  { to: '/operations', label: 'إدارة العمليات', icon: 'drivers', permission: 'operations.view' },
   { to: '/orders', label: 'الطلبات', icon: 'orders', permission: 'orders.read' },
   { to: '/products', label: 'المنتجات والمقاسات', icon: 'products', permission: 'products.read' },
   { to: '/categories', label: 'الأقسام', icon: 'categories', permission: 'categories.manage' },

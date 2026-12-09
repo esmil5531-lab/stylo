@@ -38,6 +38,14 @@
       "expo-image",
       "expo-secure-store",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "يستخدم ستايلو موقعك أثناء فتح لوحة المندوب فقط، ليرى فريق التشغيل أين أنت ويُسند إليك الطلبات الأقرب.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",

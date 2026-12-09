@@ -2,8 +2,8 @@ import { adminLogin, DRIVER_NAME, expect, expectOrder, PHONES, test, untilSaved 
 import { readState, STAFF_SESSION, tokens } from '../state';
 
 /**
- * Journey 3 (Stylo staff, part 1) — the operations manager sees «طلبات مؤكدة بلا سائق» and
- * assigns the order the store is preparing to a driver of the same city.
+ * Journey 3 (Stylo staff, part 1) — the operations manager sees «طلبات مؤكدة بلا سائق», finds the
+ * order under «بانتظار مندوب» in «إدارة العمليات», and assigns the order the store is preparing to a driver of the same city.
  */
 test('Stylo staff see the order without a driver and assign an available one', async ({ page }) => {
   const { orderId, orderNumber } = readState();
@@ -16,6 +16,14 @@ test('Stylo staff see the order without a driver and assign an available one', a
 
   // Dispatch alert, then the order.
   await expect(page.locator('.order-alert.tone-info')).toContainText('طلبات مؤكدة بلا سائق', { timeout: 30_000 });
+  // «إدارة العمليات»: the order is under «بانتظار مندوب» (map + live orders).
+  await page.goto('/admin/operations');
+  await expect(page.getByRole('heading', { name: 'إدارة العمليات' })).toBeVisible();
+  await expect(page.locator('.ops-map .leaflet-container, .ops-map.leaflet-container').first()).toBeVisible();
+  await page.getByRole('tab', { name: /بانتظار مندوب/ }).click();
+  const ordersTable = page.locator('table').first(); // then the drivers table
+  await expect(ordersTable.locator('tbody tr', { hasText: `#${orderNumber}` })).toBeVisible();
+
   await page.goto(`/admin/orders/${orderId}`);
   await expect(page.getByText(`طلب #${orderNumber}`)).toBeVisible();
   await expect(page.getByText('قيد التجهيز', { exact: true }).first()).toBeVisible();

@@ -34,6 +34,8 @@ import type {
   StaffMember,
   StoreStatus,
   OrderAlerts,
+  Operations,
+  LaunchResetPlan,
   OrderReturn,
   CustomerRecord,
   ReturnReason,
@@ -502,3 +504,41 @@ export const useOrderAlerts = (enabled: boolean) =>
     refetchInterval: 20_000,
     refetchIntervalInBackground: true,
   });
+
+// ---------------------------------------------------------------- «إدارة العمليات»
+/** Live operations (map, stages, drivers): refreshed every 20 s, also in a background tab. */
+export const useOperations = () =>
+  useQuery({
+    queryKey: ['operations'],
+    queryFn: () => get<Operations>('/admin/operations'),
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: true,
+  });
+
+/** Assign / change the driver of any order from the operations screen. */
+export const useOpsAssignDriver = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { orderId: string; driverId: string }) =>
+      request<AdminOrderDetail>('POST', `/admin/orders/${v.orderId}/driver`, { driverId: v.driverId }),
+    onSuccess: (order) => {
+      qc.setQueryData(['order', order.id], order);
+      for (const key of [['operations'], ['orders'], ['dashboard'], ['drivers'], ['order-alerts']]) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
+    },
+  });
+};
+
+export const useSetStoreLocation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { storeId: string; location: { lat: number; lng: number } | null }) =>
+      request('PUT', `/admin/stores/${v.storeId}/location`, { location: v.location }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['operations'] }),
+  });
+};
+
+/** «تصفير الإطلاق»: the plan only (general manager). The reset itself is a command-line tool. */
+export const useLaunchResetPlan = (enabled: boolean) =>
+  useQuery({ enabled, queryKey: ['launch-reset'], queryFn: () => get<LaunchResetPlan>('/admin/launch-reset') });

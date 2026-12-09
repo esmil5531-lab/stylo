@@ -33,6 +33,8 @@ export const PERMISSIONS = {
   'returns.manage': 'تسجيل المرتجعات بعد التسليم',
   'customers.block': 'حظر الزبائن وإلغاء الحظر',
   'stores.bank': 'رؤية وتعديل وتوثيق الحسابات البنكية للمتاجر',
+  'operations.view': 'إدارة العمليات: الخريطة والطلبات الحية والمناديب',
+  'launch.reset': 'الاطلاع على أداة تصفير البيانات قبل الإطلاق (المدير العام)',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;

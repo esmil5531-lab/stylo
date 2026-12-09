@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useSession } from '@/lib/session';
 
 import { api, ApiError, ensureSession, query } from './client';
+import { recentDriverLocation, sendDriverLocation, type Point } from '@/lib/driverLocation';
 import type {
   Cart,
   Category,
@@ -313,13 +314,24 @@ function useDriverMutation<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.driver }) });
 }
 
+/** Order actions carry the driver's recent position (if any) and then refresh it («إدارة العمليات»). */
+function withLocation<R>(send: (location: Point | undefined) => Promise<R>): Promise<R> {
+  return send(recentDriverLocation()).finally(() => void sendDriverLocation());
+}
+
 export const useDriverPickUp = () =>
-  useDriverMutation((id: string) => api.post<DriverOrder>(`/driver/orders/${id}/picked-up`));
+  useDriverMutation((id: string) =>
+    withLocation((location) => api.post<DriverOrder>(`/driver/orders/${id}/picked-up`, { location })),
+  );
 export const useDriverDeliver = () =>
-  useDriverMutation((id: string) => api.post<DriverOrder>(`/driver/orders/${id}/delivered`));
+  useDriverMutation((id: string) =>
+    withLocation((location) => api.post<DriverOrder>(`/driver/orders/${id}/delivered`, { location })),
+  );
 export const useDriverFail = () =>
   useDriverMutation((v: { id: string; reason: DeliveryFailure; note?: string }) =>
-    api.post<DriverOrder>(`/driver/orders/${v.id}/failed`, { reason: v.reason, note: v.note }),
+    withLocation((location) =>
+      api.post<DriverOrder>(`/driver/orders/${v.id}/failed`, { reason: v.reason, note: v.note, location }),
+    ),
   );
 export const useDriverStatus = () =>
   useDriverMutation((status: Exclude<DriverStatus, 'busy'>) => api.patch<DriverHome>('/driver/me/status', { status }));

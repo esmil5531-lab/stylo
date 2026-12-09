@@ -250,3 +250,17 @@ export async function failDelivery(ctx: Ctx, driver: DriverCtx, id: string, reas
   });
   return getDriverOrder(ctx, driver, id);
 }
+
+/**
+ * The driver's last position for «إدارة العمليات». Sent by the driver app while its screen is open
+ * and the driver is not offline (about once a minute) and with each pick-up / delivery action.
+ * Never stored while the driver is offline (no tracking outside working hours).
+ */
+export async function saveDriverLocation(ctx: Ctx, driver: DriverCtx, point: { lat: number; lng: number }) {
+  if (driver.status === 'offline') return { saved: false };
+  await ctx.db.query(
+    `UPDATE drivers SET last_lat = $2, last_lng = $3, last_location_at = $4 WHERE user_id = $1`,
+    [driver.id, point.lat, point.lng, ctx.now],
+  );
+  return { saved: true };
+}

@@ -542,3 +542,65 @@ table.table { width: 100%; border-collapse: collapse; }
 .customer-warn { border-color: rgb(158 58 43 / .35); }
 .refusal-flag { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--red-bg); color: var(--red); white-space: nowrap; }
 .bank-box { display: grid; gap: 6px; }
+
+/* ── «إدارة العمليات» (pages/Operations.tsx + components/OpsMap.tsx) ── */
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.input-sm { padding: 6px 8px; font-size: 13px; min-height: 0; }
+.ops-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ops-tab {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
+}
+.ops-tab.active { border-color: var(--primary); box-shadow: inset 0 -3px 0 var(--primary); font-weight: 700; }
+.ops-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ops-late-dot { color: #fff; background: var(--red); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+.ops-late-text { color: var(--red); font-size: 12px; font-weight: 600; margin-top: 4px; }
+.row-late td { background: var(--red-bg); }
+.row-selected td { box-shadow: inset 0 0 0 9999px rgba(11, 31, 46, 0.06); }
+.ops-stale { color: var(--amber); }
+.ops-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.ops-map-card { overflow: hidden; }
+.ops-map { height: 520px; width: 100%; background: var(--hero); }
+.ops-map.picking { cursor: crosshair; }
+.ops-map.picking .leaflet-container, .ops-map.picking .leaflet-grab { cursor: crosshair; }
+.ops-legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.ops-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ops-key { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); }
+.ops-key.store { background: var(--brand); border-radius: 3px; }
+.ops-key.order { background: var(--blue); }
+.ops-key.late { background: var(--red); }
+.ops-key.driver { background: var(--teal); }
+.ops-side { padding: 16px; min-height: 200px; }
+.ops-empty { padding: 8px 0; line-height: 1.8; }
+.ops-detail { display: flex; flex-direction: column; gap: 12px; }
+.ops-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ops-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+.ops-dl dt { color: var(--muted); }
+.ops-dl dd { margin: 0; }
+.ops-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ops-assign { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ops-assign select { max-width: 240px; }
+.ops-code { display: block; padding: 10px 12px; background: var(--gray-bg); border-radius: var(--radius-sm); font-size: 12px; overflow-x: auto; white-space: pre; }
+/* Map pins (Leaflet divIcons) */
+.ops-pin {
+  width: 28px; height: 28px; margin: 1px; border-radius: 50%; border: 2px solid #fff;
+  display: flex; align-items: center; justify-content: center; color: #fff; font: 700 12px/1 var(--font);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.ops-pin.approx { border-style: dashed; }
+.ops-pin.selected { box-shadow: 0 0 0 4px rgba(11, 31, 46, 0.35), 0 1px 4px rgba(0, 0, 0, 0.35); transform: scale(1.2); }
+.ops-pin-store { background: var(--brand); border-radius: 6px; }
+.ops-pin-order { background: var(--blue); }
+.ops-pin-order.late { background: var(--red); animation: ops-pulse 1.6s ease-in-out infinite; }
+.ops-pin-driver { background: var(--teal); width: 30px; height: 30px; margin: 0; }
+.ops-pin-driver.busy { background: var(--violet); }
+.ops-pin-driver.stale { opacity: 0.55; }
+.ops-pin-picked { background: var(--amber); }
+@keyframes ops-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(158, 58, 43, 0.5); } 50% { box-shadow: 0 0 0 8px rgba(158, 58, 43, 0); } }
+@media (prefers-reduced-motion: reduce) { .ops-pin-order.late { animation: none; } }
+@media (max-width: 1100px) { .ops-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .ops-map { height: 360px; }
+  .ops-tab { flex: 1 1 calc(50% - 6px); justify-content: space-between; }
+  .ops-assign select { max-width: 100%; flex: 1; }
+}

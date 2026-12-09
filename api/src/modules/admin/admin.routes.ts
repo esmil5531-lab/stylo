@@ -76,6 +76,8 @@ import {
   type StaffContext,
 } from './permissions.js';
 import { getServiceCities } from '../../lib/coverage.js';
+import { LAUNCH_RESET_PHRASE, planLaunchReset } from '../../lib/launch-reset.js';
+import { getOperations, setStoreLocation } from './operations.admin.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -84,6 +86,9 @@ declare module 'fastify' {
 }
 
 /** LYD amounts arrive in dirhams (integers). 0–500 د.ل is a sane range for a delivery fee. */
+/** A point inside Libya (operations map). */
+export const LibyaPoint = z.object({ lat: z.number().min(19).max(34), lng: z.number().min(9).max(26) });
+
 const Dirhams = z.number().int().min(0).max(500_000);
 const Name = z.string().trim().min(2).max(80);
 const Phone = z.string().trim().min(9).max(20);
@@ -703,6 +708,25 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = IdParams.parse(req.params);
     const body = z.object({ blocked: z.boolean(), reason: z.string().trim().max(200).optional() }).parse(req.body);
     return setCustomerBlocked(app.ctx(req), staff, id, body);
+  });
+
+  /** «إدارة العمليات»: map, live orders by stage with delays, drivers with custody and position. */
+  app.get('/operations', async (req) => getOperations(app.ctx(req), can(req, 'operations.view')));
+  /** Pin a store on the operations map (null = back to its district). */
+  app.put('/stores/:id/location', async (req) => {
+    can(req, 'stores.write');
+    const { id } = IdParams.parse(req.params);
+    const { location } = z.object({ location: LibyaPoint.nullable() }).parse(req.body);
+    return setStoreLocation(app.ctx(req), id, location);
+  });
+  /** «تصفير الإطلاق»: what the launch reset would erase. Read only — the reset is a command-line tool. */
+  app.get('/launch-reset', async (req) => {
+    can(req, 'launch.reset');
+    return {
+      plan: await planLaunchReset(app.ctx(req).db),
+      command: `npm run launch:reset -- --execute --confirm ${LAUNCH_RESET_PHRASE}`,
+      executed: false,
+    };
   });
 
   /** «تنبيهات الطلبات»: new / late pending orders (+ orders without a driver for dispatch). */
