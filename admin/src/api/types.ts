@@ -255,6 +255,8 @@ export interface AdminProduct {
   currency: string;
   status: ProductStatus;
   isFeatured: boolean;
+  /** «كمّل اللوك» audience (migration 0024). */
+  audience: Audience;
   soldCount: number;
   rating: number;
   updatedAt: string;
@@ -507,6 +509,8 @@ export interface AdminLook {
   sortOrder: number;
   updatedAt: string;
   store: { id: string; name: string };
+  /** From its pieces: نسائي / رجالي / أطفال / للجميع. */
+  audience: Audience;
   itemsCount: number;
   visibleItems: number;
   totalPrice: number;
@@ -627,3 +631,6 @@ export interface LaunchResetPlan {
   command: string;
   executed: false;
 }
+
+/** «كمّل اللوك» audience (migration 0024): pieces are never mixed across نسائي / رجالي / أطفال. */
+export type Audience = 'women' | 'men' | 'kids' | 'unisex';

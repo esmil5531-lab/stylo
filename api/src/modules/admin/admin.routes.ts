@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { AUDIENCES } from '../../lib/audience.js';
 import { z } from 'zod';
 
 import { enforceLimit, optionalLimiter } from '../../lib/rate-limit.js';
@@ -204,6 +205,8 @@ const ProductBody = z.object({
   compareAtPrice: z.number().int().min(1).max(100_000_000).nullish(),
   status: z.enum(PRODUCT_STATUSES),
   isFeatured: z.boolean().optional(),
+  /** «كمّل اللوك»: نسائي / رجالي / أطفال / للجميع; null = تلقائي (from category + name). */
+  audience: z.enum(AUDIENCES).nullish(),
   images: z.array(MediaUrl).max(8).default([]),
   variants: z
     .array(

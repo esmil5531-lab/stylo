@@ -13,11 +13,17 @@ export async function looksRoutes(app: FastifyInstance) {
       .object({
         featured: z.enum(['true', 'false']).optional(),
         store: z.string().max(80).optional(),
+        audience: z.enum(['women', 'men', 'kids', 'unisex']).optional(),
         limit: z.coerce.number().int().min(1).max(20).default(10),
       })
       .parse(req.query);
     return {
-      items: await listLooks(app.ctx(req), { featured: q.featured === 'true', store: q.store, limit: q.limit }),
+      items: await listLooks(app.ctx(req), {
+        featured: q.featured === 'true',
+        store: q.store,
+        audience: q.audience,
+        limit: q.limit,
+      }),
     };
   });
 

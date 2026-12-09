@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { enforceLimit, optionalLimiter } from '../../lib/rate-limit.js';
 import { Id } from '../../lib/validation.js';
 import {
+  addProductsToCart,
   addToCart,
+  MAX_PIECES,
   clearCart,
   getCart,
   getSharedCart,
@@ -30,6 +32,17 @@ export async function cartRoutes(app: FastifyInstance) {
       })
       .parse(req.body);
     return addToCart(app.ctx(req), body.variantId, body.quantity, body.replaceCart);
+  });
+
+  /** «أضف القطع كلها» («كمّل اللوك»): pieces of ONE store, each with the size picked (optional). */
+  app.post('/cart/items/bulk', async (req) => {
+    const body = z
+      .object({
+        items: z.array(z.object({ productId: Id, variantId: Id.optional() })).min(1).max(MAX_PIECES),
+        replaceCart: z.boolean().default(false),
+      })
+      .parse(req.body);
+    return addProductsToCart(app.ctx(req), body.items, body.replaceCart);
   });
 
   app.patch('/cart/items/:variantId', async (req) => {

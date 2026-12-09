@@ -3,11 +3,8 @@ import { Fragment } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { errorMessage } from '@/api/client';
-import { useAddLookToCart, useLook } from '@/api/hooks';
-import { Button } from '@/components/Button';
-import { storeConflictOf, useStoreConflictGuard } from '@/components/cart/StoreConflictDialog';
-import { ProductGrid } from '@/components/ProductGrid';
+import { useLook } from '@/api/hooks';
+import { LookPieces } from '@/components/look/LookPieces';
 import { ProductImage } from '@/components/ProductImage';
 import { QueryState } from '@/components/QueryState';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -16,25 +13,14 @@ import { ar } from '@/i18n/ar';
 import { formatPrice } from '@/lib/format';
 import { colors, fonts, radius, spacing } from '@/theme';
 
-/** "كمّل اللوك": a store's whole outfit, its total, and one tap to add every piece to the cart. */
+/**
+ * "كمّل اللوك": a store's whole outfit (one audience: نسائي / رجالي / أطفال), its total, and every
+ * piece with its size — add one, the ones ticked, or the whole look to the one-store cart.
+ */
 export default function LookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const look = useLook(id);
-  const add = useAddLookToCart();
-  const guard = useStoreConflictGuard();
   const insets = useSafeAreaInsets();
-
-  const addAll = (lookId: string) =>
-    add.mutate(
-      { lookId },
-      {
-        onError: (e) =>
-          guard.handle(e, {
-            onReplace: () => add.mutate({ lookId, replaceCart: true }),
-            onKeep: add.reset,
-          }),
-      },
-    );
 
   return (
     <View style={styles.screen}>
@@ -43,57 +29,44 @@ export default function LookScreen() {
         {(l) => {
           const currency = l.items[0]?.currency ?? 'LYD';
           return (
-            <>
-              <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
-                <View style={styles.hero}>
-                  <Pressable
-                    style={styles.storeRow}
-                    onPress={() => router.push({ pathname: '/store/[slug]', params: { slug: l.store.slug } })}
-                  >
-                    <StoreAvatar logoText={l.store.logoText} brandColor={l.store.brandColor} size={32} />
-                    <Text style={styles.storeName}>{l.store.name}</Text>
-                  </Pressable>
-                  <Text style={styles.title}>{l.title}</Text>
-                  {l.subtitle && <Text style={styles.subtitle}>{l.subtitle}</Text>}
-                  <View style={styles.strip}>
-                    {l.items.map((p, i) => (
-                      <Fragment key={p.id}>
-                        {i > 0 && <Text style={styles.plus}>+</Text>}
-                        <View style={styles.tile}>
-                          <ProductImage
-                            uri={p.imageUrl}
-                            colorHex={p.colorHex}
-                            category={p.category}
-                            icon={p.categoryIcon}
-                            name={p.name}
-                            iconSize={30}
-                          />
-                        </View>
-                      </Fragment>
-                    ))}
+            <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: insets.bottom + spacing.xl }}>
+              <View style={styles.hero}>
+                <Pressable
+                  style={styles.storeRow}
+                  onPress={() => router.push({ pathname: '/store/[slug]', params: { slug: l.store.slug } })}
+                >
+                  <StoreAvatar logoText={l.store.logoText} brandColor={l.store.brandColor} size={32} />
+                  <Text style={styles.storeName}>{l.store.name}</Text>
+                  <View style={styles.audience}>
+                    <Text style={styles.audienceText}>{ar.look.audience[l.audience]}</Text>
                   </View>
+                </Pressable>
+                <Text style={styles.title}>{l.title}</Text>
+                {l.subtitle && <Text style={styles.subtitle}>{l.subtitle}</Text>}
+                <View style={styles.strip}>
+                  {l.items.map((p, i) => (
+                    <Fragment key={p.id}>
+                      {i > 0 && <Text style={styles.plus}>+</Text>}
+                      <View style={styles.tile}>
+                        <ProductImage
+                          uri={p.imageUrl}
+                          colorHex={p.colorHex}
+                          category={p.category}
+                          icon={p.categoryIcon}
+                          name={p.name}
+                          iconSize={30}
+                        />
+                      </View>
+                    </Fragment>
+                  ))}
                 </View>
-                <ProductGrid products={l.items} />
-              </ScrollView>
-
-              <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>
-                    {ar.look.total} · {ar.common.pieces(l.items.length)}
-                  </Text>
-                  <Text style={styles.total}>{formatPrice(l.totalPrice, currency)}</Text>
-                </View>
-                {add.isError && !storeConflictOf(add.error) && (
-                  <Text style={styles.error}>{errorMessage(add.error)}</Text>
-                )}
-                {add.isSuccess ? (
-                  <Button title={ar.product.viewCart} variant="outline" onPress={() => router.navigate('/cart')} />
-                ) : (
-                  <Button title={ar.look.addAll} loading={add.isPending} onPress={() => addAll(l.slug)} />
-                )}
+                <Text style={styles.totalOnNavy}>
+                  {ar.look.total} · {ar.common.pieces(l.items.length)} · {formatPrice(l.totalPrice, currency)}
+                </Text>
               </View>
-              {guard.dialog}
-            </>
+              {/* Each piece with its size: add one, the ones ticked, or the whole look (one store cart). */}
+              <LookPieces key={l.id} pieces={l.items} storeName={l.store.name} whole />
+            </ScrollView>
           );
         }}
       </QueryState>
@@ -123,16 +96,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.white,
   },
-  plus: { fontFamily: fonts.bold, fontSize: 18, color: colors.primary, marginHorizontal: 4 },
-  footer: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    gap: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  totalLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkMuted },
-  total: { fontFamily: fonts.extraBold, fontSize: 18, color: colors.ink },
-  error: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.danger, textAlign: 'center' },
+  plus: { fontFamily: fonts.bold, fontSize: 18, color: colors.silver, marginHorizontal: 4 },
+  audience: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.white },
+  audienceText: { fontFamily: fonts.semiBold, fontSize: 12, lineHeight: 18, color: colors.primary },
+  totalOnNavy: { fontFamily: fonts.semiBold, fontSize: 13, lineHeight: 20, color: colors.white },
 });

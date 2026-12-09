@@ -41,6 +41,7 @@ import type {
   ReturnReason,
   StoreBank,
   Vehicle,
+  Audience,
 } from './types';
 
 const get = <T>(path: string) => request<T>('GET', path);
@@ -330,6 +331,8 @@ export interface ProductInput {
   compareAtPrice: number | null;
   status: ProductStatus;
   isFeatured?: boolean;
+  /** «كمّل اللوك»: null = تلقائي (from the category and name). */
+  audience?: Audience | null;
   images: string[];
   variants: VariantInput[];
 }

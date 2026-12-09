@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
+import { completeTheLook } from '../looks/complete-the-look.js';
+
 import { IdParams, Pagination } from '../../lib/validation.js';
 import {
-  completeTheLook,
   FEEDS,
   getProduct,
   listCategories,
@@ -48,7 +49,8 @@ export async function catalogRoutes(app: FastifyInstance) {
 
   app.get('/products/:id/complete-the-look', async (req) => {
     const { id } = IdParams.parse(req.params);
-    return { items: await completeTheLook(app.ctx(req), id) };
+    // { items, source, audience, look, store } — `items` alone is what older app versions read.
+    return completeTheLook(app.ctx(req), id);
   });
 
   app.get('/categories', async (req) => ({ items: await listCategories(app.ctx(req)) }));

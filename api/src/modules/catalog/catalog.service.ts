@@ -235,25 +235,6 @@ export async function getProduct(ctx: Ctx, id: string) {
   };
 }
 
-/** "كمّل اللوك" for one product: the other pieces of the looks it belongs to. */
-export async function completeTheLook(ctx: Ctx, productId: string, limit = 8): Promise<ProductSummary[]> {
-  const { rows } = await ctx.db.query<{ product_id: string }>(
-    `SELECT li.product_id
-       FROM look_items mine
-       JOIN looks l ON l.id = mine.look_id AND l.is_active
-       JOIN look_items li ON li.look_id = mine.look_id AND li.product_id <> mine.product_id
-      WHERE mine.product_id = $1
-      GROUP BY li.product_id
-      ORDER BY MIN(l.sort_order), MIN(li.position)
-      LIMIT $2`,
-    [productId, limit],
-  );
-  return getProductsByIds(
-    ctx,
-    rows.map((r) => r.product_id),
-  );
-}
-
 export interface CategoryNode {
   id: string;
   slug: string;

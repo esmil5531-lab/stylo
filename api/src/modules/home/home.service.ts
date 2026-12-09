@@ -1,10 +1,10 @@
 import type { Ctx } from '../../lib/context.js';
-import { listLooks } from '../looks/looks.service.js';
+import { listLooks, looksByAudience } from '../looks/looks.service.js';
 import { listStores } from '../stores/stores.service.js';
 
 /** Everything on the home screen except the product feed (which is paged per tab via /products). */
 export async function getHome(ctx: Ctx) {
-  const [banners, looks, stores] = await Promise.all([
+  const [banners, looks, stores, byAudience] = await Promise.all([
     ctx.db.query(
       `SELECT id, title_ar, subtitle_ar, cta_ar, image_url, link FROM banners
         WHERE is_active AND (starts_at IS NULL OR starts_at <= $1) AND (ends_at IS NULL OR ends_at > $1)
@@ -13,6 +13,7 @@ export async function getHome(ctx: Ctx) {
     ),
     listLooks(ctx, { featured: true, limit: 1 }),
     listStores(ctx, { featured: true, limit: 10 }),
+    looksByAudience(ctx, 3),
   ]);
 
   return {
@@ -25,6 +26,8 @@ export async function getHome(ctx: Ctx) {
       link: r.link as string | null,
     })),
     featuredLook: looks[0] ?? null,
+    /** «كمّل اللوك» on home, per audience (نساء / رجال / أطفال) — never mixed. */
+    looks: byAudience,
     featuredStores: stores,
   };
 }

@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { useCategories, useMe, useProduct, useSaveProduct, useStores, type VariantInput } from '@/api/hooks';
-import type { AdminProductDetail, ProductStatus } from '@/api/types';
+import type { AdminProductDetail, Audience, ProductStatus } from '@/api/types';
+import { AUDIENCE } from '@/lib/constants';
 import { IntInput, MoneyInput, Num } from '@/components/inputs';
 import { useCan } from '@/components/Layout';
 import { ImageGallery } from '@/components/ImageUpload';
@@ -51,6 +52,8 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
     descriptionAr: initial?.descriptionAr ?? '',
     status: initial?.status ?? ('draft' as ProductStatus),
     isFeatured: initial?.isFeatured ?? false,
+    /** '' = تلقائي: the server guesses it from the category and the name. */
+    audience: (initial?.audience ?? '') as Audience | '',
   });
   const set = <K extends keyof typeof info>(k: K, v: (typeof info)[K]) => setInfo((p) => ({ ...p, [k]: v }));
   const [price, setPrice] = useState(initial ? dirhamsToInput(initial.basePrice) : '');
@@ -146,6 +149,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
         compareAtPrice: compareAt,
         status: info.status,
         isFeatured: platform ? info.isFeatured : undefined,
+        audience: info.audience || null,
         images: images.map((u) => u.trim()).filter(Boolean),
         variants,
       },
@@ -340,6 +344,19 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
                 {(Object.keys(PRODUCT_STATUS) as ProductStatus[]).map((s) => (
                   <option key={s} value={s}>
                     {PRODUCT_STATUS[s].label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="الفئة في «كمّل اللوك»"
+              hint="لا تُعرض القطعة إلا مع قطع من نفس الفئة: رجالي مع رجالي، نسائي مع نسائي، أطفال مع أطفال. «للجميع» (نظارة، حقيبة ظهر…) تكمّل لوك الرجال والنساء فقط."
+            >
+              <select className="select" value={info.audience} onChange={(e) => set('audience', e.target.value as Audience | '')}>
+                <option value="">تلقائي (حسب القسم والاسم)</option>
+                {(Object.keys(AUDIENCE) as Audience[]).map((a) => (
+                  <option key={a} value={a}>
+                    {AUDIENCE[a].label}
                   </option>
                 ))}
               </select>

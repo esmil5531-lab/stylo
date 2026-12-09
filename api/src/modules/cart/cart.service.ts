@@ -5,6 +5,7 @@ import { inTransaction, type Queryable } from '../../db.js';
 import { requireUser, type Ctx } from '../../lib/context.js';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors.js';
 import { quoteDelivery, type DeliveryQuote } from '../delivery/delivery.js';
+import { fitsAudienceSql, LOOK_AUDIENCE_SQL } from '../../lib/audience.js';
 import { coverageIssue, getDeliveryArea, storeServed, type CoverageIssue, type DeliveryArea } from '../../lib/coverage.js';
 
 /**
@@ -289,6 +290,50 @@ export async function clearCart(ctx: Ctx) {
  * same single-store rule applies. `variants` picks sizes; otherwise the first in-stock variant.
  * Pieces already in the cart are left as they are.
  */
+/** Most pieces one «أضف القطع كلها» may add (a look has at most 8, plus the product on screen). */
+export const MAX_PIECES = 10;
+
+type PieceRow = { product_id: string; store_id: string; store_slug: string; store_name: string; default_variant: string | null };
+
+/**
+ * Adds several pieces of ONE store in one go (a look, or «كمّل اللوك» on a product page). Each piece
+ * uses the variant the customer picked (`variants[productId]`) or else its first size in stock; pieces
+ * with nothing in stock are skipped (`skippedProductIds`). A piece already in the cart is left as is.
+ */
+async function addPieces(
+  ctx: Ctx,
+  rows: PieceRow[],
+  variants: Record<string, string>,
+  replaceCart: boolean,
+  db: Queryable,
+  userId: string,
+  skipped: string[],
+) {
+  const first = rows[0]!;
+  await bindCartToStore(db, userId, { id: first.store_id, slug: first.store_slug, name: first.store_name }, replaceCart);
+  for (const r of rows) {
+    const variantId = variants[r.product_id] ?? r.default_variant;
+    if (!variantId) {
+      skipped.push(r.product_id);
+      continue;
+    }
+    const added = await db.query(
+      `INSERT INTO cart_items (user_id, variant_id, quantity)
+       SELECT $1, v.id, 1 FROM product_variants v WHERE v.id = $2 AND v.product_id = $3 AND v.stock_qty > 0
+       ON CONFLICT DO NOTHING RETURNING variant_id`,
+      [userId, variantId, r.product_id],
+    );
+    if (added.rowCount === 0) {
+      const inCart = await db.query(`SELECT 1 FROM cart_items WHERE user_id = $1 AND variant_id = $2`, [userId, variantId]);
+      if (inCart.rowCount === 0) skipped.push(r.product_id); // the picked size sold out meanwhile
+    }
+  }
+}
+
+const DEFAULT_VARIANT = `(SELECT v.id FROM product_variants v
+                          WHERE v.product_id = p.id AND v.stock_qty > 0
+                          ORDER BY v.position, v.sku LIMIT 1) AS default_variant`;
+
 export async function addLookToCart(
   ctx: Ctx,
   lookId: string,
@@ -299,41 +344,52 @@ export async function addLookToCart(
   const skipped: string[] = [];
 
   await inTransaction(ctx.db, async (db) => {
-    const { rows } = await db.query(
-      `SELECT li.product_id, s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name,
-              (SELECT v.id FROM product_variants v
-                WHERE v.product_id = li.product_id AND v.stock_qty > 0
-                ORDER BY v.position, v.sku LIMIT 1) AS default_variant
+    // Only the pieces that fit the look's audience (what the look page shows).
+    const { rows } = await db.query<PieceRow>(
+      `SELECT li.product_id, s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, ${DEFAULT_VARIANT}
          FROM looks l
+         CROSS JOIN LATERAL (SELECT ${LOOK_AUDIENCE_SQL} AS audience) la
          JOIN stores s ON s.id = l.store_id AND s.status = 'active' AND ${storeServed()}
          JOIN look_items li ON li.look_id = l.id
-         JOIN products p ON p.id = li.product_id AND p.status = 'active'
+         JOIN products p ON p.id = li.product_id AND p.status = 'active' AND ${fitsAudienceSql('la.audience', 'p.audience')}
         WHERE l.is_active AND (l.id::text = $1 OR l.slug = $1)
         ORDER BY li.position`,
       [lookId],
     );
-    const first = rows[0];
-    if (!first) throw notFound('اللوك');
+    if (!rows[0]) throw notFound('اللوك');
+    await addPieces(ctx, rows, variants, replaceCart, db, userId, skipped);
+  });
+  return { cart: await getCart(ctx), skippedProductIds: skipped };
+}
 
-    await bindCartToStore(
-      db,
-      userId,
-      { id: first.store_id, slug: first.store_slug, name: first.store_name },
-      replaceCart,
+/** «أضف القطع كلها»: several products of the same store (variant per product optional). */
+export async function addProductsToCart(
+  ctx: Ctx,
+  items: { productId: string; variantId?: string }[],
+  replaceCart = false,
+) {
+  const userId = requireUser(ctx);
+  const ids = [...new Set(items.map((i) => i.productId))];
+  if (ids.length === 0 || ids.length > MAX_PIECES) {
+    throw badRequest('pieces_count', `اختر من قطعة واحدة إلى ${MAX_PIECES} قطع`);
+  }
+  const variants = Object.fromEntries(items.filter((i) => i.variantId).map((i) => [i.productId, i.variantId!]));
+  const skipped: string[] = [];
+
+  await inTransaction(ctx.db, async (db) => {
+    const { rows } = await db.query<PieceRow>(
+      `SELECT p.id AS product_id, s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, ${DEFAULT_VARIANT}
+         FROM products p
+         JOIN stores s ON s.id = p.store_id AND s.status = 'active' AND ${storeServed()}
+        WHERE p.status = 'active' AND p.id = ANY($1::uuid[])
+        ORDER BY array_position($1::uuid[], p.id)`,
+      [ids],
     );
-    for (const r of rows) {
-      const variantId = variants[r.product_id] ?? r.default_variant;
-      if (!variantId) {
-        skipped.push(r.product_id);
-        continue;
-      }
-      await db.query(
-        `INSERT INTO cart_items (user_id, variant_id, quantity)
-         SELECT $1, v.id, 1 FROM product_variants v WHERE v.id = $2 AND v.product_id = $3 AND v.stock_qty > 0
-         ON CONFLICT DO NOTHING`,
-        [userId, variantId, r.product_id],
-      );
+    if (rows.length !== ids.length) throw notFound('المنتج');
+    if (new Set(rows.map((r) => r.store_id)).size > 1) {
+      throw badRequest('mixed_stores', 'كل القطع يجب أن تكون من نفس المتجر حتى تُضاف لسلة واحدة');
     }
+    await addPieces(ctx, rows, variants, replaceCart, db, userId, skipped);
   });
   return { cart: await getCart(ctx), skippedProductIds: skipped };
 }

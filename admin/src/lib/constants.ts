@@ -57,3 +57,11 @@ export const LIBYAN_CITIES = [
 ];
 
 export type Tone = 'amber' | 'blue' | 'violet' | 'orange' | 'green' | 'red' | 'gray' | 'brand';
+
+/** «كمّل اللوك» audience labels (migration 0024). */
+export const AUDIENCE: Record<'women' | 'men' | 'kids' | 'unisex', { label: string; tone: Tone }> = {
+  women: { label: 'نسائي', tone: 'violet' },
+  men: { label: 'رجالي', tone: 'blue' },
+  kids: { label: 'أطفال', tone: 'amber' },
+  unisex: { label: 'للجميع', tone: 'gray' },
+};

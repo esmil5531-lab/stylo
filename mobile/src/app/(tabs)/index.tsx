@@ -8,8 +8,8 @@ import type { Feed } from '@/api/types';
 import { AppHeader } from '@/components/home/AppHeader';
 import { FeedTabs } from '@/components/home/FeedTabs';
 import { HeroCarousel } from '@/components/home/HeroCarousel';
+import { HomeLooks } from '@/components/home/HomeLooks';
 import { SearchBar } from '@/components/home/SearchBar';
-import { LookStrip } from '@/components/LookStrip';
 import { ProductCard } from '@/components/ProductCard';
 import { QueryState } from '@/components/QueryState';
 import { SectionHeader } from '@/components/SectionHeader';
@@ -74,17 +74,7 @@ export default function HomeScreen() {
           </QueryState>
         </View>
 
-        {home.data?.featuredLook && (
-          <View>
-            <SectionHeader
-              title={ar.home.completeTheLook}
-              onSeeAll={() =>
-                router.push({ pathname: '/look/[id]', params: { id: home.data!.featuredLook!.slug } })
-              }
-            />
-            <LookStrip look={home.data.featuredLook} />
-          </View>
-        )}
+        {home.data && <HomeLooks home={home.data} />}
 
         {home.data && home.data.featuredStores.length > 0 && (
           <View>

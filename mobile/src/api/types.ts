@@ -75,16 +75,47 @@ export interface StoreDetail extends Store {
   products: ProductSummary[];
 }
 
+/** «كمّل اللوك» audience (migration 0024): pieces are never mixed across نسائي / رجالي / أطفال. */
+export type Audience = 'women' | 'men' | 'kids' | 'unisex';
+
+/** A size/colour of a look piece that is in stock (the size chips of «كمّل اللوك»). */
+export interface PieceOption {
+  variantId: string;
+  size: string | null;
+  colorName: string | null;
+  colorHex: string | null;
+  price: number;
+  stock: number;
+}
+
+/** A look piece: a product card + its audience + what can be added right away. */
+export interface LookPiece extends ProductSummary {
+  audience: Audience;
+  options: PieceOption[];
+}
+
 export interface Look {
   id: string;
   slug: string;
   title: string;
   subtitle: string | null;
   coverUrl: string | null;
+  audience: Audience;
+  audienceLabel: string;
   /** Looks are curated per store, so a whole look fits one cart. */
   store: { id: string; slug: string; name: string; logoText: string; brandColor: string | null };
-  items: ProductSummary[];
+  items: LookPiece[];
   totalPrice: number;
+}
+
+/** GET /products/:id/complete-the-look — curated look pieces, else the store's best matching pieces. */
+export interface CompleteTheLook {
+  items: LookPiece[];
+  source: 'look' | 'suggested' | 'mixed' | 'none';
+  audience: Audience;
+  audienceLabel: string;
+  look: { id: string; slug: string; title: string } | null;
+  store: { id: string; slug: string; name: string } | null;
 }
 
 export interface Banner {
@@ -99,6 +130,8 @@ export interface Banner {
 export interface Home {
   banners: Banner[];
   featuredLook: Look | null;
+  /** «كمّل اللوك» on home per audience (up to 3 each). */
+  looks?: { women: Look[]; men: Look[]; kids: Look[] };
   featuredStores: Store[];
 }
 

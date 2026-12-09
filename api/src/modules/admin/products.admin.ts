@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Audience } from '../../lib/audience.js';
 
 import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
@@ -37,6 +38,8 @@ export interface ProductInput {
   compareAtPrice?: number | null;
   status: ProductStatus;
   isFeatured?: boolean;
+  /** «كمّل اللوك» audience; null = guess from the category and name (migration 0024); omitted = keep. */
+  audience?: Audience | null;
   images: string[];
   variants: VariantInput[];
 }
@@ -53,7 +56,7 @@ function resolveStoreId(staff: StaffContext, requested?: string): string {
 
 const LIST_SELECT = `
   SELECT p.id, p.name_ar, p.name_en, p.brand, p.base_price, p.compare_at_price, p.currency, p.status,
-         p.is_featured, p.sold_count, p.rating_avg, p.updated_at,
+         p.audience, p.is_featured, p.sold_count, p.rating_avg, p.updated_at,
          s.id AS store_id, s.name_ar AS store_name, c.id AS category_id, c.name_ar AS category_name,
          (SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order LIMIT 1) AS image_url,
          (SELECT COALESCE(SUM(stock_qty), 0)::int FROM product_variants v WHERE v.product_id = p.id) AS stock_total,
@@ -78,6 +81,7 @@ function mapListRow(r: any) {
     currency: r.currency as string,
     status: r.status as ProductStatus,
     isFeatured: r.is_featured as boolean,
+    audience: r.audience as Audience,
     soldCount: r.sold_count as number,
     rating: r.rating_avg as number,
     updatedAt: (r.updated_at as Date).toISOString(),
@@ -245,8 +249,8 @@ export async function createProduct(ctx: Ctx, staff: StaffContext, input: Produc
     await assertCategoryUsable(db, input.categoryId);
     const { rows } = await db.query(
       `INSERT INTO products (store_id, category_id, slug, name_ar, name_en, brand, description_ar,
-                             base_price, compare_at_price, status, is_featured)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+                             base_price, compare_at_price, status, is_featured, audience)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::audience) RETURNING id`,
       [
         storeId,
         input.categoryId ?? null,
@@ -259,6 +263,7 @@ export async function createProduct(ctx: Ctx, staff: StaffContext, input: Produc
         input.compareAtPrice ?? null,
         input.status,
         isFeatured,
+        input.audience ?? null, // NULL → guessed by the trigger
       ],
     );
     const productId = rows[0].id as string;
@@ -281,7 +286,8 @@ export async function updateProduct(ctx: Ctx, staff: StaffContext, id: string, i
     await db.query(
       `UPDATE products SET category_id = $2, name_ar = $3, name_en = $4, brand = $5, description_ar = $6,
               base_price = $7, compare_at_price = $8, status = $9,
-              is_featured = CASE WHEN $10::boolean IS NULL THEN is_featured ELSE $10::boolean END
+              is_featured = CASE WHEN $10::boolean IS NULL THEN is_featured ELSE $10::boolean END,
+              audience = CASE WHEN $11::text = 'keep' THEN audience ELSE $11::audience END
         WHERE id = $1`,
       [
         id,
@@ -294,6 +300,7 @@ export async function updateProduct(ctx: Ctx, staff: StaffContext, id: string, i
         input.compareAtPrice ?? null,
         input.status,
         staff.storeId ? null : (input.isFeatured ?? null),
+        input.audience === undefined ? 'keep' : input.audience, // null → guessed again by the trigger
       ],
     );
     await saveVariants(db, id, current.store_id, variants);

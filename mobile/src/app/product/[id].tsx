@@ -1,16 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/client';
 import { useAddToCart, useCart, useCompleteTheLook, useProduct } from '@/api/hooks';
-import type { ProductDetail } from '@/api/types';
+import type { Audience, LookPiece, ProductDetail } from '@/api/types';
 import { Button } from '@/components/Button';
 import { storeConflictOf, useStoreConflictGuard } from '@/components/cart/StoreConflictDialog';
 import { DeliveryBadge } from '@/components/DeliveryBadge';
-import { ProductCard } from '@/components/ProductCard';
+import { LookPieces } from '@/components/look/LookPieces';
 import { ProductImage } from '@/components/ProductImage';
 import { QueryState } from '@/components/QueryState';
 import { Rating } from '@/components/Rating';
@@ -109,16 +109,35 @@ function ProductBody({ product }: { product: ProductDetail }) {
           <VariantPicker variants={product.variants} selected={variant} onSelect={(v) => setVariantId(v?.id)} />
         </View>
 
-        {look.data && look.data.length > 0 && (
-          <View style={{ marginTop: spacing.md }}>
+        {look.data && look.data.items.length > 0 && look.data.store && (
+          <View style={styles.look}>
             <SectionHeader title={ar.product.completeTheLook} />
-            <FlatList
-              horizontal
-              data={look.data}
-              keyExtractor={(p) => p.id}
-              renderItem={({ item }) => <ProductCard product={item} width={150} />}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: spacing.md, gap: 10, paddingBottom: 6 }}
+            <View style={styles.lookMeta}>
+              <View style={styles.audience}>
+                <Text style={styles.audienceText}>{ar.look.audience[look.data.audience]}</Text>
+              </View>
+              <Text style={styles.lookHint} numberOfLines={2}>
+                {look.data.look && look.data.source === 'look'
+                  ? ar.look.fromLook(look.data.look.title)
+                  : look.data.look
+                    ? ar.look.mixed
+                    : ar.look.suggested}
+              </Text>
+              {look.data.look && (
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => router.push({ pathname: '/look/[id]', params: { id: look.data!.look!.slug } })}
+                >
+                  <Text style={styles.lookLink}>{ar.look.viewLook}</Text>
+                </Pressable>
+              )}
+            </View>
+            <LookPieces
+              key={product.id}
+              pieces={look.data.items}
+              anchor={{ piece: asPiece(product, look.data.audience), variantId: variant?.id }}
+              storeName={look.data.store.name}
+              whole={look.data.source === 'look'}
             />
           </View>
         )}
@@ -158,8 +177,38 @@ function ProductBody({ product }: { product: ProductDetail }) {
   );
 }
 
+/** The product on screen as the first «كمّل اللوك» row («هذه القطعة»), with its sizes in stock. */
+function asPiece(p: ProductDetail, audience: Audience): LookPiece {
+  return {
+    ...p,
+    audience,
+    options: p.variants
+      .filter((v) => v.stock > 0)
+      .map((v) => ({
+        variantId: v.id,
+        size: v.size,
+        colorName: v.colorName,
+        colorHex: v.colorHex,
+        price: v.price,
+        stock: v.stock,
+      })),
+  };
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  look: { marginTop: spacing.md, gap: spacing.sm },
+  lookMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.md, flexWrap: 'wrap' },
+  audience: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.primarySoft },
+  audienceText: { fontFamily: fonts.semiBold, fontSize: 12, lineHeight: 18, color: colors.primary },
+  lookHint: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.inkMuted },
+  lookLink: {
+    fontFamily: fonts.semiBold,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.primary,
+    textDecorationLine: 'underline',
+  },
   hero: { height: 360, marginHorizontal: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
   info: { padding: spacing.md, gap: spacing.sm },
   store: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.primary },

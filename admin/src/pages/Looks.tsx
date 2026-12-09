@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useAdminLook, useAdminLooks, useDeleteLook, useMe, useProducts, useSaveLook, useStores } from '@/api/hooks';
 import type { AdminLook, AdminProduct } from '@/api/types';
+import { AUDIENCE } from '@/lib/constants';
 import { Count, Money } from '@/components/inputs';
 import { useCan } from '@/components/Layout';
 import { Async, Badge, Empty, ErrorAlert, Field, Icon, Modal, PageHead } from '@/components/ui';
@@ -140,6 +141,7 @@ function LookRow({
         <Money value={l.totalPrice} />
       </td>
       <td>
+        {l.audience && <Badge tone={AUDIENCE[l.audience].tone}>{AUDIENCE[l.audience].label}</Badge>}{' '}
         {l.visibleToCustomers ? <Badge tone="green">ظاهر للزبائن</Badge> : <Badge tone="gray">{l.hiddenReason ?? 'مخفي'}</Badge>}
       </td>
       {platform && (

@@ -11,6 +11,7 @@ import type {
   Feed,
   Home,
   List,
+  CompleteTheLook,
   Look,
   DriverHome,
   DeliveryFailure,
@@ -117,7 +118,7 @@ export const useProduct = (id: string) =>
 export const useCompleteTheLook = (id: string) =>
   useQuery({
     queryKey: queryKeys.completeTheLook(id),
-    queryFn: () => api.get<List<ProductSummary>>(`/products/${id}/complete-the-look`).then((r) => r.items),
+    queryFn: () => api.get<CompleteTheLook>(`/products/${id}/complete-the-look`),
   });
 
 export const useCategories = () =>
@@ -211,6 +212,17 @@ export const useAddLookToCart = () =>
   useCartMutation((v: { lookId: string; replaceCart?: boolean }) =>
     api
       .post<{ cart: Cart }>(`/looks/${v.lookId}/add-to-cart`, { replaceCart: v.replaceCart ?? false })
+      .then((r) => r.cart),
+  );
+
+/** «كمّل اللوك»: one piece, the pieces picked, or the whole look — each with its size (one store). */
+export const useAddPiecesToCart = () =>
+  useCartMutation((v: { items: { productId: string; variantId?: string }[]; replaceCart?: boolean }) =>
+    api
+      .post<{ cart: Cart; skippedProductIds: string[] }>('/cart/items/bulk', {
+        items: v.items,
+        replaceCart: v.replaceCart ?? false,
+      })
       .then((r) => r.cart),
   );
 

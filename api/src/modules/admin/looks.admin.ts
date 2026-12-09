@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { fitsAudience, LOOK_AUDIENCE_SQL, lookAudience, type Audience } from '../../lib/audience.js';
 
 import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
@@ -30,7 +31,8 @@ const LIST_SELECT = `
          l.updated_at, s.id AS store_id, s.name_ar AS store_name, s.status AS store_status,
          count(li.product_id)::int AS items_count,
          count(p.id) FILTER (WHERE p.status = 'active')::int AS visible_items,
-         COALESCE(SUM(p.base_price) FILTER (WHERE p.status = 'active'), 0)::bigint AS total_price
+         COALESCE(SUM(p.base_price) FILTER (WHERE p.status = 'active'), 0)::bigint AS total_price,
+         ${LOOK_AUDIENCE_SQL} AS audience
     FROM looks l
     JOIN stores s ON s.id = l.store_id
     LEFT JOIN look_items li ON li.look_id = l.id
@@ -50,6 +52,8 @@ function mapRow(r: any) {
     sortOrder: r.sort_order as number,
     updatedAt: (r.updated_at as Date).toISOString(),
     store: { id: r.store_id as string, name: r.store_name as string },
+    /** From its pieces (migration 0024): women / men / kids / unisex. */
+    audience: r.audience as Audience,
     itemsCount: r.items_count as number,
     visibleItems: r.visible_items as number,
     totalPrice: Number(r.total_price),
@@ -131,10 +135,23 @@ async function checkItems(db: Queryable, storeId: string, productIds: string[]) 
   if (ids.length < LOOK_MIN_ITEMS || ids.length > LOOK_MAX_ITEMS) {
     throw badRequest('items_count', `اللوك من ${LOOK_MIN_ITEMS} إلى ${LOOK_MAX_ITEMS} قطع`);
   }
-  const { rows } = await db.query(`SELECT id, store_id FROM products WHERE id = ANY($1::uuid[])`, [ids]);
+  const { rows } = await db.query<{ id: string; store_id: string; audience: Audience }>(
+    `SELECT id, store_id, audience FROM products WHERE id = ANY($1::uuid[])`,
+    [ids],
+  );
   if (rows.length !== ids.length) throw notFound('المنتج');
   if (rows.some((r) => r.store_id !== storeId)) {
     throw badRequest('look_single_store', 'كل قطع اللوك من نفس المتجر، حتى يُضاف كاملاً لسلة واحدة');
+  }
+  // One audience per look (migration 0024): رجال مع رجال، نساء مع نساء، أطفال مع أطفال.
+  const audience = lookAudience(rows.map((r) => r.audience));
+  if (rows.some((r) => !fitsAudience(audience, r.audience))) {
+    throw badRequest(
+      'look_mixed_audience',
+      audience === 'kids'
+        ? 'لوك الأطفال قطعه كلها للأطفال — لا تضف قطعاً للكبار'
+        : 'لا تخلط قطع الرجال والنساء والأطفال في لوك واحد',
+    );
   }
 }
 
