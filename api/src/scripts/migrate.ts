@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { loadConfig } from '../config.js';
+import { loadDatabaseConfig } from '../config.js';
 import { createPool } from '../db.js';
 import { MIGRATIONS_DIR, migrationVersions } from '../lib/migrations.js';
 
@@ -10,7 +10,7 @@ import { MIGRATIONS_DIR, migrationVersions } from '../lib/migrations.js';
  * Each file manages its own BEGIN/COMMIT.
  */
 async function main() {
-  const pool = createPool(loadConfig().database);
+  const pool = createPool(loadDatabaseConfig());
   try {
     await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);

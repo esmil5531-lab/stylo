@@ -198,6 +198,12 @@ export function createMessenger(cfg: MessagingConfig, deps: Deps): Messenger {
   return {
     channel: 'console',
     async sendOtp(to) {
+      if (cfg.notConfigured) {
+        // Production without WhatsApp/SMS yet: never pretend a code was sent.
+        deps.log(`[messaging] OTP for ${to} refused: no messaging channel configured (MESSAGING_PROVIDER)`);
+        await record({ channel: 'console', purpose: 'otp', to, ok: false, error: 'messaging_not_configured' });
+        throw new AppError(503, 'messaging_not_configured', 'خدمة إرسال رمز الدخول غير مفعّلة بعد، حاول لاحقاً');
+      }
       // The code itself is shown on screen in development (devCode); keep it out of the logs.
       deps.log(`[messaging:console] OTP for ${to} (shown on screen in development)`);
       await record({ channel: 'console', purpose: 'otp', to, ok: true });

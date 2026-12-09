@@ -144,6 +144,11 @@ export interface AuthConfig {
 
 export interface MessagingConfig {
   provider: 'console' | 'whatsapp' | 'sms_http';
+  /**
+   * Production without a real channel yet (no WhatsApp/SMS configured): the server still starts,
+   * but sign-in codes cannot be delivered, so code requests answer 503 `messaging_not_configured`.
+   */
+  notConfigured?: boolean;
   whatsapp?: {
     token: string;
     phoneNumberId: string;
@@ -221,6 +226,28 @@ export interface OrderAlertsConfig {
   autoCancelPendingMinutes: number;
 }
 
+/**
+ * Only the database settings, for scripts that just talk to PostgreSQL (migrate, bootstrap,
+ * db:check, cleanup). They must not depend on the server's other settings: on a Vercel production
+ * build `migrate` runs before WhatsApp, Storage keys… are complete, and a missing app secret must
+ * not stop the schema from being updated.
+ */
+export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env): DatabaseConfig {
+  const e = EnvSchema.pick({
+    DATABASE_URL: true,
+    DATABASE_SSL: true,
+    DATABASE_CA_FILE: true,
+    DATABASE_POOL_MAX: true,
+    VERCEL: true,
+  }).parse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== '')));
+  return {
+    url: e.DATABASE_URL,
+    ssl: e.DATABASE_SSL,
+    caFile: e.DATABASE_CA_FILE,
+    poolMax: e.DATABASE_POOL_MAX ?? (e.VERCEL ? 3 : 10),
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Empty values in .env (e.g. `WHATSAPP_TOKEN=`) mean "not set".
   const e = EnvSchema.parse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== '')));
@@ -232,9 +259,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!e.PUBLIC_SITE_URL?.startsWith('https://')) {
       throw new Error('PUBLIC_SITE_URL must be the https:// address of the site in production');
     }
-    if (e.MESSAGING_PROVIDER === 'console') {
-      throw new Error('Production needs a real channel: MESSAGING_PROVIDER=whatsapp (or sms_http)');
-    }
+    // No real channel yet (WhatsApp not approved): start anyway — the site, the catalogue and the
+    // back office's pages work — but sign-in codes are refused with a clear message (see
+    // MessagingConfig.notConfigured), never shown or logged. Set MESSAGING_PROVIDER=whatsapp to fix.
   }
   if (e.VERCEL && e.NODE_ENV !== 'test' && e.MEDIA_STORAGE !== 'supabase') {
     // A serverless function has no lasting disk: photos must go to Supabase Storage.
@@ -253,12 +280,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     env: e.NODE_ENV,
     databaseUrl: e.DATABASE_URL,
-    database: {
-      url: e.DATABASE_URL,
-      ssl: e.DATABASE_SSL,
-      caFile: e.DATABASE_CA_FILE,
-      poolMax: e.DATABASE_POOL_MAX ?? (e.VERCEL ? 3 : 10),
-    },
+    database: loadDatabaseConfig(env),
     serverless: Boolean(e.VERCEL),
     cronSecret: e.CRON_SECRET,
     port: e.PORT,
@@ -283,6 +305,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     messaging: {
       provider: e.MESSAGING_PROVIDER,
+      notConfigured: production && e.MESSAGING_PROVIDER === 'console',
       whatsapp:
         e.WHATSAPP_TOKEN && e.WHATSAPP_PHONE_NUMBER_ID
           ? {

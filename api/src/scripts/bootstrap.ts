@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 
-import { loadConfig } from '../config.js';
+import { loadDatabaseConfig } from '../config.js';
 import { createPool, withTransaction } from '../db.js';
 import { normalisePhone } from '../lib/phone.js';
 
@@ -20,7 +20,7 @@ async function main() {
   }
   const phone = normalisePhone(values.phone);
   const name = values.name.trim();
-  const pool = createPool(loadConfig().database);
+  const pool = createPool(loadDatabaseConfig());
   try {
     await withTransaction(pool, async (db) => {
       const user = await db.query(
