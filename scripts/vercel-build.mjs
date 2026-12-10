@@ -44,6 +44,18 @@ for (const app of ['api', 'admin', 'mobile']) {
 }
 
 // 1. Build the API, the customer site and the back office (same commands as `npm run build`).
+//    Error monitoring: one SENTRY_DSN in Vercel also reaches both websites (their DSN is baked in
+//    at build time). Empty = off; the build never needs it.
+const sentryDsn = process.env.SENTRY_DSN?.trim();
+if (sentryDsn) {
+  process.env.EXPO_PUBLIC_SENTRY_DSN ||= sentryDsn;
+  process.env.VITE_SENTRY_DSN ||= sentryDsn;
+  process.env.EXPO_PUBLIC_SENTRY_ENV ||= process.env.VERCEL_ENV || 'production';
+  process.env.VITE_SENTRY_ENV ||= process.env.VERCEL_ENV || 'production';
+  console.log('• Sentry: on for the API and both websites');
+} else {
+  console.log('• Sentry: off (SENTRY_DSN not set)');
+}
 run('npm run build');
 
 // 2. Database: apply pending migrations on production deployments.

@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
  * 'unsafe-inline' (React Native Web and React style attributes). Images: this server, data/blob
  * (upload previews) and https (Supabase Storage, external product photos).
  */
-export function contentSecurityPolicy(html: string, opts: { production: boolean }): string {
+export function contentSecurityPolicy(html: string, opts: { production: boolean; connectOrigins?: string[] }): string {
   const hashes = inlineScriptHashes(html).map((h) => `'sha256-${h}'`);
   const directives = [
     "default-src 'self'",
@@ -15,7 +15,8 @@ export function contentSecurityPolicy(html: string, opts: { production: boolean 
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https:${opts.production ? '' : ' http:'}`,
     "font-src 'self' data:",
-    "connect-src 'self'",
+    // + Sentry's ingest host when error monitoring is configured (config.sentry.browserOrigins).
+    `connect-src 'self'${opts.connectOrigins?.length ? ` ${opts.connectOrigins.join(' ')}` : ''}`,
     "media-src 'self' https:",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
@@ -46,7 +47,7 @@ export function securityHeaders(
   url: string,
   contentType: string,
   payload: unknown,
-  opts: { production: boolean },
+  opts: { production: boolean; connectOrigins?: string[] },
 ): Record<string, string> {
   const headers: Record<string, string> = {
     'x-content-type-options': 'nosniff',

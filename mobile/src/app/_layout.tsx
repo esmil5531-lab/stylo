@@ -19,10 +19,12 @@ import { ensureRTL } from '@/i18n/rtl';
 import { loadOnboarding, useOnboardingSeen } from '@/lib/onboarding';
 import { markPromoShown, promoAlreadyShown } from '@/lib/promoSplash';
 import { registerForPush, usePushNavigation } from '@/lib/push';
+import { initSentry } from '@/lib/sentry';
 import { loadSession, useSession } from '@/lib/session';
 import { colors } from '@/theme';
 
 ensureRTL();
+initSentry(); // error monitoring: off unless EXPO_PUBLIC_SENTRY_DSN is set
 
 // Native apps have no window focus: refetch (driver orders, cart…) when the app comes back to the
 // foreground, so a driver returning from the maps app never works from a stale list.

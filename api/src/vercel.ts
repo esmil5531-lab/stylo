@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db.js';
+import { reportError } from './lib/sentry.js';
 
 /**
  * Vercel entry point: the same Fastify app as `server.ts` (API + both websites), built once per
@@ -15,7 +16,10 @@ let ready: Promise<FastifyInstance> | null = null;
 
 // A stray rejected promise must not kill the whole function instance (Node exits with code 1 by
 // default, which Vercel shows as FUNCTION_INVOCATION_FAILED for every request): log it instead.
-process.on('unhandledRejection', (err) => console.error('[stylo] unhandled rejection:', err));
+process.on('unhandledRejection', (err) => {
+  console.error('[stylo] unhandled rejection:', err);
+  reportError(err, { code: 'unhandled_rejection' });
+});
 
 function instance(): Promise<FastifyInstance> {
   ready ??= (async () => {
@@ -36,6 +40,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     app = await instance();
   } catch (err) {
     console.error('[stylo] start-up failed:', err);
+    reportError(err, { code: 'startup_failed' }); // only once Sentry started (config loaded)
     res.statusCode = 503;
     res.setHeader('content-type', 'application/json; charset=utf-8');
     res.end(JSON.stringify({ error: { code: 'startup_failed', message: 'الخدمة غير متاحة مؤقتاً، حاول بعد قليل' } }));

@@ -9,6 +9,7 @@ import { diagnoseDbError } from './lib/database.js';
 import { isOutdatedSchemaError, pendingMigrations } from './lib/migrations.js';
 import { enforceLimit, optionalLimiter } from './lib/rate-limit.js';
 import { securityHeaders } from './lib/security-headers.js';
+import { initSentry, reportError } from './lib/sentry.js';
 import { AppError, notFound } from './lib/errors.js';
 import { createMessenger, type FetchLike, type Messenger } from './lib/messaging.js';
 import { createStorage, type MediaStorage } from './lib/media.js';
@@ -85,6 +86,9 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
     trustProxy: config.trustProxy,
   });
 
+  // Error monitoring: off unless SENTRY_DSN is set (lib/sentry.ts).
+  initSentry(config.sentry);
+
   app.decorate('db', pool);
   app.decorate('config', config);
   app.decorate('ctx', (req: FastifyRequest): Ctx => ({
@@ -108,9 +112,10 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   // nosniff, referrer, no framing, CSP on the websites' HTML (src/lib/security-headers.ts).
   // HSTS is set by Caddy in production (deploy/Caddyfile).
   const production = config.env === 'production';
+  const connectOrigins = config.sentry.browserOrigins;
   app.addHook('onSend', async (req, reply, payload) => {
     const type = String(reply.getHeader('content-type') ?? '');
-    reply.headers(securityHeaders(req.url, type, payload, { production }));
+    reply.headers(securityHeaders(req.url, type, payload, { production, connectOrigins }));
     return payload;
   });
 
@@ -177,6 +182,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
     // New code on an old database (a migration was not applied): say so instead of a bare 500.
     if (isOutdatedSchemaError(err)) {
       req.log.error({ err }, 'database schema is older than the code: run `npm run db:migrate`');
+      reportError(err, { method: req.method, route: req.routeOptions.url, code: 'database_outdated' });
       const dev = config.env !== 'production';
       return reply.status(503).send({
         error: {
@@ -195,6 +201,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
     const dbProblem = diagnoseDbError(err, config.database.url);
     if (dbProblem) {
       req.log.error({ err, dbProblem: dbProblem.code }, dbProblem.hint);
+      reportError(err, { method: req.method, route: req.routeOptions.url, code: 'database_unavailable' });
       const dev = config.env !== 'production';
       return reply.status(503).send({
         error: {
@@ -214,6 +221,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
       return reply.status(status).send({ error: { code, message } });
     }
     req.log.error(err);
+    reportError(err, { method: req.method, route: req.routeOptions.url, code: 'internal' });
     return reply.status(500).send({ error: { code: 'internal', message: 'حدث خطأ غير متوقع، حاول مرة أخرى' } });
   });
 

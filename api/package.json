@@ -20,6 +20,7 @@
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/static": "^10.1.12",
+    "@sentry/node": "^11.26.0",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",
     "sharp": "^0.35.5",

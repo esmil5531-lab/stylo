@@ -97,6 +97,7 @@ EXPO_PUBLIC_API_URL=https://api.example.ly/v1 npx expo start
 | بيانات FCM V1 (أندرويد) | مشروع Firebase مجاني → حساب خدمة JSON → `eas credentials` → Android → FCM V1 | إشعارات أندرويد |
 | `EXPO_PUBLIC_API_URL=https://<النطاق>/v1` | متغيرات بيئة EAS (موجود) | منه يأخذ `app.config.ts` النطاق لروابط التطبيق (iOS associatedDomains، أندرويد intent filters مع autoVerify) |
 | `APPLE_TEAM_ID` و `ANDROID_CERT_SHA256` | متغيرات الخادم (Vercel) | يخدم الخادم `/.well-known/apple-app-site-association` و `/.well-known/assetlinks.json` لتثق Apple/Google بالروابط |
+| `EXPO_PUBLIC_SENTRY_DSN` (اختياري) | متغيرات بيئة EAS | مراقبة أعطال التطبيق في Sentry (`src/lib/sentry.ts`، لا بيانات شخصية). فارغ = متوقفة والبناء يعمل كما هو. لا يُرفع source maps (لا يلزم `SENTRY_AUTH_TOKEN`) |
 | `REVIEW_LOGIN_PHONE` + `REVIEW_LOGIN_CODE` | متغيرات الخادم، **فقط أثناء المراجعة** | حساب زبون لمراجعي Apple/Google برمز ثابت (لا يُرسل واتساب)؛ لا يفتح لوحة الإدارة ولا حساب موظف/مندوب. احذفهما بعد القبول |
 
 - الإشعارات: الزبون عند تغيّر حالة طلبه (من «مؤكد» فصاعداً، وإشعار «في الطريق» يحمل رمز التسليم)، والمندوب عند إسناد طلب جديد إليه حتى والتطبيق مغلق، وفريق المتجر عند طلب جديد (يفتح الطلب في لوحة الإدارة بالمتصفح).

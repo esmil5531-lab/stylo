@@ -74,6 +74,14 @@ const EnvSchema = z.object({
   VAPID_SUBJECT: z.string().regex(/^(mailto:|https:\/\/)/).optional(),
   /** Only when «enhanced push security» is on in the Expo account. Server-only secret. */
   EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** Error monitoring (Sentry). Unset or invalid = off; never stops the server (lib/sentry.ts). */
+  SENTRY_DSN: z.string().optional(),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  /** DSNs baked into the websites at build time: their ingest hosts are allowed in the CSP. */
+  EXPO_PUBLIC_SENTRY_DSN: z.string().optional(),
+  VITE_SENTRY_DSN: z.string().optional(),
+  VERCEL_ENV: z.string().optional(),
+  VERCEL_GIT_COMMIT_SHA: z.string().optional(),
   SMS_HTTP_URL: z.string().url().optional(),
   SMS_HTTP_TOKEN: z.string().optional(),
   /** Folder with the built customer site (served at /) — see `npm run build:sites` at the repo root. */
@@ -208,6 +216,49 @@ export interface MediaConfig {
   supabase?: { url: string; serviceKey: string; bucket: string };
 }
 
+export interface SentryConfig {
+  /** Server DSN; undefined = monitoring off. */
+  dsn?: string;
+  environment: string;
+  release?: string;
+  /** `https://<ingest host>` of every DSN the websites may send to (CSP connect-src). */
+  browserOrigins: string[];
+}
+
+function sentryConfig(e: {
+  SENTRY_DSN?: string;
+  SENTRY_ENVIRONMENT?: string;
+  EXPO_PUBLIC_SENTRY_DSN?: string;
+  VITE_SENTRY_DSN?: string;
+  VERCEL_ENV?: string;
+  VERCEL_GIT_COMMIT_SHA?: string;
+  NODE_ENV: string;
+}): SentryConfig {
+  const dsn = parseSentryDsn(e.SENTRY_DSN);
+  const origins = [e.SENTRY_DSN, e.EXPO_PUBLIC_SENTRY_DSN, e.VITE_SENTRY_DSN]
+    .map(parseSentryDsn)
+    .filter((d): d is string => Boolean(d))
+    .map((d) => new URL(d).origin);
+  return {
+    dsn,
+    environment: e.SENTRY_ENVIRONMENT?.trim() || e.VERCEL_ENV || e.NODE_ENV,
+    release: e.VERCEL_GIT_COMMIT_SHA || undefined,
+    browserOrigins: [...new Set(origins)],
+  };
+}
+
+/** A Sentry DSN (`https://<key>@<host>/<project id>`), or undefined for anything else. */
+export function parseSentryDsn(value: string | undefined): string | undefined {
+  const v = value?.trim();
+  if (!v || !/^https:\/\/[^@\s/]+@[^/\s@]+\/\d+$/.test(v)) return undefined;
+  try {
+    new URL(v);
+    return v;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface Config {
   env: 'development' | 'test' | 'production';
   databaseUrl: string;
@@ -230,6 +281,7 @@ export interface Config {
   seo: SeoConfig;
   push: PushConfig;
   webPush?: WebPushConfig;
+  sentry: SentryConfig;
   /** App links: https links of the site open the installed app (see lib/app-links.ts). */
   appLinks: { appId: string; appleTeamId?: string; androidCertSha256: string[] };
   trustProxy: boolean;
@@ -433,6 +485,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             subject: e.VAPID_SUBJECT ?? e.PUBLIC_SITE_URL?.replace(/\/$/, '') ?? 'https://stylo.ly',
           }
         : undefined,
+    sentry: sentryConfig(e),
     appLinks: {
       appId: e.APP_ID ?? 'com.stylo.app',
       appleTeamId: e.APPLE_TEAM_ID,

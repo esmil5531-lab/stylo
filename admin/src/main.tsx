@@ -14,6 +14,9 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { ApiError } from './api/client';
 import { Layout } from './components/Layout';
 import { Empty, Spinner } from './components/ui';
+import { initSentry } from './lib/sentry';
+
+initSentry(); // error monitoring: off unless VITE_SENTRY_DSN was set at build time
 
 // Leaflet (the map) only downloads for «إدارة العمليات».
 const OperationsPage = lazy(() => import('./pages/Operations').then((m) => ({ default: m.OperationsPage })));

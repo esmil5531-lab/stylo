@@ -46,6 +46,8 @@
 | `WHATSAPP_TOKEN`، `WHATSAPP_PHONE_NUMBER_ID` | من Meta (حساب WhatsApp Business) |
 | `SEO_INDEXING` | `true` عند الإطلاق الفعلي فقط |
 
+لمراقبة الأخطاء (اختياري): `SENTRY_DSN` من مشروع Sentry (Node). القيمة نفسها تُفعّل المراقبة في الخادم والموقع ولوحة الإدارة معاً (يُنسخ وقت البناء إلى `EXPO_PUBLIC_SENTRY_DSN` و `VITE_SENTRY_DSN`)، ويُسمح لعنوانه في CSP تلقائياً. فارغ = متوقفة دون أي أثر. بعد إضافته أعد النشر (Redeploy).
+
 لإشعارات المتاجر في لوحة الإدارة: `VAPID_PUBLIC_KEY` و `VAPID_PRIVATE_KEY` (من `npx web-push generate-vapid-keys`؛ الخاص سرّي).
 
 لتطبيق الهاتف: `APPLE_TEAM_ID` و `ANDROID_CERT_SHA256` (روابط تفتح التطبيق)، و `REVIEW_LOGIN_PHONE` + `REVIEW_LOGIN_CODE` **أثناء مراجعة Apple/Google فقط** ثم احذفهما (`mobile/README.md`).
