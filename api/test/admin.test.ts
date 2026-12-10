@@ -163,6 +163,9 @@ describe('order status workflow (6 statuses)', () => {
     assert.equal(d.rows[0].status, 'busy');
 
     r = await req(OPS, 'POST', `/orders/${PENDING_LAURA_ORDER}/status`, { to: 'delivered' });
+    // The customer holds a delivery code: confirming without it from the back office needs a reason.
+    assert.equal(r.json().error.code, 'delivery_note_required');
+    r = await req(OPS, 'POST', `/orders/${PENDING_LAURA_ORDER}/status`, { to: 'delivered', note: 'تأكيد هاتفي من الزبون' });
     const order = r.json();
     assert.equal(order.status, 'delivered');
     assert.equal(order.paymentStatus, 'paid');

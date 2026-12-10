@@ -40,7 +40,7 @@ function scope(staff: StaffContext, params: unknown[], alias = 'o'): string {
 const LIST_SELECT = `
   SELECT o.id, o.order_number, o.status, o.payment_status, o.currency, o.subtotal, o.shipping_fee, o.total,
          o.delivery_mode, o.placed_at, o.updated_at, o.estimated_delivery_at, o.cancel_reason,
-         o.shipping_address->>'city' AS city,
+         o.shipping_address->>'city' AS city, (o.delivery_code IS NOT NULL) AS has_delivery_code,
          s.id AS store_id, s.name_ar AS store_name,
          c.id AS customer_id, c.full_name AS customer_name, c.phone AS customer_phone,
          d.user_id AS driver_id, du.full_name AS driver_name, du.phone AS driver_phone,
@@ -60,6 +60,8 @@ function mapOrderRow(r: any) {
     id: r.id as string,
     orderNumber: r.order_number as number,
     status: r.status as OrderStatus,
+    /** The customer holds a 4-digit code the driver enters at delivery (the code itself is never sent here). */
+    hasDeliveryCode: Boolean(r.has_delivery_code),
     paymentStatus: r.payment_status as string,
     currency: r.currency as string,
     subtotal: r.subtotal as number,
@@ -211,6 +213,14 @@ export async function changeOrderStatus(
     }
     if (input.to === 'shipped' && !row.driver_id) {
       throw badRequest('driver_required', 'أسند الطلب لسائق قبل تحويله إلى «تم الشحن»');
+    }
+    // Delivery is proven by the customer's code, entered by the driver. Confirming it from the
+    // back office without the code is an exception: the reason goes into the order history.
+    if (input.to === 'delivered' && row.has_delivery_code && !input.note?.trim()) {
+      throw badRequest(
+        'delivery_note_required',
+        'هذا الطلب يُؤكَّد تسليمه برمز الزبون من تطبيق المندوب. لتأكيده من اللوحة اكتب السبب في الملاحظة',
+      );
     }
     const failed = from === 'shipped' && input.to === 'cancelled';
     if (failed && !input.failureReason) {

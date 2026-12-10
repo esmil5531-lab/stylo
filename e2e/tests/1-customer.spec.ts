@@ -76,5 +76,9 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
     await page.goto('/orders');
     await expect(see(new RegExp(`#${orderNumber}`))).toBeVisible({ timeout: 30_000 });
     await expect(see('قيد الانتظار')).toBeVisible();
+    // Its page shows the 4-digit «رمز التسليم» to give the driver at the door.
+    await see(new RegExp(`#${orderNumber}`)).click();
+    await expect(see('رمز التسليم')).toBeVisible();
+    await expect(see(/^\d{4}$/)).toBeVisible();
   });
 });

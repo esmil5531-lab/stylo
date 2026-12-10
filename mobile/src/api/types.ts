@@ -243,6 +243,8 @@ export interface OrderSummary {
   placedAt: string;
   trackingNumber: string | null;
   cancelReason: string | null;
+  /** «رمز التسليم» to give the driver at the door (while the order is on its way; null otherwise). */
+  deliveryCode?: string | null;
   itemsCount: number;
   store: { id: string; slug: string; name: string; logoText: string; brandColor: string | null };
 }
@@ -327,6 +329,8 @@ export interface DriverHome {
   /** Cash-on-delivery orders assigned and not delivered yet: what the driver will collect. */
   toCollect: { ordersCount: number; amount: number };
   lastSettlement: { at: string; amountReceived: number; receivedBy: string } | null;
+  /** «مستحق عليك»: custody shortfalls not repaid yet (dirhams; 0 = nothing owed). */
+  debt?: { owed: number };
 }
 
 export interface DriverOrder {
@@ -354,6 +358,8 @@ export interface DriverOrder {
   items: { name: string; size: string | null; color: string | null; quantity: number }[];
   canPickUp: boolean;
   canDeliver: boolean;
+  /** Ask the customer for their 4-digit delivery code before «تم التسليم». */
+  needsDeliveryCode?: boolean;
   /** «تعذّر التسليم» possible (parcel with the driver). */
   canFail: boolean;
   /** Failed delivery reason (for «أعِد إلى المتجر»). */

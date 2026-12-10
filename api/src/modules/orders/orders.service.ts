@@ -124,10 +124,12 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
 const ORDER_LIST_SELECT = `
   SELECT o.id, o.order_number, o.checkout_id, o.status, o.payment_status, o.currency, o.subtotal,
          o.shipping_fee, o.discount, o.total, o.delivery_mode, o.estimated_delivery_at, o.placed_at,
-         o.tracking_number, o.cancel_reason, o.shipping_address,
+         o.tracking_number, o.cancel_reason, o.shipping_address, o.delivery_code,
          s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.brand_color,
          (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS items_count
     FROM orders o JOIN stores s ON s.id = o.store_id`;
+
+const ACTIVE = new Set(['pending', 'confirmed', 'processing', 'shipped']);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapOrder(r: any) {
@@ -148,6 +150,11 @@ function mapOrder(r: any) {
     placedAt: (r.placed_at as Date).toISOString(),
     trackingNumber: r.tracking_number as string | null,
     cancelReason: r.cancel_reason as string | null,
+    /**
+     * «رمز التسليم»: 4 digits the customer gives the driver at the door — only while the order is on
+     * its way (null once delivered/cancelled, and for orders placed before migration 0027).
+     */
+    deliveryCode: ACTIVE.has(r.status as string) ? ((r.delivery_code as string | null) ?? null) : null,
     itemsCount: r.items_count as number,
     store: {
       id: r.store_id as string,

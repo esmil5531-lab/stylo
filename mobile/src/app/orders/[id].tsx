@@ -56,6 +56,16 @@ function OrderBody({ order }: { order: OrderDetail }) {
         </Text>
       </View>
 
+      {order.deliveryCode ? (
+        <View style={[styles.card, styles.codeCard]} accessibilityLabel={`${ar.orders.deliveryCodeTitle} ${order.deliveryCode}`}>
+          <Text style={styles.codeTitle}>{ar.orders.deliveryCodeTitle}</Text>
+          <Text style={styles.code} selectable>
+            {order.deliveryCode}
+          </Text>
+          <Text style={styles.codeHint}>{ar.orders.deliveryCodeHint}</Text>
+        </View>
+      ) : null}
+
       {cancelled && order.cancelReason && (
         <View style={[styles.card, styles.reasonCard]}>
           <Text style={styles.reasonText}>{ar.orders.cancelReason(order.cancelReason)}</Text>
@@ -172,6 +182,10 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 const styles = StyleSheet.create({
+  codeCard: { alignItems: 'center', gap: spacing.xs, borderColor: colors.secondary, borderWidth: 1 },
+  codeTitle: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 22, color: colors.inkSecondary },
+  code: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 44, letterSpacing: 10, color: colors.primary, writingDirection: 'ltr' },
+  codeHint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 21, color: colors.inkMuted, textAlign: 'center' },
   returnBox: { gap: 2, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted, marginTop: spacing.xs },
   returnTitle: { fontFamily: fonts.semiBold, fontSize: 13, lineHeight: 20, color: colors.ink },
   returnItems: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.inkMuted, writingDirection: 'rtl' },

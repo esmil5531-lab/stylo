@@ -35,7 +35,7 @@ import {
 } from './categories.admin.js';
 import { CATEGORY_ICONS } from '../../lib/category-icons.js';
 import { isMediaUrl, storeImage, type MediaPurpose } from '../../lib/media.js';
-import { badRequest, forbidden } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden } from '../../lib/errors.js';
 import { BANNER_LINK, createBanner, deleteBanner, listBanners, reorderBanners, updateBanner } from './banners.admin.js';
 import {
   createLook,
@@ -46,8 +46,17 @@ import {
   reorderLooks,
   updateLook,
 } from './looks.admin.js';
-import { getDriverCustody, getSettlement, listCustody, listSettlements, settleCustody } from './custody.admin.js';
+import {
+  getDriverCustody,
+  getDriverDebt,
+  getSettlement,
+  listCustody,
+  listSettlements,
+  recordDebtPayment,
+  settleCustody,
+} from './custody.admin.js';
 import { notifyDriverAssigned, notifyOrderStatus } from '../orders/notify.js';
+import { isPushEndpoint } from '../../lib/web-push.js';
 import { DELIVERY_FAILURE_KEYS } from '../orders/delivery-failure.js';
 import { listAdminReviews, setReviewHidden } from '../reviews/reviews.service.js';
 import {
@@ -588,6 +597,26 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = IdParams.parse(req.params);
     return getDriverCustody(app.ctx(req), staff, id);
   });
+  /** «مستحق على المندوب»: balance + history (shortfalls, repayments, waivers). */
+  app.get('/custody/:id/debt', async (req) => {
+    can(req, 'custody.read');
+    const { id } = IdParams.parse(req.params);
+    return getDriverDebt(app.db, id);
+  });
+  app.post('/custody/:id/debt/payments', async (req, reply) => {
+    const staff = can(req, 'custody.manage');
+    const { id } = IdParams.parse(req.params);
+    const body = z
+      .object({
+        kind: z.enum(['payment', 'waiver']),
+        amount: z.number().int().min(1).max(1_000_000_000),
+        expectedOwed: z.number().int().optional(),
+        note: z.string().trim().max(300).optional(),
+      })
+      .parse(req.body);
+    reply.status(201);
+    return recordDebtPayment(app.ctx(req), staff, { driverId: id, ...body });
+  });
   app.post('/custody/:id/settle', async (req, reply) => {
     const staff = can(req, 'custody.manage');
     const { id } = IdParams.parse(req.params);
@@ -734,6 +763,34 @@ export async function adminRoutes(app: FastifyInstance) {
 
   /** «تنبيهات الطلبات»: new / late pending orders (+ orders without a driver for dispatch). */
   app.get('/alerts', async (req) => getOrderAlerts(app.ctx(req), can(req, 'orders.read')));
+  /** «إشعارات الطلبات على هذا الجهاز» (Web Push): the browser's subscription for new-order alerts. */
+  app.get('/push', async (req) => {
+    can(req, 'orders.read');
+    return { enabled: app.webPusher.enabled, publicKey: app.webPusher.publicKey };
+  });
+  app.put('/push/subscription', async (req) => {
+    const staff = can(req, 'orders.read');
+    if (!app.webPusher.enabled) throw conflict('push_not_configured', 'الإشعارات غير مفعّلة على الخادم بعد');
+    const body = z
+      .object({
+        endpoint: z.string().max(1000).refine(isPushEndpoint, 'عنوان الإشعارات غير مقبول'),
+        keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
+      })
+      .parse(req.body);
+    await app.db.query(
+      `INSERT INTO web_push_subscriptions (endpoint, user_id, p256dh, auth) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh,
+              auth = EXCLUDED.auth, last_seen_at = now()`,
+      [body.endpoint, staff.userId, body.keys.p256dh, body.keys.auth],
+    );
+    return { ok: true };
+  });
+  app.delete('/push/subscription', async (req) => {
+    const staff = can(req, 'orders.read');
+    const { endpoint } = z.object({ endpoint: z.string().max(1000) }).parse(req.query);
+    await app.db.query(`DELETE FROM web_push_subscriptions WHERE endpoint = $1 AND user_id = $2`, [endpoint, staff.userId]);
+    return { ok: true };
+  });
   app.post('/orders/:id/driver', async (req) => {
     const staff = can(req, 'orders.assign_driver');
     const { id } = IdParams.parse(req.params);

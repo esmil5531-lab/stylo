@@ -86,9 +86,10 @@ export async function driverRoutes(app: FastifyInstance) {
   app.post('/orders/:id/delivered', async (req) => {
     const ctx = app.ctx(req);
     const { id } = IdParams.parse(req.params);
+    const { code } = z.object({ code: z.string().max(8).optional() }).passthrough().parse(req.body ?? {});
     const driver = await loadDriver(ctx);
     await noteLocation(ctx, driver, req.body);
-    const order = await deliverOrder(ctx, driver, id);
+    const order = await deliverOrder(ctx, driver, id, code);
     notifyOrderStatus(app, id);
     return order;
   });

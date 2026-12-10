@@ -218,7 +218,8 @@ describe('driver mode (/v1/driver)', () => {
       codActive.reduce((s: number, o: { amountToCollect: number }) => s + o.amountToCollect, 0),
     );
     assert.equal(order.isExpress, order.deliveryMode === 'fastest');
-    const res = await req(MOHAMED, 'POST', `/v1/driver/orders/${SHIPPED_ORDER}/delivered`);
+    const { rows: codeRows } = await pool.query(`SELECT delivery_code FROM orders WHERE id = $1`, [SHIPPED_ORDER]);
+    const res = await req(MOHAMED, 'POST', `/v1/driver/orders/${SHIPPED_ORDER}/delivered`, { code: codeRows[0].delivery_code });
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(res.json().status, 'delivered');
     assert.ok(res.json().cashCollectedAt);
@@ -254,7 +255,10 @@ describe('driver mode (/v1/driver)', () => {
   });
 
   it('admin delivery of a COD order also lands in the driver custody', async () => {
-    const res = await req(OPS, 'POST', `/v1/admin/orders/${PROCESSING_ORDER}/status`, { to: 'delivered' });
+    const res = await req(OPS, 'POST', `/v1/admin/orders/${PROCESSING_ORDER}/status`, {
+      to: 'delivered',
+      note: 'أكّد الزبون الاستلام هاتفياً',
+    });
     assert.equal(res.statusCode, 200, res.body);
     const c = (await req(OPS, 'GET', `/v1/admin/custody/${SALEM}`)).json();
     assert.ok(c.orders.some((o: { id: string }) => o.id === PROCESSING_ORDER));

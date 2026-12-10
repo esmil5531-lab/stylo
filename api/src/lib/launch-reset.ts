@@ -112,6 +112,7 @@ export async function runLaunchReset(
     await client.query(`DELETE FROM payouts`);
     await client.query(`DELETE FROM driver_settlement_orders`);
     await client.query(`DELETE FROM driver_settlements`);
+    await client.query(`DELETE FROM driver_debt_payments`); // the shortfalls they repaid are gone too
     await client.query(`UPDATE message_log SET order_id = NULL WHERE order_id IS NOT NULL`);
     await client.query(`DELETE FROM orders`); // items + status history cascade
     await client.query(`DELETE FROM reviews`);

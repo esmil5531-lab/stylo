@@ -1,6 +1,6 @@
 import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
-import { badRequest, conflict, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import type { StaffContext } from './permissions.js';
 
 /**
@@ -15,6 +15,15 @@ import type { StaffContext } from './permissions.js';
  * Per-store breakdown: what each store is owed from that cash = subtotal − commission (store net).
  * Commission itself is stripped from responses for anyone without `finance.view` (general manager only).
  */
+
+/**
+ * «مستحق على المندوب»: what a driver still owes after custody settlements = Σ (expected − received)
+ * of his settlements (a shortfall adds, an overpayment reduces) − Σ repayments and waivers.
+ * Positive = the driver owes Stylo; negative = Stylo owes the driver (an overpayment).
+ */
+export const driverOwedSql = (driverCol: string) => `(
+  COALESCE((SELECT SUM(ds.amount_expected - ds.amount_received) FROM driver_settlements ds WHERE ds.driver_id = ${driverCol}), 0)
+  - COALESCE((SELECT SUM(dp.amount) FROM driver_debt_payments dp WHERE dp.driver_id = ${driverCol}), 0))::bigint`;
 
 /** Delivered COD orders whose cash has not been handed over yet. `$1` = driver id. */
 const UNSETTLED = `
@@ -31,7 +40,8 @@ export async function listCustody(ctx: Ctx) {
     `SELECT d.user_id AS id, u.full_name, u.phone, d.city, d.vehicle, d.status, d.is_active,
             COALESCE(c.orders_count, 0)::int AS orders_count, COALESCE(c.amount, 0)::bigint AS amount,
             COALESCE(c.stores_count, 0)::int AS stores_count, c.since,
-            ls.settled_at AS last_settled_at, ls.amount_received AS last_amount, lu.full_name AS last_received_by
+            ls.settled_at AS last_settled_at, ls.amount_received AS last_amount, lu.full_name AS last_received_by,
+            ${driverOwedSql('d.user_id')} AS owed
        FROM drivers d
        JOIN users u ON u.id = d.user_id
        LEFT JOIN LATERAL (
@@ -46,7 +56,7 @@ export async function listCustody(ctx: Ctx) {
           WHERE driver_id = d.user_id ORDER BY settled_at DESC LIMIT 1
        ) ls ON true
        LEFT JOIN users lu ON lu.id = ls.received_by
-      WHERE d.is_active OR COALESCE(c.orders_count, 0) > 0
+      WHERE d.is_active OR COALESCE(c.orders_count, 0) > 0 OR ${driverOwedSql('d.user_id')} <> 0
       ORDER BY COALESCE(c.amount, 0) DESC, u.full_name`,
   );
   const items = rows.map((r) => ({
@@ -62,6 +72,8 @@ export async function listCustody(ctx: Ctx) {
     storesCount: r.stores_count as number,
     amount: r.amount as number,
     since: r.since ? (r.since as Date).toISOString() : null,
+    /** «مستحق على المندوب» from past shortfalls (negative = overpaid). */
+    owed: Number(r.owed),
     lastSettlement: r.last_settled_at
       ? {
           at: (r.last_settled_at as Date).toISOString(),
@@ -70,7 +82,11 @@ export async function listCustody(ctx: Ctx) {
         }
       : null,
   }));
-  return { items, total: items.reduce((s, i) => s + i.amount, 0) };
+  return {
+    items,
+    total: items.reduce((s, i) => s + i.amount, 0),
+    totalOwed: items.reduce((s, i) => s + Math.max(0, i.owed), 0),
+  };
 }
 
 async function loadDriver(db: Queryable, driverId: string) {
@@ -181,7 +197,11 @@ async function unsettledOrders(db: Queryable, driverId: string, lock = false) {
 export async function getDriverCustody(ctx: Ctx, staff: StaffContext, driverId: string) {
   const driver = await loadDriver(ctx.db, driverId);
   const orders = await unsettledOrders(ctx.db, driverId);
-  return { driver, ...shape(staff.permissions.has('finance.view'), { orders, ...breakdown(orders) }) };
+  return {
+    driver,
+    ...shape(staff.permissions.has('finance.view'), { orders, ...breakdown(orders) }),
+    debt: await getDriverDebt(ctx.db, driverId),
+  };
 }
 
 export interface SettleInput {
@@ -275,4 +295,82 @@ export async function getSettlement(ctx: Ctx, staff: StaffContext, id: string) {
   );
   const list = orders.rows.map(mapCustodyOrder);
   return { ...mapSettlement(rows[0]), ...shape(staff.permissions.has('finance.view'), { orders: list, ...breakdown(list) }) };
+}
+
+// ---------------------------------------------------------------- driver debt («مستحق على المندوب»)
+
+export async function driverOwed(db: Queryable, driverId: string): Promise<number> {
+  const { rows } = await db.query(`SELECT ${driverOwedSql('$1::uuid')} AS owed`, [driverId]);
+  return Number(rows[0].owed);
+}
+
+/** The balance and how it came about: settlements with a difference, repayments and waivers. */
+export async function getDriverDebt(db: Queryable, driverId: string) {
+  const [owed, entries] = await Promise.all([
+    driverOwed(db, driverId),
+    db.query(
+      `SELECT 'settlement' AS type, ds.id, ds.number, (ds.amount_expected - ds.amount_received)::bigint AS amount,
+              ds.note, u.full_name AS by_name, ds.settled_at AS at
+         FROM driver_settlements ds JOIN users u ON u.id = ds.received_by
+        WHERE ds.driver_id = $1 AND ds.amount_expected <> ds.amount_received
+       UNION ALL
+       SELECT dp.kind::text, dp.id, NULL, -dp.amount, dp.note, u.full_name, dp.created_at
+         FROM driver_debt_payments dp JOIN users u ON u.id = dp.recorded_by
+        WHERE dp.driver_id = $1
+        ORDER BY at DESC LIMIT 100`,
+      [driverId],
+    ),
+  ]);
+  return {
+    owed,
+    history: entries.rows.map((r) => ({
+      /** settlement = a custody shortfall (+) or overpayment (−); payment / waiver reduce it (−). */
+      type: r.type as 'settlement' | 'payment' | 'waiver',
+      id: r.id as string,
+      settlementNumber: r.number === null ? null : Number(r.number),
+      amount: Number(r.amount),
+      note: r.note as string | null,
+      by: r.by_name as string,
+      at: (r.at as Date).toISOString(),
+    })),
+  };
+}
+
+export interface DebtPaymentInput {
+  driverId: string;
+  kind: 'payment' | 'waiver';
+  amount: number;
+  /** The balance the staff member saw; refuses if it changed meanwhile. */
+  expectedOwed?: number;
+  note?: string;
+}
+
+/**
+ * «تسجيل سداد» (the driver hands over the missing cash) or «إعفاء» (the general manager writes it
+ * off — `finance.view`, reason required). Never more than what is owed.
+ */
+export async function recordDebtPayment(ctx: Ctx, staff: StaffContext, input: DebtPaymentInput) {
+  if (input.kind === 'waiver' && !staff.permissions.has('finance.view')) {
+    throw forbidden('الإعفاء من المستحق للمدير العام فقط');
+  }
+  const note = input.note?.trim() || null;
+  if (input.kind === 'waiver' && !note) throw badRequest('note_required', 'اكتب سبب الإعفاء');
+  await inTransaction(ctx.db, async (db) => {
+    const d = await db.query(`SELECT user_id FROM drivers WHERE user_id = $1 FOR UPDATE`, [input.driverId]);
+    if (!d.rows[0]) throw notFound('المندوب');
+    const owed = await driverOwed(db, input.driverId);
+    if (input.expectedOwed !== undefined && input.expectedOwed !== owed) {
+      throw conflict('debt_changed', 'تغيّر المستحق على المندوب. راجع المبلغ ثم أعد المحاولة', { owed });
+    }
+    if (owed <= 0) throw conflict('no_debt', 'لا يوجد مستحق على هذا المندوب');
+    if (input.amount > owed) {
+      throw badRequest('amount_exceeds_debt', 'المبلغ أكبر من المستحق على المندوب', { owed });
+    }
+    await db.query(
+      `INSERT INTO driver_debt_payments (driver_id, kind, amount, note, recorded_by, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [input.driverId, input.kind, input.amount, note, staff.userId, ctx.now],
+    );
+  });
+  return getDriverDebt(ctx.db, input.driverId);
 }

@@ -1,6 +1,7 @@
 import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
-import { conflict, forbidden, notFound, unauthorized } from '../../lib/errors.js';
+import { AppError, badRequest, conflict, forbidden, notFound, unauthorized } from '../../lib/errors.js';
+import { driverOwed } from '../admin/custody.admin.js';
 import { refreshDriverStatus, STATUS_AR, type OrderStatus } from '../admin/orders.admin.js';
 import { failureNote, type DeliveryFailure } from '../orders/delivery-failure.js';
 import { restockOrder } from '../orders/restock.js';
@@ -37,7 +38,7 @@ export async function loadDriver(ctx: Ctx): Promise<DriverCtx> {
 }
 
 export async function getDriverHome(ctx: Ctx, driver: DriverCtx) {
-  const [custody, today, last, pending] = await Promise.all([
+  const [custody, today, last, pending, owed] = await Promise.all([
     ctx.db.query(
       `SELECT count(*)::int AS n, COALESCE(SUM(o.total), 0)::bigint AS amount, MIN(o.cash_collected_at) AS since
          FROM orders o
@@ -67,6 +68,7 @@ export async function getDriverHome(ctx: Ctx, driver: DriverCtx) {
         WHERE o.driver_id = $1 AND o.payment_method = 'cod' AND o.status IN ('confirmed', 'processing', 'shipped')`,
       [driver.id],
     ),
+    driverOwed(ctx.db, driver.id),
   ]);
   const c = custody.rows[0];
   const l = last.rows[0];
@@ -79,6 +81,8 @@ export async function getDriverHome(ctx: Ctx, driver: DriverCtx) {
     },
     today: { delivered: today.rows[0].delivered as number, active: today.rows[0].active as number },
     toCollect: { ordersCount: pending.rows[0].n as number, amount: Number(pending.rows[0].amount) },
+    /** «مستحق عليك»: custody shortfalls not repaid yet (0 when nothing is owed). */
+    debt: { owed: Math.max(0, owed) },
     lastSettlement: l
       ? { at: (l.settled_at as Date).toISOString(), amountReceived: Number(l.amount_received), receivedBy: l.received_by }
       : null,
@@ -103,7 +107,7 @@ export async function setDriverStatus(ctx: Ctx, driver: DriverCtx, status: 'avai
 
 const ORDER_SELECT = `
   SELECT o.id, o.order_number, o.status, o.payment_method, o.payment_status, o.total, o.delivery_mode,
-         o.delivery_failure, o.cancel_reason,
+         o.delivery_failure, o.cancel_reason, (o.delivery_code IS NOT NULL) AS has_delivery_code,
          o.shipping_address, o.placed_at, o.estimated_delivery_at, o.cash_collected_at, o.assigned_at,
          s.name_ar AS store_name, s.phone AS store_phone, s.city AS store_city, s.district AS store_district,
          s.address_line AS store_address,
@@ -153,6 +157,8 @@ function mapDriverOrder(r: any) {
     items: r.items as { name: string; size: string | null; color: string | null; quantity: number }[],
     canPickUp: r.status === 'processing',
     canDeliver: r.status === 'shipped',
+    /** «رمز التسليم»: ask the customer for it before «تم التسليم» (never the code itself). */
+    needsDeliveryCode: r.status === 'shipped' && Boolean(r.has_delivery_code),
     /** «تعذّر التسليم»: only while the parcel is with the driver. */
     canFail: r.status === 'shipped',
     /** Failed delivery: the reason (the pieces go back to the store). */
@@ -212,7 +218,39 @@ export async function pickUpOrder(ctx: Ctx, driver: DriverCtx, id: string) {
   return getDriverOrder(ctx, driver, id);
 }
 
-export async function deliverOrder(ctx: Ctx, driver: DriverCtx, id: string) {
+/** Wrong codes allowed per order before the driver must call Stylo (staff confirm with a reason). */
+export const DELIVERY_CODE_ATTEMPTS = 5;
+
+/**
+ * «تم التسليم»: the driver types the customer's 4-digit code (orders placed since migration 0027).
+ * A wrong code is counted OUTSIDE the delivery transaction, so the count survives the error (inside,
+ * the rollback would erase it = unlimited guesses); after 5 wrong codes only Stylo staff can confirm.
+ */
+export async function deliverOrder(ctx: Ctx, driver: DriverCtx, id: string, code?: string) {
+  const { rows } = await ctx.db.query(
+    `SELECT status, driver_id, delivery_code, delivery_code_attempts FROM orders WHERE id = $1`,
+    [id],
+  );
+  const o = rows[0];
+  if (!o || o.driver_id !== driver.id) throw notFound('الطلب');
+  if (o.status === 'shipped' && o.delivery_code) {
+    if (o.delivery_code_attempts >= DELIVERY_CODE_ATTEMPTS) {
+      throw new AppError(429, 'delivery_code_locked', 'أُدخل رمز خاطئ عدة مرات. اتصل بفريق ستايلو لتأكيد التسليم');
+    }
+    const typed = (code ?? '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).trim();
+    if (!typed) throw badRequest('delivery_code_required', 'اطلب من الزبون رمز التسليم (4 أرقام) واكتبه');
+    if (typed !== o.delivery_code) {
+      const upd = await ctx.db.query<{ n: number }>(
+        `UPDATE orders SET delivery_code_attempts = delivery_code_attempts + 1 WHERE id = $1 RETURNING delivery_code_attempts AS n`,
+        [id],
+      );
+      const left = DELIVERY_CODE_ATTEMPTS - (upd.rows[0]?.n ?? DELIVERY_CODE_ATTEMPTS);
+      throw badRequest(
+        'wrong_delivery_code',
+        left > 0 ? `رمز التسليم غير صحيح، تبقّت ${left} محاولات` : 'رمز التسليم غير صحيح. اتصل بفريق ستايلو لتأكيد التسليم',
+      );
+    }
+  }
   await inTransaction(ctx.db, (db) => moveOrder(db, ctx, driver, id, 'shipped', 'delivered'));
   return getDriverOrder(ctx, driver, id);
 }

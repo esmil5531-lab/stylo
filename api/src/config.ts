@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { DatabaseConfig } from './lib/database.js';
 import type { PushConfig } from './lib/push.js';
+import type { WebPushConfig } from './lib/web-push.js';
 import { normalisePhone } from './lib/phone.js';
 import type { SeoConfig } from './seo.js';
 
@@ -66,6 +67,11 @@ const EnvSchema = z.object({
   NOTIFY_ORDER_STATUS: bool,
   /** Push notifications through Expo (default on, off in tests). */
   PUSH_NOTIFICATIONS: bool,
+  /** Back-office Web Push (new-order alerts with the page closed): `npx web-push generate-vapid-keys`. */
+  VAPID_PUBLIC_KEY: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/, 'VAPID_PUBLIC_KEY: URL-safe base64 public key').optional(),
+  VAPID_PRIVATE_KEY: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/, 'VAPID_PRIVATE_KEY: URL-safe base64 private key').optional(),
+  /** Contact for the push services: mailto:… or https://… (default: PUBLIC_SITE_URL). */
+  VAPID_SUBJECT: z.string().regex(/^(mailto:|https:\/\/)/).optional(),
   /** Only when «enhanced push security» is on in the Expo account. Server-only secret. */
   EXPO_ACCESS_TOKEN: z.string().optional(),
   SMS_HTTP_URL: z.string().url().optional(),
@@ -223,6 +229,7 @@ export interface Config {
   returns: { windowDays: number; refusalWarnAt: number };
   seo: SeoConfig;
   push: PushConfig;
+  webPush?: WebPushConfig;
   /** App links: https links of the site open the installed app (see lib/app-links.ts). */
   appLinks: { appId: string; appleTeamId?: string; androidCertSha256: string[] };
   trustProxy: boolean;
@@ -312,6 +319,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (e.MESSAGING_PROVIDER === 'whatsapp' && (!e.WHATSAPP_TOKEN || !e.WHATSAPP_PHONE_NUMBER_ID)) {
     throw new Error('MESSAGING_PROVIDER=whatsapp needs WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID');
+  }
+  if (Boolean(e.VAPID_PUBLIC_KEY) !== Boolean(e.VAPID_PRIVATE_KEY)) {
+    throw new Error('Set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (back-office push), or neither');
   }
   if (Boolean(e.REVIEW_LOGIN_PHONE) !== Boolean(e.REVIEW_LOGIN_CODE)) {
     throw new Error('Set both REVIEW_LOGIN_PHONE and REVIEW_LOGIN_CODE (store review account), or neither');
@@ -415,6 +425,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       url: 'https://exp.host/--/api/v2/push/send',
       accessToken: e.EXPO_ACCESS_TOKEN,
     },
+    webPush:
+      e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY
+        ? {
+            publicKey: e.VAPID_PUBLIC_KEY,
+            privateKey: e.VAPID_PRIVATE_KEY,
+            subject: e.VAPID_SUBJECT ?? e.PUBLIC_SITE_URL?.replace(/\/$/, '') ?? 'https://stylo.ly',
+          }
+        : undefined,
     appLinks: {
       appId: e.APP_ID ?? 'com.stylo.app',
       appleTeamId: e.APPLE_TEAM_ID,

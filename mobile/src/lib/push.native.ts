@@ -4,9 +4,9 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
-import { api } from '@/api/client';
+import { api, siteLink } from '@/api/client';
 import { ar } from '@/i18n/ar';
 
 /**
@@ -65,8 +65,11 @@ export async function unregisterPush(): Promise<void> {
 
 function open(response: Notifications.NotificationResponse | null) {
   const url = response?.notification.request.content.data?.url;
+  if (typeof url !== 'string') return;
+  // A store's new order: the back office, in the browser (the app has no store panel).
+  if (url.startsWith('/admin/')) void Linking.openURL(siteLink(url));
   // Screens inside the app only (never an external address).
-  if (typeof url === 'string' && /^\/[a-z]/.test(url)) router.push(url as never);
+  else if (/^\/[a-z]/.test(url)) router.push(url as never);
 }
 
 /** Tapping a notification opens its screen — also when the tap started the app. */

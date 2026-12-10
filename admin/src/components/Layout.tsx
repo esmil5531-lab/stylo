@@ -6,6 +6,7 @@ import { useMe } from '@/api/hooks';
 import type { Me, Permission } from '@/api/types';
 import { request, ApiError, errorMessage } from '@/api/client';
 import { clearToken, getToken } from '@/lib/session';
+import { disableWebPush } from '@/lib/webPush';
 import { LoginPage } from '@/pages/Login';
 
 import { OrderAlertsBar } from './OrderAlerts';
@@ -184,6 +185,7 @@ function canOpen(me: Me, pathname: string): boolean {
 }
 
 async function signOut() {
+  await disableWebPush();
   try {
     await request('POST', '/auth/logout');
   } catch {

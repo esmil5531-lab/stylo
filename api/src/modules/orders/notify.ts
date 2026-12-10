@@ -49,7 +49,7 @@ const PUSH_STATUS: Record<OrderStatus, string> = {
 async function pushOrderStatus(app: FastifyInstance, orderId: string): Promise<void> {
   try {
     const { rows } = await app.db.query(
-      `SELECT o.customer_id, o.order_number, o.status, s.name_ar AS store_name
+      `SELECT o.customer_id, o.order_number, o.status, o.delivery_code, s.name_ar AS store_name
          FROM orders o JOIN stores s ON s.id = o.store_id WHERE o.id = $1`,
       [orderId],
     );
@@ -57,7 +57,10 @@ async function pushOrderStatus(app: FastifyInstance, orderId: string): Promise<v
     if (!r || r.status === 'pending') return; // just ordered: the app already shows it
     await app.pusher.sendToUsers([r.customer_id], {
       title: `طلبك \u2066#${r.order_number}\u2069 من ${r.store_name} — ${STATUS_AR[r.status as OrderStatus]}`,
-      body: PUSH_STATUS[r.status as OrderStatus],
+      body:
+        r.status === 'shipped' && r.delivery_code
+          ? `${PUSH_STATUS.shipped} رمز التسليم: ${r.delivery_code} — أعطه للمندوب عند الاستلام فقط.`
+          : PUSH_STATUS[r.status as OrderStatus],
       data: { url: `/orders/${orderId}` },
     });
   } catch (err) {
@@ -83,4 +86,39 @@ export function notifyDriverAssigned(app: FastifyInstance, orderId: string, driv
     });
   })().catch((err) => app.log.warn({ err, orderId }, 'driver assignment push failed'));
   inBackground(task);
+}
+
+/**
+ * «طلب جديد لمتجرك»: right after checkout, the store's active team (owner / manager — anyone of
+ * that store who can read orders) is told on their phone (Stylo app, Expo push) and in their
+ * browser (back office, Web Push) — even with the back office closed. A click opens the order.
+ */
+export function notifyNewOrder(app: FastifyInstance, orderId: string): void {
+  if (!app.config.push.enabled && !app.webPusher.enabled) return;
+  const task = (async () => {
+    const { rows } = await app.db.query(
+      `SELECT o.order_number, o.total, o.store_id,
+              (SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = o.id)::int AS pieces,
+              ARRAY(SELECT sm.user_id FROM staff_members sm JOIN staff_roles r ON r.key = sm.role_key
+                     WHERE sm.store_id = o.store_id AND sm.is_active AND 'orders.read' = ANY(r.permissions)) AS team
+         FROM orders o WHERE o.id = $1`,
+      [orderId],
+    );
+    const r = rows[0];
+    const team = (r?.team ?? []) as string[];
+    if (!r || team.length === 0) return;
+    const title = `طلب جديد ⁦#${r.order_number}⁩`;
+    const body = `${r.pieces} ${Number(r.pieces) === 1 ? 'قطعة' : 'قطع'} · ${formatLYD(Number(r.total))} — أكّده وابدأ التجهيز`;
+    const url = `/admin/orders/${orderId}`;
+    await Promise.all([
+      app.config.push.enabled ? app.pusher.sendToUsers(team, { title, body, data: { url } }) : null,
+      app.webPusher.sendToUsers(team, { title, body, url, tag: `order-${orderId}` }),
+    ]);
+  })().catch((err) => app.log.warn({ err, orderId }, 'new order push failed'));
+  inBackground(task);
+}
+
+/** 199500 → «199.5 د.ل». */
+function formatLYD(dirhams: number): string {
+  return `${(dirhams / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 })} د.ل`;
 }

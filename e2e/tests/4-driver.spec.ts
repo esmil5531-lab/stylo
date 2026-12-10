@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 
-import { codeOnScreen, expect, expectOrder, localPhone, PHONES, test, untilSaved } from '../helpers';
+import { api, codeOnScreen, expect, expectOrder, localPhone, PHONES, test, untilSaved } from '../helpers';
 import { readState, tokens } from '../state';
 
 /**
  * Journey 4 — the driver, on his phone: signs in, is told about the new assignment, picks the
- * parcel up at the store and delivers it, collecting the cash (both steps confirmed).
+ * parcel up at the store and delivers it with the customer's 4-digit code, collecting the cash
+ * (both steps confirmed).
  */
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -39,6 +40,10 @@ test('the driver gets the new order, picks it up and delivers it with the cash',
   const cash = (orderTotal! / 1000).toLocaleString('en-US');
   await card(page).getByRole('button', { name: /^تم التسليم واستلام/ }).click();
   await expect(see(new RegExp(`هل استلمت ${cash} د\\.ل نقداً`))).toBeVisible();
+  // «رمز التسليم»: the customer reads the 4 digits from their order; the driver types them.
+  const { deliveryCode } = await api('GET', `/orders/${orderId}`, undefined, tokens().sara);
+  expect(deliveryCode).toMatch(/^\d{4}$/);
+  await page.getByLabel('رمز التسليم من الزبون').filter({ visible: true }).fill(deliveryCode);
   await untilSaved(page, 'POST', /\/v1\/driver\/orders\/[^/]+\/delivered$/, () => tap('نعم، استلمت').click());
 
   // Delivered: it leaves the active list and the cash is now in his custody.

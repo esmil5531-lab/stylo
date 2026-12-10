@@ -113,6 +113,8 @@ export interface Driver {
 }
 
 export interface AdminOrder {
+  /** The customer holds a delivery code the driver enters (the code itself is never sent). */
+  hasDeliveryCode?: boolean;
   id: string;
   orderNumber: number;
   status: OrderStatus;
@@ -414,7 +416,23 @@ export interface CustodyRow {
   storesCount: number;
   amount: number;
   since: string | null;
+  /** «مستحق على المندوب» from past shortfalls (negative = overpaid). */
+  owed: number;
   lastSettlement: { at: string; amountReceived: number; receivedBy: string | null } | null;
+}
+
+export interface DriverDebt {
+  owed: number;
+  history: {
+    type: 'settlement' | 'payment' | 'waiver';
+    id: string;
+    settlementNumber: number | null;
+    /** + adds to what the driver owes, − reduces it. */
+    amount: number;
+    note: string | null;
+    by: string;
+    at: string;
+  }[];
 }
 
 export interface CustodyOrder {
@@ -446,6 +464,7 @@ export interface CustodyBreakdown {
 }
 
 export interface DriverCustody extends CustodyBreakdown {
+  debt: DriverDebt;
   driver: CustodyDriver;
 }
 

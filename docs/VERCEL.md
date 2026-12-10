@@ -46,6 +46,8 @@
 | `WHATSAPP_TOKEN`، `WHATSAPP_PHONE_NUMBER_ID` | من Meta (حساب WhatsApp Business) |
 | `SEO_INDEXING` | `true` عند الإطلاق الفعلي فقط |
 
+لإشعارات المتاجر في لوحة الإدارة: `VAPID_PUBLIC_KEY` و `VAPID_PRIVATE_KEY` (من `npx web-push generate-vapid-keys`؛ الخاص سرّي).
+
 لتطبيق الهاتف: `APPLE_TEAM_ID` و `ANDROID_CERT_SHA256` (روابط تفتح التطبيق)، و `REVIEW_LOGIN_PHONE` + `REVIEW_LOGIN_CODE` **أثناء مراجعة Apple/Google فقط** ثم احذفهما (`mobile/README.md`).
 
 اختياري: `DATABASE_POOL_MAX` (الافتراضي 3 على Vercel)، و`PENDING_AUTO_CANCEL_MINUTES` (انظري «المهام الدورية» أدناه).

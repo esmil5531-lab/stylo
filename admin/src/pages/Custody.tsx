@@ -1,7 +1,14 @@
 import { useState } from 'react';
 
-import { useCustody, useDriverCustody, useSettleCustody, useSettlement, useSettlements } from '@/api/hooks';
-import type { CustodyBreakdown, CustodyRow, DriverCustody } from '@/api/types';
+import {
+  useCustody,
+  useDriverCustody,
+  useRecordDebtPayment,
+  useSettleCustody,
+  useSettlement,
+  useSettlements,
+} from '@/api/hooks';
+import type { CustodyBreakdown, CustodyRow, DriverCustody, DriverDebt } from '@/api/types';
 import { useCan } from '@/components/Layout';
 import { Count, Money, MoneyInput, Num, Phone } from '@/components/inputs';
 import { Async, Badge, Empty, ErrorAlert, Field, Modal, OrderNo, PageHead } from '@/components/ui';
@@ -45,6 +52,13 @@ export function CustodyPage() {
                 </div>
               </div>
               <div className="card kpi">
+                <div className="kpi-label">مستحق على المناديب</div>
+                <div className="kpi-value">
+                  <Money value={data.totalOwed} />
+                </div>
+                <div className="kpi-hint">نقص في تقفيلات سابقة لم يُسدَّد</div>
+              </div>
+              <div className="card kpi">
                 <div className="kpi-label">طلبات غير مقفلة</div>
                 <div className="kpi-value">
                   <Count value={data.items.reduce((s, i) => s + i.ordersCount, 0)} />
@@ -64,6 +78,7 @@ export function CustodyPage() {
                       <th>النقد في العُهدة</th>
                       <th>منذ</th>
                       <th>آخر تقفيل</th>
+                      <th>مستحق عليه</th>
                       <th />
                     </tr>
                   </thead>
@@ -189,7 +204,20 @@ function DriverRow({ row: r, onOpen }: { row: CustodyRow; onOpen: () => void }) 
         )}
       </td>
       <td>
-        <button className="btn btn-outline btn-sm" disabled={r.amount === 0}>
+        {r.owed > 0 ? (
+          <Badge tone="red">
+            <Money value={r.owed} />
+          </Badge>
+        ) : r.owed < 0 ? (
+          <span className="small muted">
+            له <Money value={-r.owed} />
+          </span>
+        ) : (
+          <span className="muted">—</span>
+        )}
+      </td>
+      <td>
+        <button className="btn btn-outline btn-sm" disabled={r.amount === 0 && r.owed === 0}>
           التفاصيل والتقفيل
         </button>
       </td>
@@ -389,6 +417,8 @@ function DriverCustodyBody({
         </dd>
       </dl>
 
+      <DebtSection driverId={c.driver.id} debt={c.debt} canManage={canManage} />
+
       {c.totals.ordersCount === 0 ? (
         <div className="alert alert-info">لا توجد مبالغ في عُهدة هذا المندوب.</div>
       ) : (
@@ -473,5 +503,133 @@ function SettlementDialog({ id, onClose }: { id: string; onClose: () => void }) 
         </Modal>
       )}
     </Async>
+  );
+}
+
+const DEBT_TYPE: Record<DriverDebt['history'][number]['type'], string> = {
+  settlement: 'تقفيل',
+  payment: 'سداد',
+  waiver: 'إعفاء',
+};
+
+/**
+ * «مستحق على المندوب»: shortfalls of past settlements stay owed until the driver repays them
+ * («تسجيل سداد», custody staff) or the general manager writes them off («إعفاء», reason required).
+ */
+function DebtSection({ driverId, debt, canManage }: { driverId: string; debt: DriverDebt; canManage: boolean }) {
+  const canWaive = useCan('finance.view');
+  const record = useRecordDebtPayment();
+  const [kind, setKind] = useState<'payment' | 'waiver'>('payment');
+  const [amount, setAmount] = useState(dirhamsToInput(Math.max(0, debt.owed)));
+  const [note, setNote] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  if (debt.owed === 0 && debt.history.length === 0) return null;
+
+  const value = parseLYD(amount);
+  const errors = {
+    amount:
+      value === null || value <= 0
+        ? 'اكتب المبلغ بالدينار'
+        : value > debt.owed
+          ? 'المبلغ أكبر من المستحق'
+          : null,
+    note: kind === 'waiver' && !note.trim() ? 'اكتب سبب الإعفاء' : null,
+  };
+  const submit = () => {
+    setSubmitted(true);
+    if (errors.amount || errors.note || value === null) return;
+    record.mutate(
+      { driverId, kind, amount: value, expectedOwed: debt.owed, note: note.trim() || undefined },
+      {
+        onSuccess: (d) => {
+          setSubmitted(false);
+          setNote('');
+          setAmount(dirhamsToInput(Math.max(0, d.owed)));
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <div className="form-section">مستحق على المندوب</div>
+      {debt.owed > 0 ? (
+        <div className="alert alert-error">
+          على المندوب <Money value={debt.owed} /> من نقص في تقفيلات سابقة.
+        </div>
+      ) : debt.owed < 0 ? (
+        <div className="alert alert-info">
+          للمندوب <Money value={-debt.owed} /> (سلّم أكثر من المطلوب سابقاً).
+        </div>
+      ) : (
+        <div className="alert alert-info">لا مستحق على المندوب.</div>
+      )}
+      {debt.history.length > 0 && (
+        <div className="table-wrap" style={{ maxHeight: 200, overflow: 'auto' }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>النوع</th>
+                <th>المبلغ</th>
+                <th>بواسطة</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {debt.history.map((h) => (
+                <tr key={`${h.type}-${h.id}`}>
+                  <td>
+                    {DEBT_TYPE[h.type]}
+                    {h.settlementNumber !== null && (
+                      <>
+                        {' '}
+                        <OrderNo n={h.settlementNumber} />
+                      </>
+                    )}
+                    {h.note && <div className="cell-sub">{h.note}</div>}
+                  </td>
+                  <td>
+                    <Badge tone={h.amount > 0 ? 'red' : 'green'}>
+                      {h.amount > 0 ? '+' : '−'} <Money value={Math.abs(h.amount)} />
+                    </Badge>
+                  </td>
+                  <td>{h.by}</td>
+                  <td className="small">{formatDateTime(h.at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canManage && debt.owed > 0 && (
+        <>
+          <div className="form-grid">
+            <Field label="العملية" required>
+              <select className="input" value={kind} onChange={(e) => setKind(e.target.value as 'payment' | 'waiver')}>
+                <option value="payment">تسجيل سداد نقدي من المندوب</option>
+                {canWaive && <option value="waiver">إعفاء (المدير العام)</option>}
+              </select>
+            </Field>
+            <Field label="المبلغ" required error={submitted ? errors.amount : null}>
+              <MoneyInput value={amount} onChange={setAmount} />
+            </Field>
+            <Field
+              label={kind === 'waiver' ? 'سبب الإعفاء' : 'ملاحظة'}
+              required={kind === 'waiver'}
+              error={submitted ? errors.note : null}
+              hint={kind === 'waiver' ? undefined : 'اختيارية'}
+            >
+              <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+          </div>
+          <div className="row">
+            <button className="btn btn-outline" disabled={record.isPending} onClick={submit}>
+              {kind === 'waiver' ? 'تسجيل الإعفاء' : 'تسجيل السداد'}
+            </button>
+          </div>
+          <ErrorAlert error={record.error} />
+        </>
+      )}
+    </>
   );
 }

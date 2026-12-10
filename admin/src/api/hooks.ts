@@ -5,6 +5,7 @@ import type {
   AdminReview,
   CustodyRow,
   DriverCustody,
+  DriverDebt,
   Settlement,
   SettlementDetail,
   Payout,
@@ -406,7 +407,7 @@ export const useCancelPayout = () =>
 export const useCustody = () =>
   useQuery({
     queryKey: ['custody', 'list'],
-    queryFn: () => get<{ items: CustodyRow[]; total: number }>('/admin/custody'),
+    queryFn: () => get<{ items: CustodyRow[]; total: number; totalOwed: number }>('/admin/custody'),
     refetchInterval: 60_000,
   });
 
@@ -434,6 +435,14 @@ export const useSettleCustody = () =>
   useInvalidating(
     ({ driverId, ...v }: { driverId: string; amountReceived: number; expectedAmount: number; note?: string }) =>
       request<SettlementDetail>('POST', `/admin/custody/${driverId}/settle`, v),
+    [['custody'], ['drivers']],
+  );
+
+/** «تسجيل سداد» / «إعفاء» of a driver's custody shortfall. */
+export const useRecordDebtPayment = () =>
+  useInvalidating(
+    ({ driverId, ...v }: { driverId: string; kind: 'payment' | 'waiver'; amount: number; expectedOwed: number; note?: string }) =>
+      request<DriverDebt>('POST', `/admin/custody/${driverId}/debt/payments`, v),
     [['custody'], ['drivers']],
   );
 
@@ -499,6 +508,14 @@ export const useSetReviewHidden = () =>
 
 // ---------------------------------------------------------------- order alerts
 /** Polled on every page (also while the tab is in the background) so new orders are never missed. */
+export const usePushSettings = (enabled: boolean) =>
+  useQuery({
+    enabled,
+    queryKey: ['push-settings'],
+    queryFn: () => get<{ enabled: boolean; publicKey: string | null }>('/admin/push'),
+    staleTime: Infinity,
+  });
+
 export const useOrderAlerts = (enabled: boolean) =>
   useQuery({
     enabled,

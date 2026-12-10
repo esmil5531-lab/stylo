@@ -15,6 +15,7 @@ import { createStorage, type MediaStorage } from './lib/media.js';
 import { mkdirSync } from 'node:fs';
 import { robotsTxt, sitemapXml } from './seo.js';
 import { createPusher, type Pusher } from './lib/push.js';
+import { createWebPusher, type WebPusher, type WebPushSend } from './lib/web-push.js';
 import { androidAssetLinks, appleAppSiteAssociation } from './lib/app-links.js';
 import { registerWebsites } from './web.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
@@ -41,6 +42,8 @@ declare module 'fastify' {
     messenger: Messenger;
     /** Push notifications (Expo) to the customer's / driver's phones. */
     pusher: Pusher;
+    /** Web Push to the back office (store teams: new orders). */
+    webPusher: WebPusher;
     /** Where uploaded photos are stored (disk or Supabase Storage). */
     media: MediaStorage;
   }
@@ -60,6 +63,8 @@ export interface BuildAppOptions {
   logger?: boolean;
   /** Tests: replace the network call to WhatsApp / SMS. */
   fetch?: FetchLike;
+  /** Tests: replaces the Web Push sender. */
+  webPushSend?: WebPushSend;
   /** Tests: replace the network call to Supabase Storage. */
   mediaFetch?: FetchLike;
 }
@@ -74,7 +79,7 @@ const FASTIFY_ERRORS: Record<string, [string, string]> = {
   FST_ERR_VALIDATION: ['validation_error', 'بيانات غير صالحة'],
 };
 
-export async function buildApp({ pool, config, now = () => new Date(), logger = true, fetch, mediaFetch }: BuildAppOptions) {
+export async function buildApp({ pool, config, now = () => new Date(), logger = true, fetch, mediaFetch, webPushSend }: BuildAppOptions) {
   const app: FastifyInstance = Fastify({
     logger: logger ? { level: config.logLevel } : false,
     trustProxy: config.trustProxy,
@@ -93,6 +98,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   app.decorateRequest('userGuest', false);
   app.decorate('messenger', createMessenger(config.messaging, { db: pool, log: (m) => app.log.info(m), fetch }));
   app.decorate('pusher', createPusher(config.push, { db: pool, log: (m) => app.log.warn(m), fetch }));
+  app.decorate('webPusher', createWebPusher(config.webPush, { db: pool, log: (m) => app.log.warn(m), send: webPushSend }));
   app.decorate('media', createStorage(config.media, mediaFetch));
 
   // The websites call /v1 on the same origin and the native app sends no Origin, so production

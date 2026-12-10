@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { useOrderAlerts } from '@/api/hooks';
+import { useOrderAlerts, usePushSettings } from '@/api/hooks';
+import { enableWebPush, webPushSupported } from '@/lib/webPush';
 import type { Me } from '@/api/types';
 
 import { Count } from './inputs';
@@ -90,6 +91,19 @@ export function OrderAlertsBar({ me }: { me: Me }) {
   const [fresh, setFresh] = useState<number | null>(null);
   const { pathname } = useLocation();
   const baseTitle = useRef(document.title.replace(/^\(\d+\)\s*/, ''));
+  // Web Push (alerts with the back office closed): only when the server has keys.
+  const push = usePushSettings(enabled && Boolean(me.store) && webPushSupported()); // store teams only
+  const pushKey = push.data?.enabled ? push.data.publicKey : null;
+  const [pushError, setPushError] = useState<string | null>(null);
+  // Permission already granted: (re)subscribe quietly on each visit (keys rotate, browsers forget).
+  useEffect(() => {
+    if (pushKey && permission === 'granted') {
+      enableWebPush(pushKey).then(
+        () => setPushError(null),
+        () => setPushError('تعذّر تفعيل الإشعارات على هذا الجهاز'),
+      );
+    }
+  }, [pushKey, permission]);
 
   // Any click or key press on the page allows the chime later (browser autoplay rules).
   useEffect(() => {
@@ -207,9 +221,13 @@ export function OrderAlertsBar({ me }: { me: Me }) {
         </button>
         {permission === 'default' && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={askPermission}>
-            تفعيل إشعارات المتصفح للطلبات الجديدة
+            {pushKey ? 'تفعيل إشعارات الطلبات على هذا الجهاز (حتى واللوحة مغلقة)' : 'تفعيل إشعارات المتصفح للطلبات الجديدة'}
           </button>
         )}
+        {permission === 'granted' && pushKey && !pushError && (
+          <span className="muted">إشعارات الطلبات مفعّلة على هذا الجهاز</span>
+        )}
+        {pushError && <span className="muted">{pushError}</span>}
         {permission === 'denied' && <span className="muted">إشعارات المتصفح محظورة لهذا الموقع (من إعدادات المتصفح)</span>}
       </div>
       )}
