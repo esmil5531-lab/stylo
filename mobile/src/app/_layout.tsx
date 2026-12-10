@@ -18,6 +18,7 @@ import { PromoSplash } from '@/components/home/PromoSplash';
 import { ensureRTL } from '@/i18n/rtl';
 import { loadOnboarding, useOnboardingSeen } from '@/lib/onboarding';
 import { markPromoShown, promoAlreadyShown } from '@/lib/promoSplash';
+import { registerForPush, usePushNavigation } from '@/lib/push';
 import { loadSession, useSession } from '@/lib/session';
 import { colors } from '@/theme';
 
@@ -88,6 +89,7 @@ export default function RootLayout() {
         stack
       )}
       <PromoGate onboarded={onboarded} />
+      <PushGate signedIn={session.signedIn} />
     </QueryClientProvider>
   );
 }
@@ -116,6 +118,15 @@ function PromoGate({ onboarded }: { onboarded: boolean | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return open ? <PromoSplash onDone={() => setOpen(false)} /> : null;
+}
+
+/** Phones: register for push once signed in; a tapped notification opens its order / driver screen. */
+function PushGate({ signedIn }: { signedIn: boolean }) {
+  usePushNavigation();
+  useEffect(() => {
+    if (signedIn) void registerForPush();
+  }, [signedIn]);
+  return null;
 }
 
 const styles = StyleSheet.create({

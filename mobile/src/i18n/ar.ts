@@ -3,6 +3,10 @@
 const orderNumber = (n: number) => `طلب \u2066#${n}\u2069`;
 
 export const ar = {
+  push: {
+    /** Android notification channel (Settings → Notifications). */
+    channel: 'تحديثات الطلبات',
+  },
   common: {
     seeAll: 'عرض الكل',
     retry: 'إعادة المحاولة',
@@ -230,6 +234,8 @@ export const ar = {
     sendCode: 'إرسال رمز الدخول',
     codeSentTo: 'أرسلنا رمزاً من 6 أرقام عبر واتساب إلى',
     codeSentToSms: 'أرسلنا رسالة نصية برمز من 6 أرقام إلى',
+    /** Store review account (fixed code given to the reviewers). */
+    codeForReview: 'حساب المراجعة: اكتب الرمز المرفق مع طلب المراجعة للرقم',
     code: 'رمز الدخول',
     devCode: (code: string, whatsappLive: boolean) =>
       `وضع التطوير — ${whatsappLive ? 'الرمز يظهر هنا أيضاً' : 'واتساب غير مربوط بعد'}. الرمز: ${code}`,

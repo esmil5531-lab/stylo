@@ -46,6 +46,8 @@
 | `WHATSAPP_TOKEN`، `WHATSAPP_PHONE_NUMBER_ID` | من Meta (حساب WhatsApp Business) |
 | `SEO_INDEXING` | `true` عند الإطلاق الفعلي فقط |
 
+لتطبيق الهاتف: `APPLE_TEAM_ID` و `ANDROID_CERT_SHA256` (روابط تفتح التطبيق)، و `REVIEW_LOGIN_PHONE` + `REVIEW_LOGIN_CODE` **أثناء مراجعة Apple/Google فقط** ثم احذفهما (`mobile/README.md`).
+
 اختياري: `DATABASE_POOL_MAX` (الافتراضي 3 على Vercel)، و`PENDING_AUTO_CANCEL_MINUTES` (انظري «المهام الدورية» أدناه).
 
 5. **Deploy.** في نشر الإنتاج تُطبَّق migrations تلقائياً قبل البناء. لإيقاف ذلك: `STYLO_MIGRATE_ON_BUILD=0`.

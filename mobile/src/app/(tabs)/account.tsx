@@ -12,6 +12,7 @@ import { addressLine } from '@/components/address/AddressCard';
 import { BRAND } from '@/constants/brand';
 import { ar } from '@/i18n/ar';
 import { directionalIcons } from '@/i18n/rtl';
+import { unregisterPush } from '@/lib/push';
 import { setSession, useSession } from '@/lib/session';
 import { appVersion, supportWhatsAppUrl } from '@/lib/support';
 import { colors, fonts, radius, spacing } from '@/theme';
@@ -26,6 +27,7 @@ export default function AccountScreen() {
   const { signedIn } = useSession();
   const support = supportWhatsAppUrl();
   const signOut = async () => {
+    await unregisterPush();
     await api.post('/auth/logout').catch(() => undefined);
     await setSession(null);
   };

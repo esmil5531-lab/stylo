@@ -63,12 +63,22 @@ export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: strin
     throw new AppError(429, 'otp_limit', 'طلبت رموزاً كثيرة، حاول بعد ساعة');
   }
 
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  // Store review account (REVIEW_LOGIN_PHONE/CODE, off by default): the fixed code, no message.
+  const review = cfg.reviewLogin?.phone === phone ? cfg.reviewLogin : undefined;
+  const code = review ? review.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
   const expiresAt = new Date(ctx.now.getTime() + cfg.otpTtlSeconds * 1000);
   await ctx.db.query(
     `INSERT INTO otp_codes (phone, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4)`,
     [phone, hashCode(cfg.otpPepper, phone, code), expiresAt, ctx.now],
   );
+  if (review) {
+    return {
+      phone,
+      channel: 'review' as const,
+      expiresInSeconds: cfg.otpTtlSeconds,
+      resendInSeconds: cfg.otpResendSeconds,
+    };
+  }
   try {
     await messenger.sendOtp(phone, code);
   } catch (err) {
@@ -136,6 +146,15 @@ export async function verifyOtp(ctx: Ctx, input: VerifyInput) {
     if (!lock.rows[0]) throw badRequest('code_expired', 'انتهت صلاحية الرمز، اطلب رمزاً جديداً');
 
     let user = (await findUserByPhone(db, phone)) ?? null;
+
+    // The store review account opens the customer app only: never the back office, and never a
+    // staff, store or driver account (a fixed code must not reach orders, money or custody).
+    if (cfg.reviewLogin?.phone === phone) {
+      const role = user?.role as string | undefined;
+      if (input.app !== 'customer' || (role && role !== 'customer')) {
+        throw forbidden('هذا الرقم مخصّص لمراجعة المتجر ولا يفتح إلا حساب زبون.');
+      }
+    }
 
     if (input.app === 'admin') {
       // The back office never creates accounts: staff are added by an admin first.

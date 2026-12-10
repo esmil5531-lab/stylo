@@ -47,7 +47,7 @@ import {
   updateLook,
 } from './looks.admin.js';
 import { getDriverCustody, getSettlement, listCustody, listSettlements, settleCustody } from './custody.admin.js';
-import { notifyOrderStatus } from '../orders/notify.js';
+import { notifyDriverAssigned, notifyOrderStatus } from '../orders/notify.js';
 import { DELIVERY_FAILURE_KEYS } from '../orders/delivery-failure.js';
 import { listAdminReviews, setReviewHidden } from '../reviews/reviews.service.js';
 import {
@@ -738,6 +738,6 @@ export async function adminRoutes(app: FastifyInstance) {
     const staff = can(req, 'orders.assign_driver');
     const { id } = IdParams.parse(req.params);
     const { driverId } = z.object({ driverId: Id }).parse(req.body);
-    return assignDriver(app.ctx(req), staff, id, driverId);
+    return assignDriver(app.ctx(req), staff, id, driverId, () => notifyDriverAssigned(app, id, driverId));
   });
 }

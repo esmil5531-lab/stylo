@@ -87,6 +87,7 @@ export async function deleteAccount(ctx: Ctx) {
       );
     }
     await db.query(`DELETE FROM addresses WHERE user_id = $1`, [userId]);
+    await db.query(`DELETE FROM push_tokens WHERE user_id = $1`, [userId]);
     await db.query(`DELETE FROM carts WHERE user_id = $1`, [userId]);
     await db.query(`DELETE FROM wishlist_items WHERE user_id = $1`, [userId]);
     await db.query(`DELETE FROM shared_carts WHERE owner_id = $1`, [userId]);

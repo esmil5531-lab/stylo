@@ -1,12 +1,11 @@
 import { useSession } from '@/lib/session';
 import { Ionicons } from '@expo/vector-icons';
-import * as Linking from 'expo-linking';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { errorMessage } from '@/api/client';
+import { errorMessage, siteLink } from '@/api/client';
 import { useCart, useCheckout, useMe, useSetCartQuantity, useShareCart } from '@/api/hooks';
 import type { Cart, CheckoutResult } from '@/api/types';
 import { Button } from '@/components/Button';
@@ -29,8 +28,9 @@ export default function CartScreen() {
   const onShare = () =>
     share.mutate(undefined, {
       onSuccess: async ({ token }) => {
-        // Works in Expo Go (exp://…), dev/prod builds (stylo://…) and on the web (https://…).
-        const link = Linking.createURL(`/shared-cart/${token}`);
+        // An https link on the website's domain: it opens the site for anyone (no app needed) and
+        // the app directly where it is installed (app links / universal links, app.config.ts).
+        const link = siteLink(`/shared-cart/${token}`);
         setShareLink(link);
         if (Platform.OS !== 'web') {
           await Share.share({ message: ar.cart.shareMessage(link) }).catch(() => undefined);

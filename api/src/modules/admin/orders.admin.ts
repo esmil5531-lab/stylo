@@ -248,7 +248,14 @@ export async function changeOrderStatus(
   return getOrder(ctx, staff, id);
 }
 
-export async function assignDriver(ctx: Ctx, staff: StaffContext, id: string, driverId: string) {
+export async function assignDriver(
+  ctx: Ctx,
+  staff: StaffContext,
+  id: string,
+  driverId: string,
+  onAssigned?: () => void,
+) {
+  let changed = false;
   await inTransaction(ctx.db, async (db) => {
     const row = await findScopedOrder(db, staff, id, true);
     if (!['confirmed', 'processing'].includes(row.status)) {
@@ -262,7 +269,9 @@ export async function assignDriver(ctx: Ctx, staff: StaffContext, id: string, dr
     }
     await db.query(`UPDATE orders SET driver_id = $2, assigned_at = now() WHERE id = $1`, [id, driverId]);
     if (row.driver_id && row.driver_id !== driverId) await refreshDriverStatus(db, row.driver_id);
+    changed = row.driver_id !== driverId;
   });
+  if (changed) onAssigned?.(); // after commit: the driver's phone is told only about a real change
   return getOrder(ctx, staff, id);
 }
 

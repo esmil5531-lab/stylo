@@ -9,11 +9,13 @@ import { diagnoseDbError } from './lib/database.js';
 import { isOutdatedSchemaError, pendingMigrations } from './lib/migrations.js';
 import { enforceLimit, optionalLimiter } from './lib/rate-limit.js';
 import { securityHeaders } from './lib/security-headers.js';
-import { AppError } from './lib/errors.js';
+import { AppError, notFound } from './lib/errors.js';
 import { createMessenger, type FetchLike, type Messenger } from './lib/messaging.js';
 import { createStorage, type MediaStorage } from './lib/media.js';
 import { mkdirSync } from 'node:fs';
 import { robotsTxt, sitemapXml } from './seo.js';
+import { createPusher, type Pusher } from './lib/push.js';
+import { androidAssetLinks, appleAppSiteAssociation } from './lib/app-links.js';
 import { registerWebsites } from './web.js';
 import { adminRoutes } from './modules/admin/admin.routes.js';
 import { authRoutes, bearerToken } from './modules/auth/auth.routes.js';
@@ -37,6 +39,8 @@ declare module 'fastify' {
     ctx(req: FastifyRequest): Ctx;
     /** WhatsApp (or SMS / console) — OTP codes and order status updates. */
     messenger: Messenger;
+    /** Push notifications (Expo) to the customer's / driver's phones. */
+    pusher: Pusher;
     /** Where uploaded photos are stored (disk or Supabase Storage). */
     media: MediaStorage;
   }
@@ -88,6 +92,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   app.decorateRequest('userId', null);
   app.decorateRequest('userGuest', false);
   app.decorate('messenger', createMessenger(config.messaging, { db: pool, log: (m) => app.log.info(m), fetch }));
+  app.decorate('pusher', createPusher(config.push, { db: pool, log: (m) => app.log.warn(m), fetch }));
   app.decorate('media', createStorage(config.media, mediaFetch));
 
   // The websites call /v1 on the same origin and the native app sends no Origin, so production
@@ -276,6 +281,19 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   app.get('/sitemap.xml', async (req, reply) => {
     reply.header('cache-control', 'public, max-age=3600');
     return reply.type('application/xml; charset=utf-8').send(await sitemapXml(pool, origin(req)));
+  });
+
+  // App links: Apple/Google check these files before letting https links open the app.
+  const appLinks = config.appLinks;
+  app.get('/.well-known/apple-app-site-association', async (_req, reply) => {
+    if (!appLinks.appleTeamId) throw notFound('الملف');
+    reply.header('cache-control', 'public, max-age=3600');
+    return reply.type('application/json').send(appleAppSiteAssociation(appLinks.appId, appLinks.appleTeamId));
+  });
+  app.get('/.well-known/assetlinks.json', async (_req, reply) => {
+    if (appLinks.androidCertSha256.length === 0) throw notFound('الملف');
+    reply.header('cache-control', 'public, max-age=3600');
+    return reply.type('application/json').send(androidAssetLinks(appLinks.appId, appLinks.androidCertSha256));
   });
 
   // The customer site (/) and the back office (/admin) when built — see registerWebsites.

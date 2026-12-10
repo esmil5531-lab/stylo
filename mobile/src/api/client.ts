@@ -31,6 +31,22 @@ export function resolveApiUrl(): string {
 }
 
 /**
+ * The public website's origin (https://<domain> in store builds): the API server also serves the
+ * customer site, so it is the API address without /v1. Links people share (shared carts) are built
+ * on it — they open the website for anyone and the app directly where it is installed.
+ */
+export function siteOrigin(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return window.location.origin;
+  return resolveApiUrl().replace(/\/v1$/, '');
+}
+
+/** An absolute https link to a page of the site, e.g. siteLink('/shared-cart/abc'). */
+export function siteLink(pathOrUrl: string): string {
+  if (/^https?:\/\//.test(pathOrUrl)) return pathOrUrl;
+  return siteOrigin() + (pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`);
+}
+
+/**
  * Photo URL ready for <Image>: photos uploaded from the back office come as `/uploads/…` on the
  * API server, so the app (a different origin) needs the server's address in front.
  */

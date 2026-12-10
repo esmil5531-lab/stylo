@@ -69,7 +69,7 @@ EXPO_PUBLIC_API_URL=https://api.example.ly/v1 npx expo start
 | `product/[id]` | المنتج: المقاسات، الخصم، التوصيل، إضافة للسلة (مع تنبيه المتجر الآخر)، «كمّل اللوك مع هذه القطعة» |
 | `look/[id]` | اللوك كاملاً + «أضف اللوك كاملاً إلى السلة» |
 | `store/[slug]` | صفحة المتجر |
-| `shared-cart/[token]` | سلة مشتركة (رابط `stylo://shared-cart/…`) + «أضف الكل إلى سلتي» |
+| `shared-cart/[token]` | سلة مشتركة (رابط `https://<النطاق>/shared-cart/…`: يفتح التطبيق إن كان مثبتاً وإلا الموقع) + «أضف الكل إلى سلتي» |
 | `orders` · `orders/[id]` | الطلبات + مسار الحالات الست |
 | `addresses` · `addresses/new` · `addresses/[id]` | «عناويني»: إضافة وتعديل وحذف وتعيين الأساسي. من السلة (`?select=1`) اختيار عنوان التوصيل أو إضافته ثم الرجوع للسلة |
 | `profile` | تعديل الاسم |
@@ -86,6 +86,20 @@ EXPO_PUBLIC_API_URL=https://api.example.ly/v1 npx expo start
 
 ## ملاحظات
 
-- مشاركة السلة تستخدم `Linking.createURL` فيعمل الرابط في Expo Go (`exp://…`) والنسخة المبنية (`stylo://…`) والويب.
+- مشاركة السلة ترسل رابط https للموقع (`siteLink()` في `src/api/client.ts`): يُفتح في المتصفح لمن ليس لديه التطبيق، ويفتح التطبيق مباشرة لمن ثبّته (روابط التطبيق أدناه).
+
+## إعدادات مطلوبة قبل بناء المتجر (Push وروابط التطبيق)
+
+| الإعداد | أين | لماذا |
+|---|---|---|
+| `eas init` (مرة واحدة من `mobile/`) | يكتب `extra.eas.projectId` في `app.json` (أو متغير `EAS_PROJECT_ID`) | بدونه لا يسجّل التطبيق للإشعارات الفورية ويعمل كما كان |
+| مفتاح APNs (آيفون) | `eas credentials` → iOS → Push Notifications (يُنشئه EAS من حساب Apple Developer) | إشعارات آيفون |
+| بيانات FCM V1 (أندرويد) | مشروع Firebase مجاني → حساب خدمة JSON → `eas credentials` → Android → FCM V1 | إشعارات أندرويد |
+| `EXPO_PUBLIC_API_URL=https://<النطاق>/v1` | متغيرات بيئة EAS (موجود) | منه يأخذ `app.config.ts` النطاق لروابط التطبيق (iOS associatedDomains، أندرويد intent filters مع autoVerify) |
+| `APPLE_TEAM_ID` و `ANDROID_CERT_SHA256` | متغيرات الخادم (Vercel) | يخدم الخادم `/.well-known/apple-app-site-association` و `/.well-known/assetlinks.json` لتثق Apple/Google بالروابط |
+| `REVIEW_LOGIN_PHONE` + `REVIEW_LOGIN_CODE` | متغيرات الخادم، **فقط أثناء المراجعة** | حساب زبون لمراجعي Apple/Google برمز ثابت (لا يُرسل واتساب)؛ لا يفتح لوحة الإدارة ولا حساب موظف/مندوب. احذفهما بعد القبول |
+
+- الإشعارات: الزبون عند تغيّر حالة طلبه (من «مؤكد» فصاعداً) والمندوب عند إسناد طلب جديد إليه حتى والتطبيق مغلق. الضغط على الإشعار يفتح الطلب أو `/driver`. التسجيل بعد الدخول (`src/lib/push.native.ts`)، والإلغاء عند «تسجيل الخروج». الموقع لا يستخدمها (`src/lib/push.ts` فارغ).
+- `supportsTablet: false`: التطبيق للهاتف فقط، فلا يطلب App Store لقطات iPad.
 - أندرويد (نسخة development build): الاتصال بخادم `http://` محلي قد يحتاج السماح بـ cleartext؛ استخدم `https` في الإنتاج.
 - مجلدا `ios/` و `android/` يُولَّدان تلقائياً ولا يُرفعان إلى المستودع.

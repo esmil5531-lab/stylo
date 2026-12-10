@@ -14,7 +14,7 @@ interface Sent {
   phone: string;
   resendInSeconds: number;
   devCode?: string;
-  channel?: 'whatsapp' | 'sms' | 'console';
+  channel?: 'whatsapp' | 'sms' | 'console' | 'review';
 }
 
 const toWestern = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
@@ -149,7 +149,7 @@ export default function LoginScreen() {
         ) : (
           <View style={styles.form}>
             <Text style={styles.sub}>
-              {sent?.channel === 'sms' ? ar.auth.codeSentToSms : ar.auth.codeSentTo} <Text style={styles.ltr}>{sent ? prettyPhone(sent.phone) : ''}</Text>
+              {sent?.channel === 'sms' ? ar.auth.codeSentToSms : sent?.channel === 'review' ? ar.auth.codeForReview : ar.auth.codeSentTo} <Text style={styles.ltr}>{sent ? prettyPhone(sent.phone) : ''}</Text>
             </Text>
             {sent?.devCode && (
               <View style={styles.dev}>

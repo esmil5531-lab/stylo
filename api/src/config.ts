@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 import type { DatabaseConfig } from './lib/database.js';
+import type { PushConfig } from './lib/push.js';
+import { normalisePhone } from './lib/phone.js';
 import type { SeoConfig } from './seo.js';
 
 /** api/src/config.ts and api/dist/config.js are both two levels below the repo root. */
@@ -37,6 +39,17 @@ const EnvSchema = z.object({
   /** Return the code in the API response (development only — there is no SMS here). */
   OTP_DEV_ECHO: bool,
   /**
+   * App Store / Google Play review account (off when unset): this ONE customer number signs in
+   * with this fixed 6-digit code, without a WhatsApp message. Set both only while a review is
+   * pending, remove them afterwards. Never a staff, store or driver number (refused).
+   */
+  REVIEW_LOGIN_PHONE: z.string().optional(),
+  REVIEW_LOGIN_CODE: z
+    .string()
+    .regex(/^\d{6}$/, 'REVIEW_LOGIN_CODE must be 6 digits')
+    .refine((c) => !/^(\d)\1{5}$/.test(c) && c !== '123456' && c !== '654321', 'REVIEW_LOGIN_CODE is too easy to guess')
+    .optional(),
+  /**
    * How codes and order updates reach people:
    * 'whatsapp' (WhatsApp Business Cloud API — the main channel), 'sms_http' (optional fallback),
    * 'console' (development: nothing is sent, the code is shown on screen).
@@ -51,6 +64,10 @@ const EnvSchema = z.object({
   WHATSAPP_TEMPLATE_LANG: z.string().default('ar'),
   /** Send order status updates to customers (WhatsApp/SMS). */
   NOTIFY_ORDER_STATUS: bool,
+  /** Push notifications through Expo (default on, off in tests). */
+  PUSH_NOTIFICATIONS: bool,
+  /** Only when «enhanced push security» is on in the Expo account. Server-only secret. */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
   SMS_HTTP_URL: z.string().url().optional(),
   SMS_HTTP_TOKEN: z.string().optional(),
   /** Folder with the built customer site (served at /) — see `npm run build:sites` at the repo root. */
@@ -63,6 +80,15 @@ const EnvSchema = z.object({
   SEO_INDEXING: bool,
   /** Content of the google-site-verification meta tag (Google Search Console → HTML tag). */
   GOOGLE_SITE_VERIFICATION: z.string().regex(/^[A-Za-z0-9_-]{10,100}$/).optional(),
+  /** Apple Developer Team ID: serves /.well-known/apple-app-site-association (links open the iOS app). */
+  APPLE_TEAM_ID: z.string().regex(/^[A-Z0-9]{10}$/, 'APPLE_TEAM_ID is 10 capitals/digits').optional(),
+  /** SHA-256 fingerprint(s) of the Android signing certificate (comma-separated): serves /.well-known/assetlinks.json. */
+  ANDROID_CERT_SHA256: z
+    .string()
+    .regex(/^([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31})(\s*,\s*[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){31})*$/, 'ANDROID_CERT_SHA256 = AA:BB:… (32 bytes), comma-separated')
+    .optional(),
+  /** iOS bundle id / Android package of the app (app.json). */
+  APP_ID: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/).optional(),
   /** Behind a reverse proxy (Caddy/Nginx): trust X-Forwarded-* for protocol and client IP. */
   TRUST_PROXY: bool,
   /** Extra origins allowed to call the API from a browser (comma-separated). Same-origin needs none. */
@@ -105,7 +131,11 @@ const EnvSchema = z.object({
   // Delivery rules (amounts in LYD dirhams: 1 د.ل = 1000)
   SAME_CITY_TRANSIT_HOURS: z.coerce.number().nonnegative().default(3),
   INTERCITY_TRANSIT_HOURS: z.coerce.number().nonnegative().default(24),
-  SHARE_LINK_BASE: z.string().default('stylo://shared-cart/'),
+  /**
+   * Start of shared-cart links. Default: <PUBLIC_SITE_URL>/shared-cart/ — an https link that opens
+   * the website for anyone, or the app directly where it is installed (app/universal links).
+   */
+  SHARE_LINK_BASE: z.string().optional(),
 });
 
 export interface DeliveryConfig {
@@ -123,6 +153,8 @@ export interface AuthConfig {
   otpPepper: string;
   /** Include the code in the request-code response (no SMS in development). */
   otpDevEcho: boolean;
+  /** Store review account (REVIEW_LOGIN_PHONE/CODE): fixed code, customer app only. Unset = off. */
+  reviewLogin?: { phone: string; code: string };
   otpTtlSeconds: number;
   otpMaxAttempts: number;
   /** At most this many codes per phone per hour. */
@@ -190,6 +222,9 @@ export interface Config {
   maintenance: { messageLogDays: number };
   returns: { windowDays: number; refusalWarnAt: number };
   seo: SeoConfig;
+  push: PushConfig;
+  /** App links: https links of the site open the installed app (see lib/app-links.ts). */
+  appLinks: { appId: string; appleTeamId?: string; androidCertSha256: string[] };
   trustProxy: boolean;
   /** true = reflect any origin (development); otherwise the listed origins only. */
   corsOrigins: true | string[];
@@ -248,6 +283,14 @@ export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env): Databa
   };
 }
 
+function normaliseReviewPhone(raw: string): string {
+  try {
+    return normalisePhone(raw);
+  } catch {
+    throw new Error('REVIEW_LOGIN_PHONE must be a Libyan mobile number (e.g. 0912345678)');
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Empty values in .env (e.g. `WHATSAPP_TOKEN=`) mean "not set".
   const e = EnvSchema.parse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== '')));
@@ -269,6 +312,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (e.MESSAGING_PROVIDER === 'whatsapp' && (!e.WHATSAPP_TOKEN || !e.WHATSAPP_PHONE_NUMBER_ID)) {
     throw new Error('MESSAGING_PROVIDER=whatsapp needs WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID');
+  }
+  if (Boolean(e.REVIEW_LOGIN_PHONE) !== Boolean(e.REVIEW_LOGIN_CODE)) {
+    throw new Error('Set both REVIEW_LOGIN_PHONE and REVIEW_LOGIN_CODE (store review account), or neither');
   }
   if (e.MEDIA_STORAGE === 'supabase' && (!e.SUPABASE_URL || !e.SUPABASE_SERVICE_ROLE_KEY)) {
     throw new Error('MEDIA_STORAGE=supabase needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
@@ -292,6 +338,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       otpPepper: e.OTP_PEPPER ?? 'stylo-dev-pepper-not-for-production',
       // Development: the code is also shown on screen (even when WhatsApp is configured).
       otpDevEcho: !production && (e.OTP_DEV_ECHO ?? true),
+      reviewLogin:
+        e.REVIEW_LOGIN_PHONE && e.REVIEW_LOGIN_CODE
+          ? { phone: normaliseReviewPhone(e.REVIEW_LOGIN_PHONE), code: e.REVIEW_LOGIN_CODE }
+          : undefined,
       otpTtlSeconds: 300,
       otpMaxAttempts: 5,
       otpMaxPerHour: 5,
@@ -360,6 +410,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       indexing: e.SEO_INDEXING ?? production,
       googleSiteVerification: e.GOOGLE_SITE_VERIFICATION,
     },
+    push: {
+      enabled: e.PUSH_NOTIFICATIONS ?? e.NODE_ENV !== 'test',
+      url: 'https://exp.host/--/api/v2/push/send',
+      accessToken: e.EXPO_ACCESS_TOKEN,
+    },
+    appLinks: {
+      appId: e.APP_ID ?? 'com.stylo.app',
+      appleTeamId: e.APPLE_TEAM_ID,
+      androidCertSha256: (e.ANDROID_CERT_SHA256 ?? '').split(',').map((f) => f.trim().toUpperCase()).filter(Boolean),
+    },
     trustProxy: e.TRUST_PROXY ?? production,
     corsOrigins: e.CORS_ORIGINS
       ? e.CORS_ORIGINS.split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean)
@@ -374,6 +434,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       windowStartHour: 10,
       windowEndHour: 22,
     },
-    shareLinkBase: e.SHARE_LINK_BASE,
+    shareLinkBase:
+      e.SHARE_LINK_BASE ?? (e.PUBLIC_SITE_URL ? `${e.PUBLIC_SITE_URL.replace(/\/$/, '')}/shared-cart/` : '/shared-cart/'),
   };
 }
