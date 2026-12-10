@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -21,6 +22,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { ar } from '@/i18n/ar';
 import { deliveryModeLabel, formatDate, formatLibyaTime, formatPrice, whatsappNumber } from '@/lib/format';
 import { useDriverLocationUpdates } from '@/lib/driverLocation';
+import { useReportSeenOrders } from '@/lib/driverSeen';
 import { useNewAssignments } from '@/lib/driverNewOrders';
 import { useSession } from '@/lib/session';
 import { colors, fonts, radius, shadow, spacing } from '@/theme';
@@ -42,6 +44,9 @@ export default function DriverScreen() {
   const home = useDriverHome();
   const orders = useDriverOrders();
   const fresh = useNewAssignments(orders.data?.active.map((o) => o.id));
+  // «شاهد الطلب» for dispatch; ?order=<id> = the link in the dispatcher's WhatsApp message.
+  useReportSeenOrders(orders.data?.active);
+  const { order: linkedOrder } = useLocalSearchParams<{ order?: string }>();
   // Last position for the staff map, every minute while on duty and this screen is open.
   useDriverLocationUpdates(home.data !== undefined && home.data.driver.status !== 'offline');
   const notDriver =
@@ -110,7 +115,11 @@ export default function DriverScreen() {
                       </View>
                       <Text style={styles.muted}>{t.groups[status].hint}</Text>
                       {list.map((order) => (
-                        <OrderCard key={order.id} order={order} isNew={fresh.newIds.includes(order.id)} />
+                        <OrderCard
+                          key={order.id}
+                          order={order}
+                          isNew={fresh.newIds.includes(order.id) || order.id === linkedOrder}
+                        />
                       ))}
                     </View>
                   );

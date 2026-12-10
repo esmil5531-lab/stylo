@@ -1,6 +1,7 @@
 import type { Ctx } from '../../lib/context.js';
 import { notFound } from '../../lib/errors.js';
 import { placeOnMap, type MapPoint } from '../../lib/geo.js';
+import { type DriverContact, driverContacts, siteBase } from './driver-contact.js';
 import type { StaffContext } from './permissions.js';
 
 /**
@@ -40,7 +41,8 @@ export interface OperationsOrder {
   customer: { name: string; phone: string | null };
   address: { city: string | null; district: string | null; street: string | null; landmark: string | null };
   location: MapPoint | null;
-  driver: { id: string; name: string } | null;
+  /** seenAt = «شاهد الطلب» in driver mode; whatsappUrl = «واتساب للمندوب» (dispatch staff, active orders). */
+  driver: { id: string; name: string; seenAt: string | null; whatsappUrl: string | null } | null;
 }
 
 export interface OperationsDriver {
@@ -96,7 +98,7 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
   const now = ctx.now;
   const orders = await ctx.db.query(
     `SELECT o.id, o.order_number, o.status, o.placed_at, o.total, o.payment_method, o.shipping_address,
-            o.driver_id, du.full_name AS driver_name,
+            o.driver_id, du.full_name AS driver_name, o.driver_seen_at,
             s.id AS store_id, s.name_ar AS store_name, s.phone AS store_phone, s.prep_hours,
             cu.full_name AS customer_name, cu.phone AS customer_phone,
             (SELECT COALESCE(SUM(quantity), 0) FROM order_items i WHERE i.order_id = o.id)::int AS items_count,
@@ -113,6 +115,13 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
     [now],
   );
 
+  const contacts = staff.permissions.has('orders.assign_driver')
+    ? await driverContacts(
+        ctx.db,
+        orders.rows.filter((r) => r.driver_id).map((r) => r.id as string),
+        siteBase(ctx.config.seo.siteUrl),
+      )
+    : new Map<string, DriverContact>();
   const items: OperationsOrder[] = orders.rows.map((r) => {
     const status = r.status as string;
     const bucket = bucketOf(status, Boolean(r.driver_id));
@@ -152,7 +161,14 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
       customer: { name: (a.recipient_name as string) || r.customer_name || 'زبون', phone: (a.phone as string) || r.customer_phone },
       address: { city: a.city ?? null, district: a.district ?? null, street: a.street ?? null, landmark: a.landmark ?? null },
       location: placeOnMap({ city: a.city, district: a.district, seed: r.id }),
-      driver: r.driver_id ? { id: r.driver_id, name: r.driver_name } : null,
+      driver: r.driver_id
+        ? {
+            id: r.driver_id,
+            name: r.driver_name,
+            seenAt: r.driver_seen_at ? (r.driver_seen_at as Date).toISOString() : null,
+            whatsappUrl: contacts.get(r.id)?.whatsappUrl ?? null,
+          }
+        : null,
     };
   });
 

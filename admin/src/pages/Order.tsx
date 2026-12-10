@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { DriverSeen, DriverWhatsApp } from '@/components/DriverContact';
+import { showDriverPrompt } from '@/lib/driverPrompt';
 import { useAssignDriver, useChangeOrderStatus, useDrivers, useOrder } from '@/api/hooks';
 import type { AdminOrderDetail, OrderStatus } from '@/api/types';
 import { CustomerRecordCard } from '@/components/CustomerRecordCard';
@@ -176,11 +178,24 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
                 <dd>
                   <Phone value={order.driver.phone} />
                 </dd>
+                {ACTIVE_FOR_DRIVER.has(order.status) && (
+                  <>
+                    <dt>الطلب</dt>
+                    <dd>
+                      <DriverSeen seenAt={order.driver.seenAt} />
+                    </dd>
+                  </>
+                )}
               </dl>
             ) : (
               <p className="muted" style={{ margin: 0 }}>
                 لم يُسند لسائق بعد.
               </p>
+            )}
+            {order.driverContact && (
+              <div style={{ marginTop: 12 }}>
+                <DriverWhatsApp url={order.driverContact.whatsappUrl} />
+              </div>
             )}
             {canAssign && assignable && <AssignDriver order={order} />}
           </section>
@@ -269,6 +284,9 @@ function Timeline({ order }: { order: AdminOrderDetail }) {
   );
 }
 
+/** While the driver still has something to do with the order. */
+const ACTIVE_FOR_DRIVER = new Set(['confirmed', 'processing', 'shipped']);
+
 function AssignDriver({ order }: { order: AdminOrderDetail }) {
   // Drivers in the customer's city first, then everyone available.
   const drivers = useDrivers({ status: 'available' });
@@ -294,7 +312,14 @@ function AssignDriver({ order }: { order: AdminOrderDetail }) {
       <button
         className="btn btn-outline"
         disabled={!driverId || assign.isPending}
-        onClick={() => assign.mutate(driverId, { onSuccess: () => setDriverId('') })}
+        onClick={() =>
+          assign.mutate(driverId, {
+            onSuccess: (updated) => {
+              setDriverId('');
+              showDriverPrompt(updated);
+            },
+          })
+        }
       >
         إسناد الطلب
       </button>

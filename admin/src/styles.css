@@ -604,3 +604,17 @@ table.table { width: 100%; border-collapse: collapse; }
   .ops-tab { flex: 1 1 calc(50% - 6px); justify-content: space-between; }
   .ops-assign select { max-width: 100%; flex: 1; }
 }
+
+/* ---------------------------------------------------------------- driver contact («واتساب للمندوب», «شاهد الطلب») */
+.btn-whatsapp { background: var(--success); color: #fff; border-color: var(--success); text-decoration: none; }
+.btn-whatsapp:hover { filter: brightness(1.08); }
+.ops-driver-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.driver-prompt {
+  position: fixed; inset-inline: 16px; bottom: 16px; z-index: 60; margin-inline: auto; max-width: 560px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-inline-start: 4px solid var(--success); border-radius: 8px;
+  box-shadow: 0 10px 30px rgb(11 31 46 / .18);
+}
+.driver-prompt-text { font-weight: 600; line-height: 1.6; }
+.driver-prompt-actions { display: flex; gap: 8px; }

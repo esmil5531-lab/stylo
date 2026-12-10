@@ -108,7 +108,7 @@ export async function setDriverStatus(ctx: Ctx, driver: DriverCtx, status: 'avai
 const ORDER_SELECT = `
   SELECT o.id, o.order_number, o.status, o.payment_method, o.payment_status, o.total, o.delivery_mode,
          o.delivery_failure, o.cancel_reason, (o.delivery_code IS NOT NULL) AS has_delivery_code,
-         o.shipping_address, o.placed_at, o.estimated_delivery_at, o.cash_collected_at, o.assigned_at,
+         o.shipping_address, o.placed_at, o.estimated_delivery_at, o.cash_collected_at, o.assigned_at, o.driver_seen_at,
          s.name_ar AS store_name, s.phone AS store_phone, s.city AS store_city, s.district AS store_district,
          s.address_line AS store_address,
          c.full_name AS customer_name, COALESCE(o.shipping_address->>'phone', c.phone) AS customer_phone,
@@ -136,6 +136,8 @@ function mapDriverOrder(r: any) {
     /** Cash to collect from the customer (0 for paid-online orders). */
     amountToCollect: cod ? Number(r.total) : 0,
     cashCollectedAt: r.cash_collected_at ? (r.cash_collected_at as Date).toISOString() : null,
+    /** «شاهد الطلب»: false until the app reports it on screen (POST /driver/orders/seen). */
+    seen: Boolean(r.driver_seen_at),
     placedAt: (r.placed_at as Date).toISOString(),
     estimatedDeliveryAt: r.estimated_delivery_at ? (r.estimated_delivery_at as Date).toISOString() : null,
     pickup: {
@@ -253,6 +255,21 @@ export async function deliverOrder(ctx: Ctx, driver: DriverCtx, id: string, code
   }
   await inTransaction(ctx.db, (db) => moveOrder(db, ctx, driver, id, 'shipped', 'delivered'));
   return getDriverOrder(ctx, driver, id);
+}
+
+/**
+ * «شاهد الطلب»: the driver's app reports the active orders it has shown on screen (driver mode is
+ * the order details: stores, address, items, cash). The first time only — dispatch staff then see
+ * «شاهد الطلب» instead of calling. Other drivers' / finished orders are ignored, not an error.
+ */
+export async function markOrdersSeen(ctx: Ctx, driver: DriverCtx, ids: string[]) {
+  const { rowCount } = await ctx.db.query(
+    `UPDATE orders SET driver_seen_at = $3
+      WHERE id = ANY($1::uuid[]) AND driver_id = $2 AND driver_seen_at IS NULL
+        AND status IN ('confirmed', 'processing', 'shipped')`,
+    [ids, driver.id, ctx.now],
+  );
+  return { marked: rowCount ?? 0 };
 }
 
 export async function getDriverOrder(ctx: Ctx, driver: DriverCtx, id: string) {

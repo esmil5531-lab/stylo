@@ -3,7 +3,8 @@ import { readState, STAFF_SESSION, tokens } from '../state';
 
 /**
  * Journey 3 (Stylo staff, part 1) — the operations manager sees «طلبات مؤكدة بلا سائق», finds the
- * order under «بانتظار مندوب» in «إدارة العمليات», and assigns the order the store is preparing to a driver of the same city.
+ * order under «بانتظار مندوب» in «إدارة العمليات», and assigns the order the store is preparing to a driver of the same city,
+ * then gets «أرسل له واتساب؟» with the ready message; the order shows «لم يفتح الطلب بعد».
  */
 test('Stylo staff see the order without a driver and assign an available one', async ({ page }) => {
   const { orderId, orderNumber } = readState();
@@ -37,5 +38,20 @@ test('Stylo staff see the order without a driver and assign an available one', a
   );
   await expect(page.getByText(DRIVER_NAME).first()).toBeVisible();
   await expect(page.getByText('تغيير السائق')).toBeVisible();
+  // «تم الإسناد — أرسل له واتساب؟»: a ready message for the driver, never the delivery code.
+  const prompt = page.locator('.driver-prompt');
+  await expect(prompt).toContainText('أرسل له واتساب؟');
+  const wa = prompt.getByRole('link', { name: 'واتساب للمندوب' });
+  const href = (await wa.getAttribute('href'))!;
+  expect(href).toMatch(/^https:\/\/wa\.me\/2189\d{8}\?text=/);
+  const text = decodeURIComponent(href.split('?text=')[1]!);
+  expect(text).toContain(`#${orderNumber}`);
+  expect(text).toContain(`/driver?order=${orderId}`);
+  expect(text).not.toContain('رمز');
+  await prompt.getByRole('button', { name: 'لاحقاً' }).click();
+  await expect(prompt).toHaveCount(0);
+  // Until the driver opens it in driver mode (journey 4).
+  await expect(page.getByText('لم يفتح الطلب بعد')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'واتساب للمندوب' })).toBeVisible();
   await expectOrder(tokens().admin, orderId!, { status: 'processing', driver: true }, 'the assignment');
 });

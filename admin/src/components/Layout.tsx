@@ -9,6 +9,7 @@ import { clearToken, getToken } from '@/lib/session';
 import { disableWebPush } from '@/lib/webPush';
 import { LoginPage } from '@/pages/Login';
 
+import { DriverPromptHost } from './DriverContact';
 import { OrderAlertsBar } from './OrderAlerts';
 import { Async, Empty, Icon } from './ui';
 
@@ -136,6 +137,7 @@ function SignedIn() {
                 <>
                   <OrderAlertsBar me={m} />
                   <Outlet />
+                  <DriverPromptHost />
                 </>
               ) : (
                 <Empty title="ليست لديك صلاحية لهذه الصفحة" hint="اطلب الصلاحية من مدير ستايلو إن كنت تحتاجينها." />

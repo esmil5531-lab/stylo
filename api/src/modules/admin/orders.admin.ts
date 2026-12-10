@@ -5,6 +5,7 @@ import type { StaffContext } from './permissions.js';
 import { restockOrder } from '../orders/restock.js';
 import { failureNote, type DeliveryFailure } from '../orders/delivery-failure.js';
 import { customerRecord } from './customers.admin.js';
+import { type DriverContact, driverContacts, siteBase } from './driver-contact.js';
 import { listOrderReturns, returnDeadline, returnedQuantities } from './returns.admin.js';
 
 /** The six statuses and allowed moves — mirrors order_status_can_transition() in 0001_init.sql. */
@@ -43,7 +44,7 @@ const LIST_SELECT = `
          o.shipping_address->>'city' AS city, (o.delivery_code IS NOT NULL) AS has_delivery_code,
          s.id AS store_id, s.name_ar AS store_name,
          c.id AS customer_id, c.full_name AS customer_name, c.phone AS customer_phone,
-         d.user_id AS driver_id, du.full_name AS driver_name, du.phone AS driver_phone,
+         d.user_id AS driver_id, du.full_name AS driver_name, du.phone AS driver_phone, o.driver_seen_at,
          (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS items_count,
          (SELECT count(*)::int FROM orders f WHERE f.customer_id = o.customer_id
              AND f.delivery_failure IN ('refused', 'no_answer')) AS customer_refusals,
@@ -84,7 +85,13 @@ function mapOrderRow(r: any) {
       blocked: r.customer_blocked as boolean,
     },
     driver: r.driver_id
-      ? { id: r.driver_id as string, name: r.driver_name as string, phone: r.driver_phone as string | null }
+      ? {
+          id: r.driver_id as string,
+          name: r.driver_name as string,
+          phone: r.driver_phone as string | null,
+          /** «شاهد الطلب»: when the driver first opened it in driver mode (null = not yet). */
+          seenAt: r.driver_seen_at ? (r.driver_seen_at as Date).toISOString() : null,
+        }
       : null,
   };
 }
@@ -135,7 +142,11 @@ async function findScopedOrder(db: Queryable, staff: StaffContext, id: string, l
 export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
   const row = await findScopedOrder(ctx.db, staff, id);
   const order = mapOrderRow(row);
-  const [items, history, address, returns, returned, deadline, customer] = await Promise.all([
+  const contacts =
+    order.driver && staff.permissions.has('orders.assign_driver')
+      ? driverContacts(ctx.db, [id], siteBase(ctx.config.seo.siteUrl))
+      : Promise.resolve(new Map<string, DriverContact>());
+  const [items, history, address, returns, returned, deadline, customer, contact] = await Promise.all([
     ctx.db.query(
       `SELECT id, product_name_ar, sku, size, color_name_ar, unit_price, quantity, line_total
          FROM order_items WHERE order_id = $1 ORDER BY product_name_ar`,
@@ -152,6 +163,7 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
     returnedQuantities(ctx.db, id),
     order.status === 'delivered' ? returnDeadline(ctx.db, id, ctx.config.returns.windowDays) : Promise.resolve(null),
     customerRecord(ctx.db, order.customer.id, ctx.config.returns.refusalWarnAt),
+    contacts,
   ]);
   return {
     ...order,
@@ -172,6 +184,8 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
     returnDeadline: deadline ? deadline.toISOString() : null,
     canReturn: !!deadline && deadline >= ctx.now,
     customerRecord: customer,
+    /** «واتساب للمندوب» (dispatch staff, active orders with a driver); never the delivery code. */
+    driverContact: contact.get(id) ?? null,
     history: history.rows.map((r) => ({
       from: r.from_status as OrderStatus | null,
       to: r.to_status as OrderStatus,
@@ -277,7 +291,9 @@ export async function assignDriver(
     if (!driver.is_active || driver.status === 'offline') {
       throw conflict('driver_unavailable', 'السائق غير متاح حالياً');
     }
-    await db.query(`UPDATE orders SET driver_id = $2, assigned_at = now() WHERE id = $1`, [id, driverId]);
+    await db.query(`UPDATE orders SET driver_id = $2, assigned_at = now(),
+              driver_seen_at = CASE WHEN driver_id IS DISTINCT FROM $2 THEN NULL ELSE driver_seen_at END
+        WHERE id = $1`, [id, driverId]);
     if (row.driver_id && row.driver_id !== driverId) await refreshDriverStatus(db, row.driver_id);
     changed = row.driver_id !== driverId;
   });

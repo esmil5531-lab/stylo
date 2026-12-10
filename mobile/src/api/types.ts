@@ -335,6 +335,8 @@ export interface DriverHome {
 
 export interface DriverOrder {
   id: string;
+  /** «شاهد الطلب»: already reported to dispatch as seen on this screen. */
+  seen: boolean;
   orderNumber: number;
   status: OrderStatusValue;
   statusLabel: string;

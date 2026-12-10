@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
+import { DriverSeen, DriverWhatsApp } from '@/components/DriverContact';
+import { showDriverPrompt } from '@/lib/driverPrompt';
 import { useLaunchResetPlan, useOperations, useOpsAssignDriver, useSetStoreLocation } from '@/api/hooks';
 import type { OperationBucket, Operations, OperationsDriver, OperationsOrder, OperationsStore } from '@/api/types';
 import { useCan } from '@/components/Layout';
@@ -228,6 +230,12 @@ function Board({ data }: { data: Operations }) {
                       ) : (
                         (o.driver?.name ?? '—')
                       )}
+                      {o.driver && ACTIVE.includes(o.bucket) && (
+                        <div className="ops-driver-contact">
+                          <DriverSeen seenAt={o.driver.seenAt} />
+                          {o.driver.whatsappUrl && <DriverWhatsApp url={o.driver.whatsappUrl} small />}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -343,7 +351,7 @@ function QuickAssign({ order, drivers }: { order: OperationsOrder; drivers: Oper
       <button
         className="btn btn-primary btn-sm"
         disabled={!changed || assign.isPending}
-        onClick={() => assign.mutate({ orderId: order.id, driverId })}
+        onClick={() => assign.mutate({ orderId: order.id, driverId }, { onSuccess: showDriverPrompt })}
       >
         {order.driver ? 'تغيير' : 'إسناد'}
       </button>
@@ -377,7 +385,17 @@ function AssignToDriver({ driver, orders }: { driver: OperationsDriver; orders: 
       <button
         className="btn btn-primary btn-sm"
         disabled={!orderId || assign.isPending}
-        onClick={() => assign.mutate({ orderId, driverId: driver.id }, { onSuccess: () => setOrderId('') })}
+        onClick={() =>
+          assign.mutate(
+            { orderId, driverId: driver.id },
+            {
+              onSuccess: (order) => {
+                setOrderId('');
+                showDriverPrompt(order);
+              },
+            },
+          )
+        }
       >
         إسناد
       </button>
@@ -469,8 +487,16 @@ function OrderDetails({ order: o, drivers }: { order: OperationsOrder; drivers: 
           <Count value={o.itemsCount} /> قطعة
         </dd>
         <dt>المندوب</dt>
-        <dd>{o.driver?.name ?? 'لم يُسند بعد'}</dd>
+        <dd>
+          {o.driver?.name ?? 'لم يُسند بعد'}
+          {o.driver && ACTIVE.includes(o.bucket) && (
+            <div className="ops-driver-contact">
+              <DriverSeen seenAt={o.driver.seenAt} />
+            </div>
+          )}
+        </dd>
       </dl>
+      {o.driver?.whatsappUrl && ACTIVE.includes(o.bucket) && <DriverWhatsApp url={o.driver.whatsappUrl} small />}
       {canAssign && ASSIGNABLE.has(o.status) && (
         <div className="stack-sm">
           <div className="field-label">{o.driver ? 'تغيير المندوب' : 'تعيين مندوب'}</div>
@@ -531,7 +557,8 @@ function DriverDetails({
               <button className="link-btn" onClick={() => onSelect({ kind: 'order', id: o.id })}>
                 <OrderNo n={o.orderNumber} /> · {o.store.name} · {BUCKET_LABEL[o.bucket].label}
                 {o.late ? ' · ⚠ متأخر' : ''}
-              </button>
+              </button>{' '}
+              {o.driver && <DriverSeen seenAt={o.driver.seenAt} />}
             </li>
           ))}
         </ul>

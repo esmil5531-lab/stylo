@@ -139,7 +139,8 @@ export interface AdminOrder {
     refusals: number;
     blocked: boolean;
   };
-  driver: { id: string; name: string; phone: string | null } | null;
+  /** seenAt = «شاهد الطلب»: when the driver first opened it in driver mode (null = not yet). */
+  driver: { id: string; name: string; phone: string | null; seenAt: string | null } | null;
 }
 
 export type ReturnReason = 'wrong_size' | 'defective' | 'not_as_described' | 'changed_mind' | 'other';
@@ -213,6 +214,8 @@ export interface AdminOrderDetail extends AdminOrder {
   returnDeadline: string | null;
   canReturn: boolean;
   customerRecord: CustomerRecord;
+  /** «واتساب للمندوب»: dispatch staff only, active orders with a driver (never the delivery code). */
+  driverContact: { whatsappUrl: string; text: string } | null;
 }
 
 // ---------------------------------------------------------------- 0005: store panel, products, reports
@@ -599,7 +602,7 @@ export interface OperationsOrder {
   customer: { name: string; phone: string | null };
   address: { city: string | null; district: string | null; street: string | null; landmark: string | null };
   location: MapPoint | null;
-  driver: { id: string; name: string } | null;
+  driver: { id: string; name: string; seenAt: string | null; whatsappUrl: string | null } | null;
 }
 export interface OperationsDriver {
   id: string;

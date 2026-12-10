@@ -331,6 +331,9 @@ function withLocation<R>(send: (location: Point | undefined) => Promise<R>): Pro
   return send(recentDriverLocation()).finally(() => void sendDriverLocation());
 }
 
+/** «شاهد الطلب»: tells dispatch these orders were shown in driver mode (first time only). */
+export const markDriverOrdersSeen = (ids: string[]) => api.post<{ marked: number }>('/driver/orders/seen', { ids });
+
 export const useDriverPickUp = () =>
   useDriverMutation((id: string) =>
     withLocation((location) => api.post<DriverOrder>(`/driver/orders/${id}/picked-up`, { location })),

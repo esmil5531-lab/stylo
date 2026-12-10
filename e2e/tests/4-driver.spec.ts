@@ -28,6 +28,12 @@ test('the driver gets the new order, picks it up and delivers it with the cash',
   await expect(see('لوحة المندوب')).toBeVisible();
   const label = `طلب ⁦#${orderNumber}⁩`;
   await expect(see(label)).toBeVisible();
+  // «شاهد الطلب»: dispatch now sees that the driver has the order in front of him.
+  await expect
+    .poll(async () => (await api('GET', `/admin/orders/${orderId}`, undefined, tokens().admin)).driver.seenAt, {
+      timeout: 15_000,
+    })
+    .toBeTruthy();
 
   // The card of THIS order (the driver may have others).
   const card = (p: Page) =>

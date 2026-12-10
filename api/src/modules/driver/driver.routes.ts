@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-import { IdParams } from '../../lib/validation.js';
+import { Id, IdParams } from '../../lib/validation.js';
 import { DELIVERY_FAILURE_KEYS } from '../orders/delivery-failure.js';
 import { notifyOrderStatus } from '../orders/notify.js';
 import {
@@ -11,6 +11,7 @@ import {
   getDriverOrder,
   listDriverOrders,
   loadDriver,
+  markOrdersSeen,
   pickUpOrder,
   saveDriverLocation,
   setDriverStatus,
@@ -21,6 +22,9 @@ import type { Ctx } from '../../lib/context.js';
 /** A position inside Libya (same bounds as the operations map). */
 const Point = z.object({ lat: z.number().min(19).max(34), lng: z.number().min(9).max(26) });
 /** Order actions may carry where the driver is («تحديث الموقع عند تغيير حالة الطلب»). */
+/** «شاهد الطلب»: the active orders the app has shown on screen. */
+const SeenBody = z.object({ ids: z.array(Id).min(1).max(50) });
+
 const WithLocation = z.object({ location: Point.optional() }).passthrough();
 
 async function noteLocation(ctx: Ctx, driver: DriverCtx, body: unknown) {
@@ -51,6 +55,12 @@ export async function driverRoutes(app: FastifyInstance) {
   app.get('/orders', async (req) => {
     const ctx = app.ctx(req);
     return listDriverOrders(ctx, await loadDriver(ctx));
+  });
+
+  app.post('/orders/seen', async (req) => {
+    const ctx = app.ctx(req);
+    const { ids } = SeenBody.parse(req.body);
+    return markOrdersSeen(ctx, await loadDriver(ctx), ids);
   });
 
   app.get('/orders/:id', async (req) => {
