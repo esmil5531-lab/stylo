@@ -618,3 +618,34 @@ table.table { width: 100%; border-collapse: collapse; }
 }
 .driver-prompt-text { font-weight: 600; line-height: 1.6; }
 .driver-prompt-actions { display: flex; gap: 8px; }
+
+/* ---------------------------------------------------------------- order pieces (photo + details) */
+.pieces-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.pieces-who { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; }
+.pieces-who strong { font-weight: 700; }
+.pieces { list-style: none; margin: 0; padding: 0 20px 8px; display: grid; gap: 12px; }
+.piece { display: flex; gap: 16px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--border); }
+.piece-photo {
+  flex: none; width: 132px; height: 168px; padding: 0; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-2); overflow: hidden; cursor: zoom-in; display: grid; place-items: center;
+  color: var(--muted); font: inherit; font-size: 12px;
+}
+.piece-photo:disabled { cursor: default; }
+.piece-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.piece-info { flex: 1; min-width: 0; }
+.piece-name { font-weight: 700; font-size: 16px; line-height: 1.5; margin-bottom: 4px; }
+.piece-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 14px; }
+.piece-kv dt { color: var(--muted); }
+.piece-kv dd { margin: 0; font-weight: 600; }
+.piece-qty-many { color: var(--danger); font-weight: 700; }
+.piece-returned { margin-top: 6px; font-size: 13px; color: var(--amber); }
+.piece-full { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: var(--surface-2); border-radius: 8px; }
+.piece-caption { margin: 12px 0 0; text-align: center; font-weight: 600; }
+@media (max-width: 700px) {
+  .pieces { padding: 0 16px 8px; }
+  .piece-photo { width: 112px; height: 144px; }
+}
+.gallery-color {
+  position: absolute; bottom: 42px; inset-inline: 6px; width: calc(100% - 12px); font: inherit; font-size: 11px;
+  padding: 2px 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; color: var(--ink);
+}

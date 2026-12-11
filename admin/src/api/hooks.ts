@@ -335,6 +335,8 @@ export interface ProductInput {
   /** «كمّل اللوك»: null = تلقائي (from the category and name). */
   audience?: Audience | null;
   images: string[];
+  /** «صورة اللون»: photo URL → the colour it shows. */
+  imageColors?: Record<string, string>;
   variants: VariantInput[];
 }
 

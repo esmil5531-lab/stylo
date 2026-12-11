@@ -5,6 +5,8 @@ import { driverOwed } from '../admin/custody.admin.js';
 import { refreshDriverStatus, STATUS_AR, type OrderStatus } from '../admin/orders.admin.js';
 import { failureNote, type DeliveryFailure } from '../orders/delivery-failure.js';
 import { restockOrder } from '../orders/restock.js';
+import { mediaVariant } from '../../lib/media.js';
+import { ORDER_ITEM_IMAGE_SQL } from '../../lib/order-item-image.js';
 
 /**
  * Driver mode (وضع المندوب) inside the Stylo app. A driver signs in with their phone like everyone
@@ -110,10 +112,11 @@ const ORDER_SELECT = `
          o.delivery_failure, o.cancel_reason, (o.delivery_code IS NOT NULL) AS has_delivery_code,
          o.shipping_address, o.placed_at, o.estimated_delivery_at, o.cash_collected_at, o.assigned_at, o.driver_seen_at,
          s.name_ar AS store_name, s.phone AS store_phone, s.city AS store_city, s.district AS store_district,
-         s.address_line AS store_address,
+         s.address_line AS store_address, s.lat AS store_lat, s.lng AS store_lng,
          c.full_name AS customer_name, COALESCE(o.shipping_address->>'phone', c.phone) AS customer_phone,
          (SELECT COALESCE(json_agg(json_build_object('name', oi.product_name_ar, 'size', oi.size,
-                                                     'color', oi.color_name_ar, 'quantity', oi.quantity)
+                                                     'color', oi.color_name_ar, 'quantity', oi.quantity,
+                                                     'image', ${ORDER_ITEM_IMAGE_SQL})
                                    ORDER BY oi.product_name_ar), '[]'::json)
             FROM order_items oi WHERE oi.order_id = o.id) AS items
     FROM orders o
@@ -146,6 +149,9 @@ function mapDriverOrder(r: any) {
       city: r.store_city as string,
       district: r.store_district as string | null,
       address: r.store_address as string | null,
+      /** Exact pin set by Stylo on the operations map (null = use the written address). */
+      lat: r.store_lat === null ? null : Number(r.store_lat),
+      lng: r.store_lng === null ? null : Number(r.store_lng),
     },
     dropoff: {
       name: (addr.recipient_name ?? r.customer_name) as string,
@@ -156,7 +162,14 @@ function mapDriverOrder(r: any) {
       building: addr.building ?? null,
       landmark: addr.landmark ?? null,
     },
-    items: r.items as { name: string; size: string | null; color: string | null; quantity: number }[],
+    /** Each piece with the photo of the ordered colour (else the main photo): 800 px + full size. */
+    items: (r.items as { name: string; size: string | null; color: string | null; quantity: number; image: string | null }[]).map(
+      ({ image, ...item }) => ({
+        ...item,
+        imageUrl: image ? mediaVariant(image, 800) : null,
+        imageFullUrl: image ? mediaVariant(image, 1600) : null,
+      }),
+    ),
     canPickUp: r.status === 'processing',
     canDeliver: r.status === 'shipped',
     /** «رمز التسليم»: ask the customer for it before «تم التسليم» (never the code itself). */

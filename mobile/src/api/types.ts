@@ -333,6 +333,16 @@ export interface DriverHome {
   debt?: { owed: number };
 }
 
+/** A piece of a driver's order, with the photo of the ordered colour (else the main photo). */
+export interface DriverOrderItem {
+  name: string;
+  size: string | null;
+  color: string | null;
+  quantity: number;
+  imageUrl?: string | null;
+  imageFullUrl?: string | null;
+}
+
 export interface DriverOrder {
   id: string;
   /** «شاهد الطلب»: already reported to dispatch as seen on this screen. */
@@ -347,7 +357,16 @@ export interface DriverOrder {
   cashCollectedAt: string | null;
   placedAt: string;
   estimatedDeliveryAt: string | null;
-  pickup: { storeName: string; phone: string | null; city: string; district: string | null; address: string | null };
+  pickup: {
+    storeName: string;
+    phone: string | null;
+    city: string;
+    district: string | null;
+    address: string | null;
+    /** Exact pin set by Stylo (null = open the written address). */
+    lat?: number | null;
+    lng?: number | null;
+  };
   dropoff: {
     name: string;
     phone: string | null;
@@ -357,7 +376,7 @@ export interface DriverOrder {
     building: string | null;
     landmark: string | null;
   };
-  items: { name: string; size: string | null; color: string | null; quantity: number }[];
+  items: DriverOrderItem[];
   canPickUp: boolean;
   canDeliver: boolean;
   /** Ask the customer for their 4-digit delivery code before «تم التسليم». */

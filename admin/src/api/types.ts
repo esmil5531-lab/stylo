@@ -207,6 +207,9 @@ export interface AdminOrderDetail extends AdminOrder {
     lineTotal: number;
     /** Pieces of this line already returned. */
     returned: number;
+    /** Photo of the ordered colour (else the main photo): 800 px and full size. */
+    imageUrl: string | null;
+    imageFullUrl: string | null;
   }[];
   history: { from: OrderStatus | null; to: OrderStatus; note: string | null; at: string; by: string | null }[];
   allowedNext: OrderStatus[];
@@ -291,6 +294,8 @@ export interface AdminVariant {
 export interface AdminProductDetail extends AdminProduct {
   descriptionAr: string | null;
   images: string[];
+  /** «صورة اللون»: photo URL → the colour it shows (untagged photos are absent). */
+  imageColors?: Record<string, string>;
   variants: AdminVariant[];
 }
 

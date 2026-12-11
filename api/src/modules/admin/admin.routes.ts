@@ -217,6 +217,8 @@ const ProductBody = z.object({
   /** «كمّل اللوك»: نسائي / رجالي / أطفال / للجميع; null = تلقائي (from category + name). */
   audience: z.enum(AUDIENCES).nullish(),
   images: z.array(MediaUrl).max(8).default([]),
+  /** «صورة اللون»: photo URL → the colour it shows (one of the variants' colours); null = none. */
+  imageColors: z.record(z.string().max(2048), z.string().trim().max(30).nullable()).optional(),
   variants: z
     .array(
       z.object({

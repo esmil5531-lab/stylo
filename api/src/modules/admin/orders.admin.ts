@@ -1,6 +1,8 @@
 import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { mediaVariant } from '../../lib/media.js';
+import { ORDER_ITEM_IMAGE_SQL } from '../../lib/order-item-image.js';
 import type { StaffContext } from './permissions.js';
 import { restockOrder } from '../orders/restock.js';
 import { failureNote, type DeliveryFailure } from '../orders/delivery-failure.js';
@@ -149,8 +151,9 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
       : Promise.resolve(new Map<string, DriverContact>());
   const [items, history, address, returns, returned, deadline, customer, contact] = await Promise.all([
     ctx.db.query(
-      `SELECT id, product_name_ar, sku, size, color_name_ar, unit_price, quantity, line_total
-         FROM order_items WHERE order_id = $1 ORDER BY product_name_ar`,
+      `SELECT oi.id, oi.product_name_ar, oi.sku, oi.size, oi.color_name_ar, oi.unit_price, oi.quantity, oi.line_total,
+              ${ORDER_ITEM_IMAGE_SQL} AS image
+         FROM order_items oi WHERE oi.order_id = $1 ORDER BY oi.product_name_ar`,
       [id],
     ),
     ctx.db.query(
@@ -180,6 +183,9 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
       quantity: r.quantity as number,
       lineTotal: r.line_total as number,
       returned: returned.get(r.id as string) ?? 0,
+      /** Photo of the ordered colour (else the main photo), 800 px + full size for matching. */
+      imageUrl: mediaVariant(r.image as string | null, 800),
+      imageFullUrl: mediaVariant(r.image as string | null, 1600),
     })),
     returns,
     /** A return can be recorded until then (delivered orders only). */

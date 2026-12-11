@@ -78,6 +78,8 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
     ),
   );
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
+  /** «صورة اللون»: which colour each photo shows (drives the photo the driver and store see). */
+  const [imageColors, setImageColors] = useState<Record<string, string>>(initial?.imageColors ?? {});
   const [submitted, setSubmitted] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -151,6 +153,9 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
         isFeatured: platform ? info.isFeatured : undefined,
         audience: info.audience || null,
         images: images.map((u) => u.trim()).filter(Boolean),
+        imageColors: Object.fromEntries(
+          images.filter((u) => imageColors[u] && colors.some((c) => c.name === imageColors[u])).map((u) => [u, imageColors[u]!]),
+        ),
         variants,
       },
       {
@@ -331,7 +336,25 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
           <section className="card section-card">
             <h2>الصور</h2>
             <div className="section-sub">حتى 8 صور. الأولى هي الرئيسية في البطاقات؛ رتّبها بالأسهم. تُضغط تلقائياً وتُزال منها بيانات الهاتف والموقع.</div>
-            <ImageGallery value={images} onChange={setImages} />
+            {colors.length > 0 && (
+              <div className="section-sub">
+                حدّد لون القطعة في كل صورة: يرى المندوب والمتجر صورة اللون المطلوب في الطلب (وإلا الصورة الرئيسية).
+              </div>
+            )}
+            <ImageGallery
+              value={images}
+              onChange={setImages}
+              colors={colors.map((c) => c.name)}
+              colorOf={imageColors}
+              onColor={(url, color) =>
+                setImageColors((m) => {
+                  const next = { ...m };
+                  if (color) next[url] = color;
+                  else delete next[url];
+                  return next;
+                })
+              }
+            />
           </section>
         </div>
 

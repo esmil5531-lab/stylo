@@ -7,8 +7,9 @@ import { useAssignDriver, useChangeOrderStatus, useDrivers, useOrder } from '@/a
 import type { AdminOrderDetail, OrderStatus } from '@/api/types';
 import { CustomerRecordCard } from '@/components/CustomerRecordCard';
 import { useCan } from '@/components/Layout';
+import { OrderPieces } from '@/components/OrderPieces';
 import { OrderReturns } from '@/components/OrderReturns';
-import { Count, Money, Num, Phone } from '@/components/inputs';
+import { Money, Phone } from '@/components/inputs';
 import { Async, Badge, ErrorAlert, Field, Icon, Modal, OrderNo, PageHead } from '@/components/ui';
 import { DELIVERY_MODE, ORDER_STATUS, VEHICLE } from '@/lib/constants';
 import { formatDateTime } from '@/lib/format';
@@ -44,7 +45,7 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
             <Badge tone={ORDER_STATUS[order.status].tone}>{ORDER_STATUS[order.status].label}</Badge>
           </span>
         }
-        subtitle={`${order.store.name} · ${formatDateTime(order.placedAt)}`}
+        subtitle={`الزبون: ${order.customer.name} · ${order.store.name} · ${formatDateTime(order.placedAt)}`}
       />
 
       <div className="grid grid-2">
@@ -101,48 +102,7 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
           )}
 
           <section className="card">
-            <div className="card-pad">
-              <div className="card-title">المنتجات</div>
-            </div>
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>المنتج</th>
-                    <th>الكمية</th>
-                    <th>السعر</th>
-                    <th>المجموع</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {order.items.map((it) => (
-                    <tr key={it.id}>
-                      <td>
-                        <div className="cell-title">{it.name}</div>
-                        <div className="cell-sub">
-                          {it.colorName}
-                          {it.size && (
-                            <>
-                              {it.colorName ? ' · ' : ''}المقاس <Num>{it.size}</Num>
-                            </>
-                          )}{' '}
-                          · <Num>{it.sku}</Num>
-                        </div>
-                      </td>
-                      <td>
-                        <Count value={it.quantity} />
-                      </td>
-                      <td>
-                        <Money value={it.unitPrice} />
-                      </td>
-                      <td className="strong">
-                        <Money value={it.lineTotal} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <OrderPieces order={order} />
             <div className="card-pad totals">
               <div className="row">
                 <span className="muted">مجموع المنتجات</span>

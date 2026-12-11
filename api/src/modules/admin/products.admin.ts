@@ -41,6 +41,8 @@ export interface ProductInput {
   /** «كمّل اللوك» audience; null = guess from the category and name (migration 0024); omitted = keep. */
   audience?: Audience | null;
   images: string[];
+  /** «صورة اللون»: photo URL → one of the variant colours. Omitted = keep the current tags. */
+  imageColors?: Record<string, string | null>;
   variants: VariantInput[];
 }
 
@@ -141,13 +143,17 @@ export async function getProduct(ctx: Ctx, staff: StaffContext, id: string) {
          FROM product_variants v WHERE v.product_id = $1 ORDER BY v.position, v.sku`,
       [id],
     ),
-    ctx.db.query(`SELECT url FROM product_images WHERE product_id = $1 ORDER BY sort_order`, [id]),
+    ctx.db.query(`SELECT url, color_name_ar FROM product_images WHERE product_id = $1 ORDER BY sort_order`, [id]),
     ctx.db.query(`SELECT description_ar FROM products WHERE id = $1`, [id]),
   ]);
   return {
     ...mapListRow(base.rows[0]),
     descriptionAr: details.rows[0]?.description_ar as string | null,
     images: images.rows.map((r) => r.url as string),
+    /** «صورة اللون»: photos tagged with the colour they show (untagged photos are absent). */
+    imageColors: Object.fromEntries(
+      images.rows.filter((r) => r.color_name_ar).map((r) => [r.url as string, r.color_name_ar as string]),
+    ) as Record<string, string>,
     variants: variants.rows.map((r) => ({
       id: r.id as string,
       size: r.size as string | null,
@@ -223,10 +229,35 @@ async function saveVariants(db: Queryable, productId: string, storeId: string, v
   }
 }
 
-async function saveImages(db: Queryable, productId: string, images: string[]) {
+/**
+ * Rewrites the product's photos in order. Each may carry the colour it shows («صورة اللون»):
+ * only a colour of the product's variants is kept (anything else = untagged). Without
+ * `imageColors` (older back office) the current tags of the photos that stay are kept.
+ */
+async function saveImages(
+  db: Queryable,
+  productId: string,
+  images: string[],
+  imageColors: Record<string, string | null> | undefined,
+) {
+  const [current, colours] = await Promise.all([
+    db.query(`SELECT url, color_name_ar FROM product_images WHERE product_id = $1`, [productId]),
+    db.query(`SELECT DISTINCT color_name_ar FROM product_variants WHERE product_id = $1 AND color_name_ar IS NOT NULL`, [
+      productId,
+    ]),
+  ]);
+  const known = new Set(colours.rows.map((r) => r.color_name_ar as string));
+  const kept = new Map(current.rows.map((r) => [r.url as string, r.color_name_ar as string | null]));
   await db.query(`DELETE FROM product_images WHERE product_id = $1`, [productId]);
   for (const [i, url] of images.entries()) {
-    await db.query(`INSERT INTO product_images (product_id, url, sort_order) VALUES ($1, $2, $3)`, [productId, url, i]);
+    const wanted = imageColors ? (imageColors[url]?.trim() ?? null) : (kept.get(url) ?? null);
+    const colour = wanted && known.has(wanted) ? wanted : null;
+    await db.query(`INSERT INTO product_images (product_id, url, sort_order, color_name_ar) VALUES ($1, $2, $3, $4)`, [
+      productId,
+      url,
+      i,
+      colour,
+    ]);
   }
 }
 
@@ -268,7 +299,7 @@ export async function createProduct(ctx: Ctx, staff: StaffContext, input: Produc
     );
     const productId = rows[0].id as string;
     await saveVariants(db, productId, storeId, variants);
-    await saveImages(db, productId, input.images);
+    await saveImages(db, productId, input.images, input.imageColors);
     return productId;
   });
   return getProduct(ctx, staff, id);
@@ -304,7 +335,7 @@ export async function updateProduct(ctx: Ctx, staff: StaffContext, id: string, i
       ],
     );
     await saveVariants(db, id, current.store_id, variants);
-    await saveImages(db, id, input.images);
+    await saveImages(db, id, input.images, input.imageColors);
   });
   return getProduct(ctx, staff, id);
 }

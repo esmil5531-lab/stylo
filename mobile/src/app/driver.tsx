@@ -16,6 +16,7 @@ import {
 import type { DeliveryFailure, DriverHome, DriverOrder } from '@/api/types';
 import { Button } from '@/components/Button';
 import { QueryState } from '@/components/QueryState';
+import { OrderPieces } from '@/components/driver/OrderPieces';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -230,8 +231,13 @@ function open(url: string) {
   void Linking.openURL(url).catch(() => undefined);
 }
 
-function mapsUrl(parts: (string | null | undefined)[]): string {
-  const q = [...parts.filter(Boolean), 'ليبيا'].join('، ');
+/**
+ * Google Maps (the app when installed, else the browser): the exact pin when Stylo set one on
+ * the operations map (stores only — customer addresses have no coordinates), else the address.
+ */
+function mapsUrl(parts: (string | null | undefined)[], pin?: { lat?: number | null; lng?: number | null }): string {
+  const q =
+    pin?.lat != null && pin?.lng != null ? `${pin.lat},${pin.lng}` : [...parts.filter(Boolean), 'ليبيا'].join('، ');
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 }
 
@@ -256,7 +262,7 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
       name={order.pickup.storeName}
       lines={[[order.pickup.district, order.pickup.address, order.pickup.city].filter(Boolean).join('، ')]}
       phone={order.pickup.phone}
-      map={mapsUrl([order.pickup.address, order.pickup.district, order.pickup.city])}
+      map={mapsUrl([order.pickup.address, order.pickup.district, order.pickup.city], order.pickup)}
       compact={onTheRoad}
     />
   );
@@ -307,14 +313,7 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
       {/* The stop that matters now comes first. */}
       {onTheRoad ? [dropoffStop, pickupStop] : [pickupStop, dropoffStop]}
 
-      <View style={styles.items}>
-        <Text style={styles.stopTitle}>{t.itemsTitle(pieces)}</Text>
-        {order.items.map((i, k) => (
-          <Text key={k} style={styles.itemLine}>
-            {`• ${i.name}${i.size ? ` — ${t.size(i.size)}` : ''}${i.color ? ` — ${i.color}` : ''}  × ${i.quantity}`}
-          </Text>
-        ))}
-      </View>
+      <OrderPieces items={order.items} />
 
       <View style={[styles.cash, !cod && styles.cashPaid]}>
         <Ionicons name={cod ? 'cash-outline' : 'checkmark-circle-outline'} size={20} color={cod ? colors.success : colors.inkMuted} />
@@ -695,13 +694,6 @@ const styles = StyleSheet.create({
   },
   actionSolid: { backgroundColor: colors.success },
   actionText: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 22, color: colors.success },
-  items: {
-    gap: 2,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  itemLine: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.ink, writingDirection: 'rtl' },
   cash: {
     flexDirection: 'row',
     alignItems: 'center',
