@@ -135,9 +135,9 @@ export interface AdminOrder {
     id: string;
     name: string;
     phone: string | null;
-    /** Failed deliveries «رفض الاستلام» + «لا يرد» (all stores). */
-    refusals: number;
-    blocked: boolean;
+    /** Stylo staff only (absent for a store's team): «رفض الاستلام» + «لا يرد» (all stores). */
+    refusals?: number;
+    blocked?: boolean;
   };
   /** seenAt = «شاهد الطلب»: when the driver first opened it in driver mode (null = not yet). */
   driver: { id: string; name: string; phone: string | null; seenAt: string | null } | null;
@@ -213,7 +213,8 @@ export interface AdminOrderDetail extends AdminOrder {
   returns: OrderReturn[];
   returnDeadline: string | null;
   canReturn: boolean;
-  customerRecord: CustomerRecord;
+  /** «سجل الزبون»: Stylo staff only, null for a store's team. */
+  customerRecord: CustomerRecord | null;
   /** «واتساب للمندوب»: dispatch staff only, active orders with a driver (never the delivery code). */
   driverContact: { whatsappUrl: string; text: string } | null;
 }

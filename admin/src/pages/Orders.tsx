@@ -105,7 +105,7 @@ export function OrdersPage() {
                               {o.customer.name}
                               {o.customer.blocked ? (
                                 <span className="refusal-flag" title="لا يستطيع إتمام طلبات جديدة">محظور</span>
-                              ) : o.customer.refusals >= 2 ? (
+                              ) : (o.customer.refusals ?? 0) >= 2 ? (
                                 <span className="refusal-flag" title="تعذّر التسليم: رفض الاستلام أو لم يرد">
                                   رفض {o.customer.refusals}
                                 </span>

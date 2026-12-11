@@ -229,7 +229,7 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
             </dl>
           </section>
 
-          <CustomerRecordCard order={order} />
+          {order.customerRecord && <CustomerRecordCard order={order} record={order.customerRecord} />}
         </div>
       </div>
 

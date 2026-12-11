@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useBlockCustomer } from '@/api/hooks';
-import type { AdminOrderDetail } from '@/api/types';
+import type { AdminOrderDetail, CustomerRecord } from '@/api/types';
 import { formatDateTime } from '@/lib/format';
 
 import { Count } from './inputs';
@@ -11,9 +11,9 @@ import { ErrorAlert, Field, Modal } from './ui';
 /**
  * «سجل الزبون» on the order page: deliveries, failed deliveries by reason, a warning from
  * REFUSAL_WARN_AT refusals (refused + no answer), and «حظر الزبون» (customers.block).
+ * Stylo staff only: the API sends null to a store's team, and the page then hides the card.
  */
-export function CustomerRecordCard({ order }: { order: AdminOrderDetail }) {
-  const rec = order.customerRecord;
+export function CustomerRecordCard({ order, record: rec }: { order: AdminOrderDetail; record: CustomerRecord }) {
   const canBlock = useCan('customers.block');
   const block = useBlockCustomer(order.id, order.customer.id);
   const [open, setOpen] = useState(false);

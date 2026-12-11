@@ -56,7 +56,9 @@ const LIST_SELECT = `
     LEFT JOIN users du ON du.id = d.user_id`;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapOrderRow(r: any) {
+function mapOrderRow(r: any, staff: StaffContext) {
+  /** «سجل الزبون» (refusals, block) is Stylo's: a store's team never sees it. */
+  const record = staff.storeId ? {} : { refusals: r.customer_refusals as number, blocked: r.customer_blocked as boolean };
   return {
     id: r.id as string,
     orderNumber: r.order_number as number,
@@ -80,9 +82,8 @@ function mapOrderRow(r: any) {
       id: r.customer_id as string,
       name: r.customer_name as string,
       phone: r.customer_phone as string | null,
-      /** Failed deliveries «رفض الاستلام» + «لا يرد» of this customer (all stores). */
-      refusals: r.customer_refusals as number,
-      blocked: r.customer_blocked as boolean,
+      /** Stylo staff only: failed deliveries «رفض الاستلام» + «لا يرد» (all stores) and the block. */
+      ...record,
     },
     driver: r.driver_id
       ? {
@@ -126,7 +127,7 @@ export async function listOrders(
       params,
     ),
   ]);
-  return { items: list.rows.map(mapOrderRow), total: count.rows[0].n as number };
+  return { items: list.rows.map((r) => mapOrderRow(r, staff)), total: count.rows[0].n as number };
 }
 
 async function findScopedOrder(db: Queryable, staff: StaffContext, id: string, lock = false) {
@@ -141,7 +142,7 @@ async function findScopedOrder(db: Queryable, staff: StaffContext, id: string, l
 
 export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
   const row = await findScopedOrder(ctx.db, staff, id);
-  const order = mapOrderRow(row);
+  const order = mapOrderRow(row, staff);
   const contacts =
     order.driver && staff.permissions.has('orders.assign_driver')
       ? driverContacts(ctx.db, [id], siteBase(ctx.config.seo.siteUrl))
@@ -162,7 +163,8 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
     listOrderReturns(ctx.db, id),
     returnedQuantities(ctx.db, id),
     order.status === 'delivered' ? returnDeadline(ctx.db, id, ctx.config.returns.windowDays) : Promise.resolve(null),
-    customerRecord(ctx.db, order.customer.id, ctx.config.returns.refusalWarnAt),
+    // «سجل الزبون» is for Stylo only (owner decision Dec 2026): a store's team gets null.
+    staff.storeId ? Promise.resolve(null) : customerRecord(ctx.db, order.customer.id, ctx.config.returns.refusalWarnAt),
     contacts,
   ]);
   return {

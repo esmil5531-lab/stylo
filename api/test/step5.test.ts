@@ -185,6 +185,20 @@ describe('customer refusals and block', () => {
     const list = (await req(OPS, 'GET', '/v1/admin/orders?limit=100')).json().items;
     assert.ok(list.find((o: { id: string }) => o.id === order.id).customer.refusals >= 2);
 
+    // «سجل الزبون» is Stylo's only: a store's team gets no record, no refusals, no block flag.
+    const lauraOrder = (
+      await pool.query(
+        `SELECT o.id FROM orders o JOIN stores s ON s.id = o.store_id WHERE s.owner_id = $1 ORDER BY o.placed_at DESC LIMIT 1`,
+        [LAURA_OWNER],
+      )
+    ).rows[0];
+    const storeView = (await req(LAURA_OWNER, 'GET', `/v1/admin/orders/${lauraOrder.id}`)).json();
+    assert.equal(storeView.customerRecord, null);
+    assert.ok(!('refusals' in storeView.customer) && !('blocked' in storeView.customer));
+    const storeList = (await req(LAURA_OWNER, 'GET', '/v1/admin/orders?limit=100')).json().items;
+    assert.ok(storeList.length > 0);
+    assert.ok(storeList.every((o: { customer: object }) => !('refusals' in o.customer) && !('blocked' in o.customer)));
+
     // A reason is required; stores cannot block; staff cannot be blocked.
     assert.equal((await req(OPS, 'POST', `/v1/admin/customers/${SARA}/block`, { blocked: true })).statusCode, 400);
     assert.equal((await req(LAURA_OWNER, 'POST', `/v1/admin/customers/${SARA}/block`, { blocked: true, reason: 'x' })).statusCode, 403);
