@@ -1,8 +1,9 @@
 import { useSession } from '@/lib/session';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { errorMessage } from '@/api/client';
 import { useCancelOrder, useOrder } from '@/api/hooks';
@@ -10,14 +11,10 @@ import { Button } from '@/components/Button';
 import type { OrderDetail } from '@/api/types';
 import { QueryState } from '@/components/QueryState';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { StatusBadge } from '@/components/StatusBadge';
-import { ORDER_STATUS_META, type OrderStatus } from '@/constants/orderStatus';
 import { ar } from '@/i18n/ar';
-import { deliveryModeLabel, formatDate, formatPrice } from '@/lib/format';
+import { formatDate, formatLibyanPhone, formatPrice } from '@/lib/format';
 import { colors, fonts, radius, spacing } from '@/theme';
 
-/** The normal path through the six statuses; "ملغي" replaces the remaining steps. */
-const HAPPY_PATH: OrderStatus[] = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
 
 export default function OrderScreen() {
   const { signedIn } = useSession();
@@ -37,64 +34,97 @@ export default function OrderScreen() {
   );
 }
 
+/** The four steps the customer follows (pending = none reached yet). */
+const STEPS = ['confirmed', 'processing', 'shipped', 'delivered'] as const;
+
+function headline(order: OrderDetail): string {
+  const h = ar.orders.headline;
+  switch (order.status) {
+    case 'pending':
+      return h.pending;
+    case 'confirmed':
+    case 'processing':
+      return order.driverAssigned ? h.driverComing : h.preparing;
+    case 'shipped':
+      return h.onTheWay;
+    case 'delivered':
+      return h.delivered;
+    default:
+      return h.cancelled;
+  }
+}
+
+/**
+ * Order tracking, kept short: one sentence for where the order is, four dots, then — only once the
+ * driver has picked it up from the store — the driver (name, direct phone, «اتصال بالمندوب») and the
+ * delivery code on one quiet line. Both disappear after delivery or cancellation (the API sends
+ * them only while the order is on its way).
+ */
 function OrderBody({ order }: { order: OrderDetail }) {
-  const reached = new Map(order.history.map((h) => [h.to, h.at]));
   const cancelled = order.status === 'cancelled';
-  const steps: OrderStatus[] = cancelled
-    ? [...HAPPY_PATH.filter((s) => reached.has(s)), 'cancelled']
-    : HAPPY_PATH;
+  const reachedIndex = STEPS.indexOf(order.status as (typeof STEPS)[number]);
+  const a = order.shippingAddress;
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.card}>
-        <View style={styles.row}>
-          <Text style={styles.store}>{order.store.name}</Text>
-          <StatusBadge status={order.status} />
-        </View>
-        <Text style={styles.meta}>
-          {ar.orders.deliveryMode}: {deliveryModeLabel(order.deliveryMode)}
-        </Text>
-      </View>
-
-      {order.deliveryCode ? (
-        <View style={[styles.card, styles.codeCard]} accessibilityLabel={`${ar.orders.deliveryCodeTitle} ${order.deliveryCode}`}>
-          <Text style={styles.codeTitle}>{ar.orders.deliveryCodeTitle}</Text>
-          <Text style={styles.code} selectable>
-            {order.deliveryCode}
-          </Text>
-          <Text style={styles.codeHint}>{ar.orders.deliveryCodeHint}</Text>
-        </View>
-      ) : null}
-
-      {cancelled && order.cancelReason && (
-        <View style={[styles.card, styles.reasonCard]}>
+      <View style={[styles.card, styles.hero, cancelled && styles.heroCancelled]}>
+        <Text style={[styles.headline, cancelled && styles.headlineCancelled]}>{headline(order)}</Text>
+        <Text style={styles.meta}>{ar.orders.fromStore(order.store.name)}</Text>
+        {cancelled && order.cancelReason ? (
           <Text style={styles.reasonText}>{ar.orders.cancelReason(order.cancelReason)}</Text>
-        </View>
-      )}
+        ) : null}
 
-      <Text style={styles.section}>{ar.orders.statusesTitle}</Text>
-      <View style={styles.card}>
-        {steps.map((s, i) => {
-          const done = reached.has(s);
-          const color = done ? ORDER_STATUS_META[s].color : colors.inkMuted;
-          return (
-            <View key={s} style={styles.step}>
-              <View style={styles.rail}>
-                <View style={[styles.dot, { backgroundColor: done ? color : colors.surface, borderColor: color }]} />
-                {i < steps.length - 1 && <View style={[styles.line, done && { backgroundColor: color }]} />}
-              </View>
-              <View style={{ flex: 1, paddingBottom: spacing.md }}>
-                <Text style={[styles.stepLabel, { color: done ? colors.ink : colors.inkMuted }]}>
-                  {ORDER_STATUS_META[s].labelAr}
-                </Text>
-                {done && <Text style={[styles.meta, styles.rtl]}>{formatDate(reached.get(s)!)}</Text>}
+        {!cancelled && (
+          <View style={styles.steps} accessibilityRole="progressbar" accessibilityLabel={headline(order)}>
+            {STEPS.map((s, i) => {
+              const done = i <= reachedIndex;
+              return (
+                <View key={s} style={styles.stepCol}>
+                  <View style={styles.stepTrack}>
+                    {i > 0 && <View style={[styles.bar, i <= reachedIndex && styles.barDone]} />}
+                    <View style={[styles.dot, done && styles.dotDone]} />
+                    {i < STEPS.length - 1 && <View style={[styles.bar, i < reachedIndex && styles.barDone]} />}
+                  </View>
+                  <Text style={[styles.stepText, done && styles.stepTextDone]}>{ar.orders.steps[s]}</Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {order.driver && (
+          <View style={styles.driverBox}>
+            <View style={styles.driverRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.meta}>{ar.orders.driverTitle}</Text>
+                <Text style={styles.driverName}>{order.driver.name}</Text>
+                {order.driver.phone && <Text style={styles.driverPhone}>{formatLibyanPhone(order.driver.phone)}</Text>}
               </View>
             </View>
-          );
-        })}
+            {order.driver.phone && (
+              <Button
+                title={ar.orders.callDriver}
+                icon={<Ionicons name="call-outline" size={18} color={colors.white} />}
+                onPress={() => void Linking.openURL(`tel:${order.driver!.phone}`).catch(() => undefined)}
+              />
+            )}
+          </View>
+        )}
+
+        {order.deliveryCode ? (
+          <View
+            style={styles.codeLine}
+            accessibilityLabel={`${ar.orders.deliveryCodeTitle} ${order.deliveryCode}، ${ar.orders.deliveryCodeLine}`}
+          >
+            <Text style={styles.codeLabel}>{ar.orders.deliveryCodeTitle}</Text>
+            <Text style={styles.code} selectable>
+              {order.deliveryCode}
+            </Text>
+            <Text style={styles.codeHint}>{ar.orders.deliveryCodeLine}</Text>
+          </View>
+        ) : null}
       </View>
 
-      <Text style={styles.section}>{ar.orders.summary}</Text>
       <View style={styles.card}>
         {order.items.map((it) => (
           <View key={it.id} style={styles.row}>
@@ -110,13 +140,10 @@ function OrderBody({ order }: { order: OrderDetail }) {
                 <Text style={styles.rate}>{ar.reviews.rateItem}</Text>
               </Pressable>
             )}
-            <Text style={styles.value}>{formatPrice(it.lineTotal, order.currency)}</Text>
           </View>
         ))}
         <View style={styles.divider} />
-        <Line label={ar.cart.subtotal} value={formatPrice(order.subtotal, order.currency)} />
-        <Line label={ar.delivery.fee} value={formatPrice(order.shippingFee, order.currency)} />
-        <Line label={ar.cart.total} value={formatPrice(order.total, order.currency)} strong />
+        <Line label={ar.orders.totalWithDelivery(formatPrice(order.shippingFee, order.currency))} value={formatPrice(order.total, order.currency)} strong />
         {(order.returns ?? []).map((r) => (
           <View key={r.number} style={styles.returnBox}>
             <Text style={styles.returnTitle}>{ar.orders.returnTitle(r.number, formatPrice(r.refund, order.currency))}</Text>
@@ -125,21 +152,10 @@ function OrderBody({ order }: { order: OrderDetail }) {
             </Text>
           </View>
         ))}
-      </View>
-
-      <Text style={styles.section}>{ar.orders.shipTo}</Text>
-      <View style={styles.card}>
-        <Text style={styles.value}>{order.shippingAddress.recipient_name}</Text>
-        <Text style={styles.meta}>
-          {[order.shippingAddress.city, order.shippingAddress.district, order.shippingAddress.street]
-            .filter(Boolean)
-            .join('، ')}
+        <View style={styles.divider} />
+        <Text style={[styles.meta, styles.rtl]} numberOfLines={2}>
+          {ar.orders.shipTo}: {[a.city, a.district, a.street, a.landmark].filter(Boolean).join('، ')}
         </Text>
-        {(order.shippingAddress.building || order.shippingAddress.landmark) && (
-          <Text style={styles.meta}>
-            {[order.shippingAddress.building, order.shippingAddress.landmark].filter(Boolean).join(' · ')}
-          </Text>
-        )}
       </View>
 
       {order.status === 'pending' && <CancelOrder id={order.id} />}
@@ -182,15 +198,8 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 const styles = StyleSheet.create({
-  codeCard: { alignItems: 'center', gap: spacing.xs, borderColor: colors.secondary, borderWidth: 1 },
-  codeTitle: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 22, color: colors.inkSecondary },
-  code: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 44, letterSpacing: 10, color: colors.primary, writingDirection: 'ltr' },
-  codeHint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 21, color: colors.inkMuted, textAlign: 'center' },
-  returnBox: { gap: 2, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted, marginTop: spacing.xs },
-  returnTitle: { fontFamily: fonts.semiBold, fontSize: 13, lineHeight: 20, color: colors.ink },
-  returnItems: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.inkMuted, writingDirection: 'rtl' },
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
+  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   card: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -199,24 +208,54 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.surface,
   },
+  hero: { gap: spacing.sm, paddingVertical: spacing.lg },
+  heroCancelled: { borderColor: colors.dangerSoft },
+  headline: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 32, color: colors.ink, writingDirection: 'rtl' },
+  headlineCancelled: { color: colors.danger },
+  steps: { flexDirection: 'row', marginTop: spacing.sm },
+  stepCol: { flex: 1, alignItems: 'center', gap: 6 },
+  stepTrack: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  bar: { flex: 1, height: 2, backgroundColor: colors.border },
+  barDone: { backgroundColor: colors.secondary },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
+  dotDone: { borderColor: colors.secondary, backgroundColor: colors.secondary },
+  stepText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.inkMuted },
+  stepTextDone: { fontFamily: fonts.semiBold, color: colors.ink },
+  driverBox: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  driverRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  driverName: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 26, color: colors.ink },
+  driverPhone: { fontFamily: fonts.semiBold, fontSize: 15, lineHeight: 24, color: colors.inkSecondary, writingDirection: 'ltr', alignSelf: 'flex-start' },
+  codeLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  codeLabel: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.inkMuted },
+  code: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 26, letterSpacing: 3, color: colors.ink, writingDirection: 'ltr' },
+  codeHint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.inkMuted },
+  returnBox: { gap: 2, padding: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.surfaceMuted, marginTop: spacing.xs },
+  returnTitle: { fontFamily: fonts.semiBold, fontSize: 13, lineHeight: 20, color: colors.ink },
+  returnItems: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.inkMuted, writingDirection: 'rtl' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  store: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
-  section: { fontFamily: fonts.extraBold, fontSize: 16, color: colors.ink, marginTop: spacing.sm },
-  meta: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkMuted },
+  meta: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.inkMuted },
   rate: { fontFamily: fonts.semiBold, fontSize: 13, lineHeight: 20, color: colors.secondary },
-  reasonCard: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerSoft },
   reasonText: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 22, color: colors.danger },
   confirm: { borderColor: colors.primary },
   actions: { flexDirection: 'row', gap: spacing.sm },
   error: { fontFamily: fonts.semiBold, fontSize: 13, lineHeight: 20, color: colors.danger },
   value: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
   strong: { fontFamily: fonts.extraBold, fontSize: 16, color: colors.ink },
-  itemName: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.ink },
+  itemName: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: colors.ink, writingDirection: 'rtl' },
   rtl: { writingDirection: 'rtl' },
   divider: { height: 1, backgroundColor: colors.border },
-  step: { flexDirection: 'row', gap: 12 },
-  rail: { alignItems: 'center', width: 16 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
-  line: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 2 },
-  stepLabel: { fontFamily: fonts.bold, fontSize: 14 },
 });

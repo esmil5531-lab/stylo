@@ -144,22 +144,38 @@ describe('new order → the store team is notified', () => {
 });
 
 describe('delivery code', () => {
-  it('the customer sees a 4-digit code; staff and the driver never receive it', async () => {
-    const mine = (await as(SARA, 'GET', `/v1/orders/${orderId}`)).json();
-    assert.match(mine.deliveryCode, /^\d{4}$/);
-    code = mine.deliveryCode;
+  it('the customer gets the code and the driver (name + direct phone) only once the driver picked it up; staff and the driver never receive the code', async () => {
+    // Before pick-up: no code, no driver — whatever the status, even with a driver assigned.
+    const hidden = async () => {
+      const mine = (await as(SARA, 'GET', `/v1/orders/${orderId}`)).json();
+      assert.equal(mine.deliveryCode, null);
+      assert.equal(mine.driver, null);
+      const list = (await as(SARA, 'GET', '/v1/orders')).json();
+      const row = (Array.isArray(list) ? list : list.items).find((o: { id: string }) => o.id === orderId);
+      assert.equal(row.deliveryCode, null);
+    };
+    await hidden();
     const staff = await as(OPS, 'GET', `/v1/admin/orders/${orderId}`);
     assert.equal(staff.json().hasDeliveryCode, true);
     assert.ok(!staff.body.includes('deliveryCode') && !staff.body.includes('delivery_code'));
 
     for (const to of ['confirmed', 'processing']) {
       assert.equal((await as(OPS, 'POST', `/v1/admin/orders/${orderId}/status`, { to })).statusCode, 200);
+      await hidden();
     }
     assert.equal((await as(OPS, 'POST', `/v1/admin/orders/${orderId}/driver`, { driverId: SALEM })).statusCode, 200);
+    await hidden();
     expo = [];
     const picked = await as(SALEM, 'POST', `/v1/driver/orders/${orderId}/picked-up`);
     assert.equal(picked.json().needsDeliveryCode, true);
     assert.ok(!('deliveryCode' in picked.json()));
+
+    // Picked up = on its way: the code + the driver's name and direct phone appear.
+    const onTheWay = (await as(SARA, 'GET', `/v1/orders/${orderId}`)).json();
+    assert.match(onTheWay.deliveryCode, /^\d{4}$/);
+    code = onTheWay.deliveryCode;
+    const salem = (await pool.query(`SELECT full_name, phone FROM users WHERE id = $1`, [SALEM])).rows[0];
+    assert.deepEqual(onTheWay.driver, { name: salem.full_name, phone: salem.phone });
     // The «in the way» push tells the customer the code.
     const shipped = await waitFor(() => expo.find((m) => m.to === SARA_PHONE));
     assert.ok(shipped.body.includes(code));
@@ -177,7 +193,9 @@ describe('delivery code', () => {
     const ok = await as(SALEM, 'POST', url, { code: arabic });
     assert.equal(ok.statusCode, 200, ok.body);
     assert.equal(ok.json().status, 'delivered');
-    assert.equal((await as(SARA, 'GET', `/v1/orders/${orderId}`)).json().deliveryCode, null);
+    const done = (await as(SARA, 'GET', `/v1/orders/${orderId}`)).json();
+    assert.equal(done.deliveryCode, null);
+    assert.equal(done.driver, null);
   });
 
   it('locks after 5 wrong codes; old orders without a code deliver as before', async () => {

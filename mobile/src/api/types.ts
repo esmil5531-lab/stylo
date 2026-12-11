@@ -243,8 +243,12 @@ export interface OrderSummary {
   placedAt: string;
   trackingNumber: string | null;
   cancelReason: string | null;
-  /** «رمز التسليم» to give the driver at the door (while the order is on its way; null otherwise). */
+  /** «رمز التسليم»: only once the driver picked the order up from the store (on its way); null otherwise. */
   deliveryCode?: string | null;
+  /** A Stylo driver is assigned (name/phone come only once the order is on its way). */
+  driverAssigned?: boolean;
+  /** The driver bringing the order: name + direct phone, only while on its way. */
+  driver?: { name: string; phone: string | null } | null;
   itemsCount: number;
   store: { id: string; slug: string; name: string; logoText: string; brandColor: string | null };
 }

@@ -76,9 +76,10 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
     await page.goto('/orders');
     await expect(see(new RegExp(`#${orderNumber}`))).toBeVisible({ timeout: 30_000 });
     await expect(see('قيد الانتظار')).toBeVisible();
-    // Its page shows the 4-digit «رمز التسليم» to give the driver at the door.
+    // Its page says where it is in one sentence; no driver and no «رمز التسليم» before pick-up.
     await see(new RegExp(`#${orderNumber}`)).click();
-    await expect(see('رمز التسليم')).toBeVisible();
-    await expect(see(/^\d{4}$/)).toBeVisible();
+    await expect(see('بانتظار تأكيد المتجر')).toBeVisible();
+    await expect(see('رمز التسليم')).toHaveCount(0);
+    await expect(see('اتصال بالمندوب')).toHaveCount(0);
   });
 });
