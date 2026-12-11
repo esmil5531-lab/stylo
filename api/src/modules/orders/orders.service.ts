@@ -7,6 +7,9 @@ import { buildCartView, loadLines } from '../cart/cart.service.js';
 import { restockOrder } from './restock.js';
 import { DIRECT_DELIVERY, type DeliveryMode } from '../delivery/delivery.js';
 import { deliveryArea, getServiceCities } from '../../lib/coverage.js';
+import { placeOnMap } from '../../lib/geo.js';
+import { mediaVariant } from '../../lib/media.js';
+import { ORDER_ITEM_IMAGE_SQL } from '../../lib/order-item-image.js';
 
 export interface CheckoutInput {
   /** Ignored: every order now has the one direct delivery (older app builds still send it). */
@@ -127,6 +130,7 @@ const ORDER_LIST_SELECT = `
          o.tracking_number, o.cancel_reason, o.shipping_address, o.delivery_code,
          o.driver_id, du.full_name AS driver_name, du.phone AS driver_phone,
          s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.brand_color,
+         s.city AS store_city, s.district AS store_district, s.lat AS store_lat, s.lng AS store_lng,
          (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS items_count
     FROM orders o JOIN stores s ON s.id = o.store_id
     LEFT JOIN users du ON du.id = o.driver_id`;
@@ -194,7 +198,7 @@ export async function getOrder(ctx: Ctx, id: string) {
   const [items, history, returns] = await Promise.all([
     ctx.db.query(
       `SELECT oi.id, oi.variant_id, oi.product_name_ar, oi.sku, oi.size, oi.color_name_ar, oi.unit_price,
-              oi.quantity, oi.line_total, v.product_id, v.color_hex
+              oi.quantity, oi.line_total, v.product_id, v.color_hex, ${ORDER_ITEM_IMAGE_SQL} AS image
          FROM order_items oi LEFT JOIN product_variants v ON v.id = oi.variant_id
         WHERE oi.order_id = $1 ORDER BY oi.product_name_ar`,
       [id],
@@ -215,9 +219,12 @@ export async function getOrder(ctx: Ctx, id: string) {
     ),
   ]);
 
+  const o = rows[0];
+  const address = (o.shipping_address ?? {}) as { city?: string; district?: string };
   return {
-    ...mapOrder(rows[0]),
-    shippingAddress: rows[0].shipping_address,
+    ...mapOrder(o),
+    shippingAddress: o.shipping_address,
+    route: orderRoute(o, address),
     items: items.rows.map((r) => ({
       id: r.id as string,
       productId: r.product_id as string | null,
@@ -229,6 +236,8 @@ export async function getOrder(ctx: Ctx, id: string) {
       unitPrice: r.unit_price as number,
       quantity: r.quantity as number,
       lineTotal: r.line_total as number,
+      /** «صورة القطعة»: photo of the ordered colour, else the main photo (migration 0029). */
+      imageUrl: r.image ? mediaVariant(r.image as string, 800) : null,
     })),
     history: history.rows.map((r) => ({
       from: r.from_status as string | null,
@@ -242,6 +251,30 @@ export async function getOrder(ctx: Ctx, id: string) {
       at: (r.created_at as Date).toISOString(),
       items: r.items as { name: string; quantity: number }[],
     })),
+  };
+}
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/**
+ * The simple map on the customer's order page: the store and the delivery address placed by
+ * district (the store's own pin when Stylo set one), rounded to ~100 m. An illustration of the
+ * route, never live tracking — customer addresses have no coordinates. Null when either end
+ * cannot be placed (city outside the gazetteer).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function orderRoute(o: any, address: { city?: string; district?: string }) {
+  const store = placeOnMap({
+    exact: o.store_lat != null && o.store_lng != null ? { lat: Number(o.store_lat), lng: Number(o.store_lng) } : null,
+    city: o.store_city as string | null,
+    district: o.store_district as string | null,
+    seed: `store:${o.store_id}`,
+  });
+  const home = placeOnMap({ city: address.city ?? null, district: address.district ?? null, seed: `order:${o.id}` });
+  if (!store || !home) return null;
+  return {
+    store: { lat: round3(store.lat), lng: round3(store.lng), district: (o.store_district as string | null) ?? null },
+    home: { lat: round3(home.lat), lng: round3(home.lng), district: address.district ?? null },
   };
 }
 

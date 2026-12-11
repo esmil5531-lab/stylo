@@ -274,7 +274,14 @@ export interface OrderDetail extends OrderSummary {
     unitPrice: number;
     quantity: number;
     lineTotal: number;
+    /** Photo of the ordered colour, else the main photo (800 px); null without photos. */
+    imageUrl?: string | null;
   }[];
+  /** Simple route map: store and address placed by district (approximate, never live tracking). */
+  route?: {
+    store: { lat: number; lng: number; district: string | null };
+    home: { lat: number; lng: number; district: string | null };
+  } | null;
   history: { from: OrderStatusValue | null; to: OrderStatusValue; note: string | null; at: string }[];
   /** Pieces returned after delivery, recorded by Stylo, with the refunded amount. */
   returns?: { number: number; refund: number; at: string; items: { name: string; quantity: number }[] }[];

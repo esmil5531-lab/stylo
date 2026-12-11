@@ -12,3 +12,9 @@ export function supportWhatsAppUrl(): string | null {
 }
 
 export const appVersion: string = Constants.expoConfig?.version ?? '';
+
+/** Stylo support on WhatsApp with a ready message (e.g. the order number), or null when not set. */
+export function supportWhatsAppMessageUrl(text: string): string | null {
+  const base = supportWhatsAppUrl();
+  return base ? `${base}?text=${encodeURIComponent(text)}` : null;
+}

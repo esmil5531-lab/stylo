@@ -5,6 +5,7 @@
  * 2. The driver's card and the store's order page get, for each piece, the photo of the ordered
  *    colour, else the main photo (800 px + full size); none when the product has no photo.
  * 3. «الخريطة»: the driver gets the store's exact pin when Stylo set one.
+ * 4. The customer's order page: each piece's photo + the simple route map (store → address).
  */
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -141,5 +142,20 @@ describe('order pieces with the photo of the ordered colour', () => {
     const order = await driverPiece();
     assert.equal(order.pickup.lat, 32.8872);
     assert.equal(order.pickup.lng, 13.1913);
+  });
+
+  it('the customer sees each piece with its photo and a simple route (store pin → address district)', async () => {
+    await saveProduct([MAIN], {});
+    const { rows } = await pool.query(`SELECT customer_id FROM orders WHERE id = $1`, [orderId]);
+    const res = await as(rows[0].customer_id, 'GET', `/v1/orders/${orderId}`);
+    assert.equal(res.statusCode, 200, res.body);
+    const order = res.json();
+    assert.equal(order.items[0].imageUrl, w(MAIN, 800));
+    assert.ok(order.route, 'the order can be placed on the map');
+    assert.deepEqual([order.route.store.lat, order.route.store.lng], [32.887, 13.191]);
+    assert.equal(typeof order.route.home.lat, 'number');
+    assert.equal(typeof order.route.home.lng, 'number');
+    // Only an illustration: no driver position is ever sent to the customer.
+    assert.equal(order.route.driver, undefined);
   });
 });
