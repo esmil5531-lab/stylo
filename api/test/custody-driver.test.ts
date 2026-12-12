@@ -218,8 +218,7 @@ describe('driver mode (/v1/driver)', () => {
       codActive.reduce((s: number, o: { amountToCollect: number }) => s + o.amountToCollect, 0),
     );
     assert.equal(order.isExpress, order.deliveryMode === 'fastest');
-    const { rows: codeRows } = await pool.query(`SELECT delivery_code FROM orders WHERE id = $1`, [SHIPPED_ORDER]);
-    const res = await req(MOHAMED, 'POST', `/v1/driver/orders/${SHIPPED_ORDER}/delivered`, { code: codeRows[0].delivery_code });
+    const res = await req(MOHAMED, 'POST', `/v1/driver/orders/${SHIPPED_ORDER}/delivered`, {});
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(res.json().status, 'delivered');
     assert.ok(res.json().cashCollectedAt);

@@ -113,8 +113,6 @@ export interface Driver {
 }
 
 export interface AdminOrder {
-  /** The customer holds a delivery code the driver enters (the code itself is never sent). */
-  hasDeliveryCode?: boolean;
   id: string;
   orderNumber: number;
   status: OrderStatus;

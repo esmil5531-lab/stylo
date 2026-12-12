@@ -68,13 +68,12 @@ function driverPhase(order: OrderDetail): DriverPhase {
  * «متابعة الطلب» (owner decision Dec 2026), top to bottom: the invoice number, a simple drawn map
  * (store → address by district, the driver drawn by status — never GPS), one headline + four steps,
  * the driver while the order is on its way, the pieces with their photo, a short invoice (products +
- * delivery) and Stylo support. The delivery code is kept out of sight behind «عرض رمز التسليم».
+ * delivery) and Stylo support.
  */
 function OrderBody({ order }: { order: OrderDetail }) {
   const cancelled = order.status === 'cancelled';
   const reachedIndex = STEPS.indexOf(order.status as (typeof STEPS)[number]);
   const a = order.shippingAddress;
-  const [showCode, setShowCode] = useState(false);
   const support = supportWhatsAppMessageUrl(ar.orders.supportMessage(order.orderNumber));
 
   return (
@@ -141,21 +140,6 @@ function OrderBody({ order }: { order: OrderDetail }) {
                 onPress={() => void Linking.openURL(`tel:${order.driver!.phone}`).catch(() => undefined)}
               />
             )}
-            {order.deliveryCode ? (
-              showCode ? (
-                <Pressable onPress={() => setShowCode(false)} accessibilityRole="button" style={styles.codeRow}>
-                  <Text style={styles.meta}>{ar.orders.deliveryCodeTitle}</Text>
-                  <Text style={styles.code} selectable>
-                    {order.deliveryCode}
-                  </Text>
-                  <Text style={styles.meta}>{ar.orders.deliveryCodeLine}</Text>
-                </Pressable>
-              ) : (
-                <Pressable onPress={() => setShowCode(true)} accessibilityRole="button" hitSlop={8}>
-                  <Text style={styles.link}>{ar.orders.showCode}</Text>
-                </Pressable>
-              )
-            ) : null}
           </View>
         )}
       </View>
@@ -312,9 +296,6 @@ const styles = StyleSheet.create({
   },
   driverName: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 26, color: colors.ink },
   driverPhone: { fontFamily: fonts.semiBold, fontSize: 15, lineHeight: 24, color: colors.inkSecondary, writingDirection: 'ltr' },
-  codeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  code: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 24, letterSpacing: 3, color: colors.ink, writingDirection: 'ltr' },
-  link: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.inkMuted, textDecorationLine: 'underline' },
   sectionTitle: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 26, color: colors.ink },
   piece: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   pieceImage: { width: 84, height: 105, borderRadius: radius.sm },

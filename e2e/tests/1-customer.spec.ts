@@ -76,7 +76,7 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
     await page.goto('/orders');
     await expect(see(new RegExp(`#${orderNumber}`))).toBeVisible({ timeout: 30_000 });
     await expect(see('قيد الانتظار')).toBeVisible();
-    // Its page says where it is in one sentence; no driver and no «رمز التسليم» before pick-up.
+    // Its page says where it is in one sentence; no driver before pick-up and no delivery code at all.
     await see(new RegExp(`#${orderNumber}`)).click();
     await expect(see('بانتظار تأكيد المتجر')).toBeVisible();
     await expect(see('رمز التسليم')).toHaveCount(0);

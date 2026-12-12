@@ -339,8 +339,8 @@ export const useDriverPickUp = () =>
     withLocation((location) => api.post<DriverOrder>(`/driver/orders/${id}/picked-up`, { location })),
   );
 export const useDriverDeliver = () =>
-  useDriverMutation((v: { id: string; code?: string }) =>
-    withLocation((location) => api.post<DriverOrder>(`/driver/orders/${v.id}/delivered`, { code: v.code, location })),
+  useDriverMutation((id: string) =>
+    withLocation((location) => api.post<DriverOrder>(`/driver/orders/${id}/delivered`, { location })),
   );
 export const useDriverFail = () =>
   useDriverMutation((v: { id: string; reason: DeliveryFailure; note?: string }) =>

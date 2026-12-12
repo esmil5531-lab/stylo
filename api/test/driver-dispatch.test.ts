@@ -26,7 +26,6 @@ const CHIC_OWNER = '00000000-0000-0000-0000-000000000024';
 const ALI = '00000000-0000-0000-0000-000000000012';
 const SALEM = '00000000-0000-0000-0000-000000000013';
 const CHIC = '10000000-0000-0000-0000-000000000006';
-const CODE = '7391';
 
 let pool: Pool;
 let app: FastifyInstance;
@@ -47,9 +46,9 @@ before(async () => {
     [CHIC],
   );
   const { rows } = await pool.query(
-    `UPDATE orders SET delivery_code = $2 WHERE store_id = $1 AND status = 'confirmed' AND driver_id IS NULL
-      RETURNING id, order_number`,
-    [CHIC, CODE],
+    `SELECT id, order_number FROM orders WHERE store_id = $1 AND status = 'confirmed' AND driver_id IS NULL
+      ORDER BY order_number LIMIT 1`,
+    [CHIC],
   );
   orderId = rows[0].id;
   orderNumber = Number(rows[0].order_number);
@@ -88,7 +87,6 @@ describe('driver dispatch: WhatsApp message and «شاهد الطلب»', () => 
     assert.match(text, /التوصيل إلى: \S/);
     assert.match(text, new RegExp(`المبلغ المطلوب تحصيله: ${order.total / 1000} د\\.ل`));
     assert.match(text, new RegExp(`https://stylo\\.example/driver\\?order=${orderId}`));
-    assert.doesNotMatch(text, new RegExp(CODE));
     assert.doesNotMatch(text, /رمز/);
     // Nor the customer's name or phone (the driver sees them in the app).
     assert.doesNotMatch(text, /\+21891000000|سارة/);

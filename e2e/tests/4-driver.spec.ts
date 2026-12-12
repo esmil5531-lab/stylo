@@ -45,11 +45,8 @@ test('the driver gets the new order, picks it up and delivers it with the cash',
 
   const cash = (orderTotal! / 1000).toLocaleString('en-US');
   await card(page).getByRole('button', { name: /^تم التسليم واستلام/ }).click();
-  await expect(see(new RegExp(`هل استلمت ${cash} د\\.ل نقداً`))).toBeVisible();
-  // «رمز التسليم»: the customer reads the 4 digits from their order; the driver types them.
-  const { deliveryCode } = await api('GET', `/orders/${orderId}`, undefined, tokens().sara);
-  expect(deliveryCode).toMatch(/^\d{4}$/);
-  await page.getByLabel('رمز التسليم من الزبون').filter({ visible: true }).fill(deliveryCode);
+  // No customer code: the driver confirms the hand-over of this order number and the cash.
+  await expect(see(new RegExp(`واستلمت ${cash} د\\.ل نقداً`))).toBeVisible();
   await untilSaved(page, 'POST', /\/v1\/driver\/orders\/[^/]+\/delivered$/, () => tap('نعم، استلمت').click());
 
   // Delivered: it leaves the active list and the cash is now in his custody.

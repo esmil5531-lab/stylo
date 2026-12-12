@@ -246,8 +246,6 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
   const deliver = useDriverDeliver();
   const [confirming, setConfirming] = useState<'pickup' | 'deliver' | null>(null);
   const [failing, setFailing] = useState(false);
-  const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState<string | null>(null);
   const cash = formatPrice(order.amountToCollect);
   const cod = order.paymentMethod === 'cod';
   const pieces = order.items.reduce((s, i) => s + i.quantity, 0);
@@ -328,28 +326,9 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
             {confirming === 'pickup'
               ? t.confirmPickUp(pieces)
               : cod
-                ? t.confirmDeliver(cash)
-                : t.confirmDeliverTitle}
+                ? t.confirmDeliver(cash, order.orderNumber)
+                : t.confirmDeliverTitle(order.orderNumber)}
           </Text>
-          {confirming === 'deliver' && order.needsDeliveryCode && (
-            <View style={styles.codeBox}>
-              <Text style={styles.codeLabel}>{t.codeLabel}</Text>
-              <TextInput
-                value={code}
-                onChangeText={(v) => {
-                  setCode(v.replace(/[^0-9٠-٩]/g, '').slice(0, 4));
-                  setCodeError(null);
-                }}
-                keyboardType="number-pad"
-                maxLength={4}
-                placeholder="••••"
-                placeholderTextColor={colors.inkMuted}
-                accessibilityLabel={t.codeLabel}
-                style={styles.codeInput}
-              />
-              <Text style={styles.codeHint}>{codeError ?? t.codeHint}</Text>
-            </View>
-          )}
           <View style={styles.row}>
             <Button
               title={confirming === 'pickup' ? t.yesPickedUp : cod ? t.yes : t.yesDelivered}
@@ -359,15 +338,7 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
                   pickUp.mutate(order.id, { onSettled: () => setConfirming(null) });
                   return;
                 }
-                if (order.needsDeliveryCode && code.length !== 4) {
-                  setCodeError(t.codeMissing);
-                  return;
-                }
-                deliver.mutate(
-                  { id: order.id, code: order.needsDeliveryCode ? code : undefined },
-                  // A wrong code keeps the box open so the driver can retype it.
-                  { onSuccess: () => setConfirming(null), onError: () => setCode('') },
-                );
+                deliver.mutate(order.id, { onSettled: () => setConfirming(null) });
               }}
               style={{ flex: 1 }}
             />
@@ -376,7 +347,6 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
               variant="outline"
               onPress={() => {
                 setConfirming(null);
-                setCode('');
                 deliver.reset();
               }}
               style={{ flex: 1 }}
@@ -717,22 +687,6 @@ const styles = StyleSheet.create({
     borderColor: colors.danger,
   },
   debtText: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 22, color: colors.danger },
-  codeBox: { gap: spacing.xs },
-  codeLabel: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 22, color: colors.ink },
-  codeInput: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.sm,
-    fontFamily: fonts.bold,
-    fontSize: 26,
-    letterSpacing: 12,
-    textAlign: 'center',
-    writingDirection: 'ltr',
-    color: colors.primary,
-  },
-  codeHint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 21, color: colors.inkSecondary },
   confirm: { gap: spacing.sm, backgroundColor: colors.primarySoft, borderRadius: radius.sm, padding: spacing.sm },
   confirmTitle: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 24, color: colors.primaryDark },
   doneList: { backgroundColor: colors.surface, borderRadius: radius.md, paddingHorizontal: spacing.md, ...shadow.card },

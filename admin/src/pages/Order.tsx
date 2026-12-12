@@ -58,18 +58,7 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
               {forward.includes('shipped') && !order.driver && (
                 <div className="alert alert-info">أسند الطلب لسائق أولاً، ثم حوّله إلى «تم الشحن».</div>
               )}
-              {forward.includes('delivered') && order.hasDeliveryCode && (
-                <div className="alert alert-info">
-                  يؤكد المندوب التسليم برمز الزبون (4 أرقام) من تطبيقه. لتأكيده من هنا دون الرمز اكتب السبب في الملاحظة.
-                </div>
-              )}
-              <Field
-                label={
-                  forward.includes('delivered') && order.hasDeliveryCode
-                    ? 'ملاحظة على التغيير (مطلوبة لتأكيد التسليم)'
-                    : 'ملاحظة على التغيير (اختياري)'
-                }
-              >
+              <Field label="ملاحظة على التغيير (اختياري)">
                 <input
                   className="input"
                   value={note}

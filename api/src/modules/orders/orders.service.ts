@@ -127,7 +127,7 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
 const ORDER_LIST_SELECT = `
   SELECT o.id, o.order_number, o.checkout_id, o.status, o.payment_status, o.currency, o.subtotal,
          o.shipping_fee, o.discount, o.total, o.delivery_mode, o.estimated_delivery_at, o.placed_at,
-         o.tracking_number, o.cancel_reason, o.shipping_address, o.delivery_code,
+         o.tracking_number, o.cancel_reason, o.shipping_address,
          o.driver_id, du.full_name AS driver_name, du.phone AS driver_phone,
          s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.brand_color,
          s.city AS store_city, s.district AS store_district, s.lat AS store_lat, s.lng AS store_lng,
@@ -154,18 +154,12 @@ function mapOrder(r: any) {
     placedAt: (r.placed_at as Date).toISOString(),
     trackingNumber: r.tracking_number as string | null,
     cancelReason: r.cancel_reason as string | null,
-    /**
-     * «رمز التسليم»: 4 digits the customer gives the driver at the door. Sent only once the driver
-     * has picked the order up from the store («تم الشحن» = on its way) — never before, never after
-     * delivery or cancellation (owner decision Dec 2026). Null for orders placed before 0027.
-     */
-    deliveryCode: r.status === 'shipped' ? ((r.delivery_code as string | null) ?? null) : null,
-    /**
-     * The Stylo driver bringing the order: name + direct phone for «اتصال بالمندوب», only while it is
-     * on its way (same rule as the code; hidden before pick-up and after delivery/cancellation).
-     */
     /** A Stylo driver is assigned and will pick the order up from the store (no name before pick-up). */
     driverAssigned: Boolean(r.driver_id),
+    /**
+     * The Stylo driver bringing the order: name + direct phone for «اتصال بالمندوب», only while it is
+     * on its way (hidden before pick-up and after delivery/cancellation).
+     */
     driver:
       r.status === 'shipped' && r.driver_name
         ? { name: r.driver_name as string, phone: (r.driver_phone as string | null) ?? null }

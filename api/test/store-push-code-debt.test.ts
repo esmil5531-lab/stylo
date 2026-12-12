@@ -2,8 +2,9 @@
  * Three launch items:
  * 1. «طلب جديد لمتجرك»: the store's team is told about a new order (Expo push on their phone,
  *    Web Push in the back office) — no one else's store, never the customer for «pending».
- * 2. «رمز التسليم»: the customer sees a 4-digit code; the driver must enter it to deliver
- *    (wrong codes counted and locked after 5); the back office may confirm only with a reason.
+ * 2. Delivery without a customer code (migration 0030): the customer sees the driver only once the
+ *    order is on its way; the driver confirms «تم التسليم» directly and the cash enters custody;
+ *    the back office confirms without a mandatory note.
  * 3. «مستحق على المندوب»: a custody shortfall stays owed until repaid (or waived by the GM).
  */
 import { fileURLToPath } from 'node:url';
@@ -37,7 +38,6 @@ let app: FastifyInstance;
 let expo: { to: string; title: string; body: string; data: Record<string, string> }[] = [];
 let web: { endpoint: string; payload: { title: string; body: string; url: string } }[] = [];
 let orderId = '';
-let code = '';
 
 const as = (user: string, method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH', url: string, payload?: unknown) =>
   app.inject({ method, url, headers: { 'x-user-id': user }, ...(payload === undefined ? {} : { payload: payload as object }) });
@@ -143,21 +143,16 @@ describe('new order → the store team is notified', () => {
   });
 });
 
-describe('delivery code', () => {
-  it('the customer gets the code and the driver (name + direct phone) only once the driver picked it up; staff and the driver never receive the code', async () => {
-    // Before pick-up: no code, no driver — whatever the status, even with a driver assigned.
+describe('delivery without a customer code', () => {
+  it('the customer sees the driver (name + direct phone) only once picked up; no code anywhere', async () => {
     const hidden = async () => {
       const mine = (await as(SARA, 'GET', `/v1/orders/${orderId}`)).json();
-      assert.equal(mine.deliveryCode, null);
       assert.equal(mine.driver, null);
-      const list = (await as(SARA, 'GET', '/v1/orders')).json();
-      const row = (Array.isArray(list) ? list : list.items).find((o: { id: string }) => o.id === orderId);
-      assert.equal(row.deliveryCode, null);
+      assert.ok(!('deliveryCode' in mine));
     };
     await hidden();
     const staff = await as(OPS, 'GET', `/v1/admin/orders/${orderId}`);
-    assert.equal(staff.json().hasDeliveryCode, true);
-    assert.ok(!staff.body.includes('deliveryCode') && !staff.body.includes('delivery_code'));
+    assert.ok(!staff.body.includes('DeliveryCode') && !staff.body.includes('delivery_code'));
 
     for (const to of ['confirmed', 'processing']) {
       assert.equal((await as(OPS, 'POST', `/v1/admin/orders/${orderId}/status`, { to })).statusCode, 200);
@@ -167,52 +162,43 @@ describe('delivery code', () => {
     await hidden();
     expo = [];
     const picked = await as(SALEM, 'POST', `/v1/driver/orders/${orderId}/picked-up`);
-    assert.equal(picked.json().needsDeliveryCode, true);
-    assert.ok(!('deliveryCode' in picked.json()));
+    assert.equal(picked.statusCode, 200, picked.body);
+    assert.ok(!('needsDeliveryCode' in picked.json()));
 
-    // Picked up = on its way: the code + the driver's name and direct phone appear.
     const onTheWay = (await as(SARA, 'GET', `/v1/orders/${orderId}`)).json();
-    assert.match(onTheWay.deliveryCode, /^\d{4}$/);
-    code = onTheWay.deliveryCode;
+    assert.ok(!('deliveryCode' in onTheWay));
     const salem = (await pool.query(`SELECT full_name, phone FROM users WHERE id = $1`, [SALEM])).rows[0];
     assert.deepEqual(onTheWay.driver, { name: salem.full_name, phone: salem.phone });
-    // The «in the way» push tells the customer the code.
+    // The «on its way» push carries no code.
     const shipped = await waitFor(() => expo.find((m) => m.to === SARA_PHONE));
-    assert.ok(shipped.body.includes(code));
+    assert.ok(!/رمز التسليم|\d{4}\s*—/.test(shipped.body), shipped.body);
   });
 
-  it('refuses a missing or wrong code (counted), then delivers with the right one', async () => {
-    const url = `/v1/driver/orders/${orderId}/delivered`;
-    assert.equal((await as(SALEM, 'POST', url, {})).json().error.code, 'delivery_code_required');
-    const wrong = String((Number(code) + 1) % 10000).padStart(4, '0');
-    const res = await as(SALEM, 'POST', url, { code: wrong });
-    assert.equal(res.json().error.code, 'wrong_delivery_code');
-    assert.match(res.json().error.message, /4 محاولات/);
-    // Arabic-Indic digits are accepted.
-    const arabic = code.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
-    const ok = await as(SALEM, 'POST', url, { code: arabic });
-    assert.equal(ok.statusCode, 200, ok.body);
-    assert.equal(ok.json().status, 'delivered');
+  it('«تم التسليم» goes straight through (an old app sending a code is ignored) and the cash enters custody', async () => {
+    const res = await as(SALEM, 'POST', `/v1/driver/orders/${orderId}/delivered`, { code: '0000' });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(res.json().status, 'delivered');
+    const row = (await pool.query(`SELECT cash_collected_at, order_number FROM orders WHERE id = $1`, [orderId])).rows[0];
+    assert.ok(row.cash_collected_at, 'cash recorded at delivery');
+    const custody = (await as(OPS, 'GET', `/v1/admin/custody/${SALEM}`)).json();
+    assert.ok(JSON.stringify(custody).includes(String(row.order_number)), 'the order number is in the custody');
     const done = (await as(SARA, 'GET', `/v1/orders/${orderId}`)).json();
-    assert.equal(done.deliveryCode, null);
     assert.equal(done.driver, null);
   });
 
-  it('locks after 5 wrong codes; old orders without a code deliver as before', async () => {
+  it('the back office confirms a delivery without a mandatory note; a note is kept in the history', async () => {
     const { rows } = await pool.query(
       `SELECT id FROM orders WHERE status = 'shipped' AND driver_id IS NOT NULL ORDER BY order_number LIMIT 1`,
     );
     const id = rows[0].id as string;
-    const driver = (await pool.query(`SELECT driver_id FROM orders WHERE id = $1`, [id])).rows[0].driver_id;
-    const real = (await pool.query(`SELECT delivery_code FROM orders WHERE id = $1`, [id])).rows[0].delivery_code;
-    await pool.query(`UPDATE orders SET delivery_code_attempts = 5 WHERE id = $1`, [id]);
-    const locked = await as(driver, 'POST', `/v1/driver/orders/${id}/delivered`, { code: real });
-    assert.equal(locked.statusCode, 429);
-    assert.equal(locked.json().error.code, 'delivery_code_locked');
-
-    await pool.query(`UPDATE orders SET delivery_code = NULL WHERE id = $1`, [id]);
-    const old = await as(driver, 'POST', `/v1/driver/orders/${id}/delivered`, {});
-    assert.equal(old.statusCode, 200, old.body);
+    const res = await as(OPS, 'POST', `/v1/admin/orders/${id}/status`, { to: 'delivered', note: 'سُلّم بحضور المشرف' });
+    assert.equal(res.statusCode, 200, res.body);
+    const h = await pool.query(
+      `SELECT note, changed_by FROM order_status_history WHERE order_id = $1 AND to_status = 'delivered'`,
+      [id],
+    );
+    assert.equal(h.rows[0].note, 'سُلّم بحضور المشرف');
+    assert.equal(h.rows[0].changed_by, OPS);
   });
 });
 

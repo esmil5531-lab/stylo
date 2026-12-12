@@ -49,7 +49,7 @@ const PUSH_STATUS: Record<OrderStatus, string> = {
 async function pushOrderStatus(app: FastifyInstance, orderId: string): Promise<void> {
   try {
     const { rows } = await app.db.query(
-      `SELECT o.customer_id, o.order_number, o.status, o.delivery_code, s.name_ar AS store_name
+      `SELECT o.customer_id, o.order_number, o.status, s.name_ar AS store_name
          FROM orders o JOIN stores s ON s.id = o.store_id WHERE o.id = $1`,
       [orderId],
     );
@@ -57,10 +57,7 @@ async function pushOrderStatus(app: FastifyInstance, orderId: string): Promise<v
     if (!r || r.status === 'pending') return; // just ordered: the app already shows it
     await app.pusher.sendToUsers([r.customer_id], {
       title: `طلبك \u2066#${r.order_number}\u2069 من ${r.store_name} — ${STATUS_AR[r.status as OrderStatus]}`,
-      body:
-        r.status === 'shipped' && r.delivery_code
-          ? `${PUSH_STATUS.shipped} رمز التسليم: ${r.delivery_code} — أعطه للمندوب عند الاستلام فقط.`
-          : PUSH_STATUS[r.status as OrderStatus],
+      body: PUSH_STATUS[r.status as OrderStatus],
       data: { url: `/orders/${orderId}` },
     });
   } catch (err) {

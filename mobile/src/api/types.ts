@@ -243,8 +243,6 @@ export interface OrderSummary {
   placedAt: string;
   trackingNumber: string | null;
   cancelReason: string | null;
-  /** «رمز التسليم»: only once the driver picked the order up from the store (on its way); null otherwise. */
-  deliveryCode?: string | null;
   /** A Stylo driver is assigned (name/phone come only once the order is on its way). */
   driverAssigned?: boolean;
   /** The driver bringing the order: name + direct phone, only while on its way. */
@@ -390,8 +388,6 @@ export interface DriverOrder {
   items: DriverOrderItem[];
   canPickUp: boolean;
   canDeliver: boolean;
-  /** Ask the customer for their 4-digit delivery code before «تم التسليم». */
-  needsDeliveryCode?: boolean;
   /** «تعذّر التسليم» possible (parcel with the driver). */
   canFail: boolean;
   /** Failed delivery reason (for «أعِد إلى المتجر»). */
