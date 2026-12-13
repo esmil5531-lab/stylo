@@ -65,10 +65,10 @@ export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: strin
 
   // Store review account (REVIEW_LOGIN_PHONE/CODE, off by default): the fixed code, no message.
   const review = cfg.reviewLogin?.phone === phone ? cfg.reviewLogin : undefined;
-  const code = review ? review.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
+  let code = review ? review.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
   const expiresAt = new Date(ctx.now.getTime() + cfg.otpTtlSeconds * 1000);
-  await ctx.db.query(
-    `INSERT INTO otp_codes (phone, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4)`,
+  const inserted = await ctx.db.query(
+    `INSERT INTO otp_codes (phone, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4) RETURNING id`,
     [phone, hashCode(cfg.otpPepper, phone, code), expiresAt, ctx.now],
   );
   if (review) {
@@ -80,7 +80,15 @@ export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: strin
     };
   }
   try {
-    await messenger.sendOtp(phone, code);
+    const sent = await messenger.sendOtp(phone, code);
+    // Resala makes up its own code: that is the one the customer reads, so keep its hash instead.
+    if (sent && sent !== code) {
+      code = sent;
+      await ctx.db.query(
+        `UPDATE otp_codes SET code_hash = $1 WHERE id = $2`,
+        [hashCode(cfg.otpPepper, phone, code), inserted.rows[0].id],
+      );
+    }
   } catch (err) {
     // Development shows the code on screen anyway: a refused WhatsApp send (test numbers, an
     // unapproved template) must not block sign-in there. Production reports it (503).
