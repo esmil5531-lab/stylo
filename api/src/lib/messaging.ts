@@ -14,7 +14,9 @@ import { AppError } from './errors.js';
  * Providers:
  *  - console  : development. Nothing leaves the server; the OTP is echoed on screen (devCode).
  *  - whatsapp : POST https://graph.facebook.com/{version}/{phoneNumberId}/messages (Bearer WHATSAPP_TOKEN).
- *  - sms_http : optional fallback. POSTs { to, text } to SMS_HTTP_URL.
+ *  - sms_http : POSTs { to, text } to SMS_HTTP_URL — **sign-in codes only** (owner decision Dec 2026,
+ *               to keep the SMS bill low): order status updates are not sent by SMS; the customer
+ *               follows the order on its page («متابعة الطلب») and through app push.
  *
  * Every send is written to `message_log` (never the code itself).
  */
@@ -188,10 +190,8 @@ export function createMessenger(cfg: MessagingConfig, deps: Deps): Messenger {
         await record({ channel: 'sms', purpose: 'otp', to, ...r });
         if (!r.ok) throw new AppError(503, 'message_failed', 'تعذّر إرسال الرسالة، حاول بعد قليل');
       },
-      async sendOrderStatus(to, msg, orderId) {
-        const r = await post(sms.url, sms.token, { to, text: orderStatusText(msg) });
-        await record({ channel: 'sms', purpose: 'order_status', to, orderId, ...r });
-      },
+      // SMS carries sign-in codes only (owner decision Dec 2026): no order status messages, no cost.
+      async sendOrderStatus() {},
     };
   }
 
