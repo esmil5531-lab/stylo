@@ -287,16 +287,29 @@ export const useUpdateMyStore = () =>
 export const useLocateMapsLink = () =>
   useMutation({
     mutationFn: (link: string) =>
-      request<{ location: { lat: number; lng: number }; district: string | null }>('POST', '/admin/maps/locate', { link }),
+      request<{ location: { lat: number; lng: number } | null; district: string | null; link: string | null }>(
+        'POST',
+        '/admin/maps/locate',
+        { link },
+      ),
   });
 
 export const useSetStoreLocation = () =>
   useInvalidating(
-    ({ storeId, location }: { storeId: string | null; location: { lat: number; lng: number } | null }) =>
-      request<{ id: string; location: { lat: number; lng: number } | null; mapsUrl: string | null }>(
+    ({
+      storeId,
+      location,
+      mapsLink,
+    }: {
+      storeId: string | null;
+      location: { lat: number; lng: number } | null;
+      /** undefined = keep the saved link, null = remove it. */
+      mapsLink?: string | null;
+    }) =>
+      request<{ id: string; location: { lat: number; lng: number } | null; mapsLink: string | null; mapsUrl: string | null }>(
         'PUT',
         storeId ? `/admin/stores/${storeId}/location` : '/admin/my-store/location',
-        { location },
+        { location, mapsLink },
       ),
     [['my-store'], ['stores'], ['operations']],
   );

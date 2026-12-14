@@ -113,22 +113,32 @@ export function isGoogleMapsHost(host: string): boolean {
  * place keep it in the preview image (`staticmap?center=lat%2Clng`), in embedded /maps/ links and
  * in `APP_INITIALIZATION_STATE=[[[zoom,lng,lat]…`.
  */
+/**
+ * Google's server page of a text search (`?q=<name>` without coordinates) is not resolved yet: its
+ * preview and initial state show the default world view centred on the USA (37.0625, -95.677068).
+ * That is never a pin.
+ */
+const isDefaultView = (p: LatLng) => Math.abs(p.lat - 37.0625) < 0.01 && Math.abs(p.lng + 95.677068) < 0.01;
+const pagePoint = (lat: number, lng: number): LatLng | null => {
+  const p = valid(lat, lng);
+  return p && !isDefaultView(p) ? p : null;
+};
+
 export function readMapsPage(html: string): { location: LatLng | null; next: string | null } {
   const page = decodeAll(html.slice(0, 600_000));
-  const staticMap = /staticmap\?[^"'<>\s]*?(?:markers|center)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/.exec(page);
-  if (staticMap) {
-    const p = valid(Number(staticMap[1]), Number(staticMap[2]));
+  for (const staticMap of page.matchAll(/staticmap\?[^"'<>\s]*?(?:markers|center)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/g)) {
+    const p = pagePoint(Number(staticMap[1]), Number(staticMap[2]));
     if (p) return { location: p, next: null };
   }
   const urls = page.match(/https:\/\/(?:www\.|maps\.)?google\.[a-z.]+\/maps[^"'\s<>\\]*/g) ?? [];
   for (const u of urls) {
     const p = parseMapsLocation(u);
-    if (p) return { location: p, next: null };
+    if (p && !isDefaultView(p)) return { location: p, next: null };
   }
   const state = /APP_INITIALIZATION_STATE\s*=\s*\[\[\[\s*-?\d+(?:\.\d+)?\s*,\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*\]/.exec(page);
   if (state) {
     // [distance, lng, lat]
-    const p = valid(Number(state[2]), Number(state[1]));
+    const p = pagePoint(Number(state[2]), Number(state[1]));
     if (p) return { location: p, next: null };
   }
   const refresh = /http-equiv=["']?refresh["']?[^>]*url=([^"'>\s]+)/i.exec(page) ?? /location\.(?:replace|href)\s*\(?\s*=?\s*["']([^"']+)["']/.exec(page);
@@ -212,4 +222,24 @@ export async function resolveMapsLocation(input: string, fetchImpl: FetchLike = 
     }
   }
   return null;
+}
+
+/**
+ * The Google Maps link inside what was pasted (https, Google host), as typed — kept for a store
+ * when no pin can be read from it (the driver opens it as is). null = no such link.
+ */
+export function googleMapsLinkOf(input: string): string | null {
+  const m = /https?:\/\/[^\s"'<>]+/i.exec(toWestern(input.trim()));
+  if (!m) return null;
+  try {
+    const url = new URL(m[0]);
+    if (url.protocol !== 'https:' || !isGoogleMapsHost(url.hostname) || url.href.length > 2000) return null;
+    const h = url.hostname.toLowerCase();
+    // Only map pages: never google.com/url?q=… or a search page that leads elsewhere.
+    if (h !== 'maps.app.goo.gl' && h !== 'maps.google.com' && !url.pathname.startsWith('/maps')) return null;
+    if (h === 'consent.google.com') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
 }

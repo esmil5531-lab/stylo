@@ -402,6 +402,8 @@ export interface DriverOrder {
     /** Exact pin set by Stylo (null = open the written address). */
     lat?: number | null;
     lng?: number | null;
+    /** The store's own Google Maps link, opened as is when there is no exact pin. */
+    mapsLink?: string | null;
   };
   dropoff: {
     name: string;

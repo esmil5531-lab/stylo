@@ -113,7 +113,7 @@ const ORDER_SELECT = `
          o.delivery_failure, o.cancel_reason,
          o.shipping_address, o.placed_at, o.estimated_delivery_at, o.cash_collected_at, o.assigned_at, o.driver_seen_at,
          s.name_ar AS store_name, s.phone AS store_phone, s.city AS store_city, s.district AS store_district,
-         s.address_line AS store_address, s.lat AS store_lat, s.lng AS store_lng,
+         s.address_line AS store_address, s.lat AS store_lat, s.lng AS store_lng, s.maps_link AS store_maps_link,
          c.full_name AS customer_name, COALESCE(o.shipping_address->>'phone', c.phone) AS customer_phone,
          (SELECT COALESCE(json_agg(json_build_object('name', oi.product_name_ar, 'size', oi.size,
                                                      'color', oi.color_name_ar, 'quantity', oi.quantity,
@@ -153,6 +153,8 @@ function mapDriverOrder(r: any) {
       /** Exact pin set by Stylo on the operations map (null = use the written address). */
       lat: r.store_lat === null ? null : Number(r.store_lat),
       lng: r.store_lng === null ? null : Number(r.store_lng),
+      /** The store's own Google Maps link (used when there is no exact pin). */
+      mapsLink: (r.store_maps_link ?? null) as string | null,
     },
     dropoff: {
       name: (addr.recipient_name ?? r.customer_name) as string,

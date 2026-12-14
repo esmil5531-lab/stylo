@@ -14,7 +14,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { createPool, type Pool } from '../src/db.js';
 import { inTripoli, nearestDistrict } from '../src/lib/geo.js';
-import { isGoogleMapsHost, parseMapsLocation, resolveMapsLocation } from '../src/lib/maps-link.js';
+import { googleMapsLinkOf, isGoogleMapsHost, parseMapsLocation, readMapsPage, resolveMapsLocation } from '../src/lib/maps-link.js';
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgresql://stylo:stylo@localhost:5432/stylo_test';
 const ROOT = fileURLToPath(new URL('../../database/', import.meta.url));
@@ -278,5 +278,28 @@ describe('an address picked on the map', () => {
     assert.ok(row, 'the order is on the operations screen');
     assert.equal(row.location.approx, false);
     assert.equal(row.address.mapsUrl, link);
+  });
+});
+
+describe('Google default world view and kept links', () => {
+  it('never takes the default view (USA) of an unresolved place page for a pin', () => {
+    const html =
+      '<meta content="https://maps.google.com/maps/api/staticmap?center=37.0625%2C-95.677068&amp;zoom=4" itemprop="image">' +
+      '<script>window.APP_INITIALIZATION_STATE=[[[2.6E7,-95.677068,37.06250000000001],[0,0,0]]]</script>';
+    assert.equal(readMapsPage(html).location, null);
+    // A real pin further down the page is still found.
+    const pinned = html + '<meta content="https://maps.google.com/maps/api/staticmap?markers=32.8872%2C13.1913&amp;zoom=15">';
+    assert.deepEqual(readMapsPage(pinned).location, { lat: 32.8872, lng: 13.1913 });
+  });
+
+  it('keeps only https Google Maps links', () => {
+    assert.equal(googleMapsLinkOf('شوف https://maps.app.goo.gl/AbC123 هنا'), 'https://maps.app.goo.gl/AbC123');
+    assert.equal(googleMapsLinkOf('https://www.google.com/maps/place/X/@32.8,13.1,17z'), 'https://www.google.com/maps/place/X/@32.8,13.1,17z');
+    assert.equal(googleMapsLinkOf('https://goo.gl/maps/AbC'), 'https://goo.gl/maps/AbC');
+    assert.equal(googleMapsLinkOf('https://goo.gl/AbC'), null);
+    assert.equal(googleMapsLinkOf('https://www.google.com/url?q=https://evil.example'), null);
+    assert.equal(googleMapsLinkOf('http://maps.app.goo.gl/AbC'), null);
+    assert.equal(googleMapsLinkOf('https://evil.example/maps'), null);
+    assert.equal(googleMapsLinkOf('32.8872, 13.1913'), null);
   });
 });

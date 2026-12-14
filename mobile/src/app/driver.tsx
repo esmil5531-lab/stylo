@@ -266,9 +266,13 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
       name={order.pickup.storeName}
       lines={[[order.pickup.district, order.pickup.address, order.pickup.city].filter(Boolean).join('، ')]}
       phone={order.pickup.phone}
-      map={mapsUrl([order.pickup.address, order.pickup.district, order.pickup.city], order.pickup)}
+      map={
+        hasPin(order.pickup) || !order.pickup.mapsLink
+          ? mapsUrl([order.pickup.address, order.pickup.district, order.pickup.city], order.pickup)
+          : order.pickup.mapsLink
+      }
       mapLabel={t.storeMap}
-      exact={hasPin(order.pickup)}
+      exact={hasPin(order.pickup) || !!order.pickup.mapsLink}
       compact={onTheRoad}
     />
   );

@@ -94,7 +94,7 @@ import { getServiceCities } from '../../lib/coverage.js';
 import { LAUNCH_RESET_PHRASE, planLaunchReset } from '../../lib/launch-reset.js';
 import { checkMediaStorage } from '../../lib/media-check.js';
 import { getOperations, setStoreLocation } from './operations.admin.js';
-import { resolveMapsLocation } from '../../lib/maps-link.js';
+import { googleMapsLinkOf, resolveMapsLocation } from '../../lib/maps-link.js';
 import { nearestDistrict, roundPoint } from '../../lib/geo.js';
 
 declare module 'fastify' {
@@ -372,12 +372,23 @@ export async function adminRoutes(app: FastifyInstance) {
     const staff = can(req, 'store.profile');
     return { store: await updateOwnStore(app.ctx(req), staff, StoreProfile.parse(req.body)) };
   });
+  /** A pin and/or the pasted Google Maps link (kept when it has no readable pin). mapsLink omitted = unchanged. */
+  const StoreLocationBody = z.object({
+    location: LibyaPoint.nullable(),
+    mapsLink: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => googleMapsLinkOf(v) === v, 'رابط خرائط قوقل غير صالح')
+      .nullable()
+      .optional(),
+  });
   /** «موقع المتجر على خرائط قوقل» set by the store itself (null = back to its written address). */
   app.put('/my-store/location', async (req) => {
     const staff = can(req, 'store.profile');
     if (!staff.storeId) throw forbidden('هذه الصفحة لموظفي المتاجر');
-    const { location } = z.object({ location: LibyaPoint.nullable() }).parse(req.body);
-    return setStoreLocation(app.ctx(req), staff.storeId, location);
+    const { location, mapsLink } = StoreLocationBody.parse(req.body);
+    return setStoreLocation(app.ctx(req), staff.storeId, location, mapsLink);
   });
   /**
    * Reads a pasted Google Maps link (full or maps.app.goo.gl short link, followed on Google hosts
@@ -392,12 +403,16 @@ export async function adminRoutes(app: FastifyInstance) {
     enforceLimit(mapsLinks, staff.userId, reply);
     const { link } = z.object({ link: z.string().trim().min(3, 'الصق رابط الموقع').max(2000) }).parse(req.body);
     const found = await resolveMapsLocation(link, app.mapsFetch);
+    const mapsLink = googleMapsLinkOf(link);
+    // A real Google Maps link whose pin Google does not give away (a named place shared from the
+    // app): accepted all the same — the store keeps the link and the driver opens it as is.
+    if (!found && mapsLink) return { location: null, district: null, link: mapsLink };
     if (!found) {
       throw badRequest('location_not_found', 'لم نتمكن من قراءة الموقع من هذا الرابط. جرّب نسخه من زر «مشاركة» في خرائط قوقل، أو اضغط مطولاً على المكان في خرائط قوقل وانسخ الإحداثيات (مثل 32.8872, 13.1913) والصقها هنا');
     }
     const point = roundPoint(found);
     if (!LibyaPoint.safeParse(point).success) throw badRequest('outside_libya', 'هذا الموقع خارج ليبيا');
-    return { location: point, district: nearestDistrict(point) };
+    return { location: point, district: nearestDistrict(point), link: mapsLink };
   });
 
   // ------------------------------------------------------------ products & sizes
@@ -813,8 +828,8 @@ export async function adminRoutes(app: FastifyInstance) {
   app.put('/stores/:id/location', async (req) => {
     can(req, 'stores.write');
     const { id } = IdParams.parse(req.params);
-    const { location } = z.object({ location: LibyaPoint.nullable() }).parse(req.body);
-    return setStoreLocation(app.ctx(req), id, location);
+    const { location, mapsLink } = StoreLocationBody.parse(req.body);
+    return setStoreLocation(app.ctx(req), id, location, mapsLink);
   });
   /** «تصفير الإطلاق»: what the launch reset would erase. Read only — the reset is a command-line tool. */
   app.get('/launch-reset', async (req) => {

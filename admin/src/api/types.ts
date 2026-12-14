@@ -78,6 +78,8 @@ export interface AdminStore {
   /** Exact pin («موقع المتجر على خرائط قوقل»), null = the driver searches the written address. */
   location: { lat: number; lng: number } | null;
   mapsUrl: string | null;
+  /** The pasted Google Maps link, kept when it had no readable pin. */
+  mapsLink: string | null;
   prepHours: number;
   deliveryFee: number;
   status: StoreStatus;

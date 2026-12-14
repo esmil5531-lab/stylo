@@ -266,13 +266,20 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
 }
 
 /** Staff pin a store on the operations map (`stores.write`); null clears it (back to its district). */
-export async function setStoreLocation(ctx: Ctx, storeId: string, input: { lat: number; lng: number } | null) {
+export async function setStoreLocation(
+  ctx: Ctx,
+  storeId: string,
+  input: { lat: number; lng: number } | null,
+  /** The pasted Google Maps link; undefined = keep the saved one, null = remove it. */
+  mapsLink?: string | null,
+) {
   const point = input ? roundPoint(input) : null;
-  const { rowCount } = await ctx.db.query(`UPDATE stores SET lat = $2, lng = $3 WHERE id = $1`, [
-    storeId,
-    point?.lat ?? null,
-    point?.lng ?? null,
-  ]);
-  if (!rowCount) throw notFound('المتجر');
-  return { id: storeId, location: point, mapsUrl: point ? googleMapsUrl(point) : null };
+  const { rows } = await ctx.db.query<{ maps_link: string | null }>(
+    `UPDATE stores SET lat = $2, lng = $3, maps_link = CASE WHEN $4 THEN $5 ELSE maps_link END
+      WHERE id = $1 RETURNING maps_link`,
+    [storeId, point?.lat ?? null, point?.lng ?? null, mapsLink !== undefined, mapsLink ?? null],
+  );
+  if (!rows[0]) throw notFound('المتجر');
+  const link = rows[0].maps_link;
+  return { id: storeId, location: point, mapsLink: link, mapsUrl: point ? googleMapsUrl(point) : link };
 }

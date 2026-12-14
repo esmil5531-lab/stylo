@@ -24,6 +24,13 @@ const DRIVER = '00000000-0000-0000-0000-000000000011';
 const LAURA = '10000000-0000-0000-0000-000000000001';
 const SHOP = { lat: 32.8872, lng: 13.1913 };
 const SHORT = 'https://maps.app.goo.gl/StoreXyz';
+/** A named place shared from the Google Maps app: its page only shows Google's default world view. */
+const NAMED = 'https://maps.app.goo.gl/2F2E4npqUFnamedPlace';
+const NAMED_PAGE = 'https://maps.google.com/?q=Laura+Boutique&ftid=0x13a8930000000001:0x1d2b000000000002';
+// Exactly what Google serves for a text place before its scripts run (seen live, Dec 2026).
+const DEFAULT_VIEW_HTML =
+  '<html><meta content="https://maps.google.com/maps/api/staticmap?center=37.0625%2C-95.677068&amp;zoom=4&amp;size=900x900" itemprop="image">' +
+  '<script>window.APP_INITIALIZATION_STATE=[[[2.608160252827102E7,-95.677068,37.06250000000001],[0,0,0]]]</script></html>';
 
 let pool: Pool;
 let app: FastifyInstance;
@@ -35,6 +42,8 @@ async function fakeFetch(url: string): Promise<Response> {
       headers: { location: `https://www.google.com/maps/place/Laura/@${SHOP.lat},${SHOP.lng},17z` },
     });
   }
+  if (url === NAMED) return new Response(null, { status: 302, headers: { location: NAMED_PAGE } });
+  if (url === NAMED_PAGE) return new Response(DEFAULT_VIEW_HTML, { status: 200, headers: { 'content-type': 'text/html' } });
   throw new Error(`unexpected request to ${url}`);
 }
 
@@ -111,5 +120,38 @@ describe('store location on Google Maps', () => {
     const cleared = await as(LAURA_OWNER, 'PUT', '/v1/admin/my-store/location', { location: null });
     assert.equal(cleared.json().location, null);
     assert.equal((await as(LAURA_OWNER, 'GET', '/v1/admin/my-store')).json().store.mapsUrl, null);
+  });
+
+  it('a share link without a readable pin is accepted: the store keeps the link, the driver opens it', async () => {
+    // Google's default world view (USA) is never taken for the store's location.
+    const res = await as(LAURA_OWNER, 'POST', '/v1/admin/maps/locate', { link: `موقعنا: ${NAMED}` });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.deepEqual(res.json(), { location: null, district: null, link: NAMED });
+    // With a pin the link comes back too.
+    assert.equal((await as(LAURA_OWNER, 'POST', '/v1/admin/maps/locate', { link: SHORT })).json().link, SHORT);
+    // Plain coordinates carry no link.
+    assert.equal((await as(LAURA_OWNER, 'POST', '/v1/admin/maps/locate', { link: '32.8872, 13.1913' })).json().link, null);
+
+    const saved = await as(LAURA_OWNER, 'PUT', '/v1/admin/my-store/location', { location: null, mapsLink: NAMED });
+    assert.equal(saved.statusCode, 200, saved.body);
+    assert.deepEqual(saved.json(), { id: LAURA, location: null, mapsLink: NAMED, mapsUrl: NAMED });
+    const mine = (await as(LAURA_OWNER, 'GET', '/v1/admin/my-store')).json().store;
+    assert.equal(mine.mapsLink, NAMED);
+    assert.equal(mine.mapsUrl, NAMED);
+    const pickup = ((await as(DRIVER, 'GET', '/v1/driver/orders')).json().active as { pickup: { storeName: string; mapsLink: string | null } }[])
+      .map((o) => o.pickup)
+      .find((p) => p.mapsLink);
+    assert.equal(pickup?.mapsLink, NAMED);
+
+    // Only Google Maps links are kept (no other site, no google.com/url redirect).
+    for (const bad of ['https://evil.example/maps', 'https://www.google.com/url?q=https://evil.example', 'http://maps.app.goo.gl/x']) {
+      assert.equal((await as(LAURA_OWNER, 'PUT', '/v1/admin/my-store/location', { location: null, mapsLink: bad })).statusCode, 400, bad);
+    }
+    // A pin set later (operations map drag) keeps the link; «إزالة الموقع» clears both.
+    const pinned = await as(ADMIN, 'PUT', `/v1/admin/stores/${LAURA}/location`, { location: SHOP });
+    assert.equal(pinned.json().mapsLink, NAMED);
+    assert.match(pinned.json().mapsUrl, /32\.8872,13\.1913/);
+    const cleared = await as(LAURA_OWNER, 'PUT', '/v1/admin/my-store/location', { location: null, mapsLink: null });
+    assert.deepEqual(cleared.json(), { id: LAURA, location: null, mapsLink: null, mapsUrl: null });
   });
 });

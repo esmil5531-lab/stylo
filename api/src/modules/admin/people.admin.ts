@@ -35,7 +35,7 @@ async function assertPhoneFree(db: Queryable, phone: string, email?: string | nu
 
 const STORE_SELECT = `
   SELECT s.id, s.slug, s.name_ar, s.name_en, s.logo_text, s.brand_color, s.city, s.district, s.address_line,
-         s.phone, s.lat, s.lng, s.prep_hours, s.delivery_fee, s.status, s.is_featured, s.commission_bps, s.rating_avg, s.created_at,
+         s.phone, s.lat, s.lng, s.maps_link, s.prep_hours, s.delivery_fee, s.status, s.is_featured, s.commission_bps, s.rating_avg, s.created_at,
          u.id AS owner_id, u.full_name AS owner_name, u.phone AS owner_phone,
          (s.city IN (SELECT city FROM service_cities)) AS in_service_area,
          (SELECT count(*)::int FROM products p WHERE p.store_id = s.id AND p.status = 'active') AS products_count,
@@ -60,7 +60,12 @@ function mapStore(r: any) {
     phone: r.phone as string | null,
     /** Exact pin («موقع المتجر على خرائط قوقل»): the driver's route to the store opens straight to it. */
     location: r.lat === null || r.lat === undefined ? null : { lat: Number(r.lat), lng: Number(r.lng) },
-    mapsUrl: r.lat === null || r.lat === undefined ? null : googleMapsUrl({ lat: Number(r.lat), lng: Number(r.lng) }),
+    /** The pasted Google Maps link, kept when it had no readable pin (the driver opens it as is). */
+    mapsLink: (r.maps_link ?? null) as string | null,
+    mapsUrl:
+      r.lat === null || r.lat === undefined
+        ? ((r.maps_link ?? null) as string | null)
+        : googleMapsUrl({ lat: Number(r.lat), lng: Number(r.lng) }),
     prepHours: r.prep_hours as number,
     deliveryFee: r.delivery_fee as number,
     status: r.status as (typeof STORE_STATUSES)[number],
