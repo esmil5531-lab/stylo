@@ -283,6 +283,24 @@ export const useUpdateMyStore = () =>
     [['my-store'], ['stores']],
   );
 
+// «موقع المتجر على خرائط قوقل»: a pasted Google Maps link → a point (nothing saved), then save it.
+export const useLocateMapsLink = () =>
+  useMutation({
+    mutationFn: (link: string) =>
+      request<{ location: { lat: number; lng: number }; district: string | null }>('POST', '/admin/maps/locate', { link }),
+  });
+
+export const useSetStoreLocation = () =>
+  useInvalidating(
+    ({ storeId, location }: { storeId: string | null; location: { lat: number; lng: number } | null }) =>
+      request<{ id: string; location: { lat: number; lng: number } | null; mapsUrl: string | null }>(
+        'PUT',
+        storeId ? `/admin/stores/${storeId}/location` : '/admin/my-store/location',
+        { location },
+      ),
+    [['my-store'], ['stores'], ['operations']],
+  );
+
 // ---------------------------------------------------------------- products & sizes
 export const useCategories = () =>
   useQuery({
@@ -578,14 +596,6 @@ export const useOpsAssignDriver = () => {
   });
 };
 
-export const useSetStoreLocation = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { storeId: string; location: { lat: number; lng: number } | null }) =>
-      request('PUT', `/admin/stores/${v.storeId}/location`, { location: v.location }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['operations'] }),
-  });
-};
 
 /** «تصفير الإطلاق»: the plan only (general manager). The reset itself is a command-line tool. */
 export const useLaunchResetPlan = (enabled: boolean) =>

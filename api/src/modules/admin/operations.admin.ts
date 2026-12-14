@@ -3,7 +3,7 @@ import type { Ctx } from '../../lib/context.js';
 import { notFound } from '../../lib/errors.js';
 import { mediaVariant } from '../../lib/media.js';
 import { orderThumbsSql } from '../../lib/order-item-image.js';
-import { placeOnMap, type MapPoint } from '../../lib/geo.js';
+import { googleMapsUrl, placeOnMap, roundPoint, type MapPoint } from '../../lib/geo.js';
 import { type DriverContact, driverContacts, siteBase } from './driver-contact.js';
 import type { StaffContext } from './permissions.js';
 
@@ -266,12 +266,13 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
 }
 
 /** Staff pin a store on the operations map (`stores.write`); null clears it (back to its district). */
-export async function setStoreLocation(ctx: Ctx, storeId: string, point: { lat: number; lng: number } | null) {
+export async function setStoreLocation(ctx: Ctx, storeId: string, input: { lat: number; lng: number } | null) {
+  const point = input ? roundPoint(input) : null;
   const { rowCount } = await ctx.db.query(`UPDATE stores SET lat = $2, lng = $3 WHERE id = $1`, [
     storeId,
     point?.lat ?? null,
     point?.lng ?? null,
   ]);
   if (!rowCount) throw notFound('المتجر');
-  return { id: storeId, location: point };
+  return { id: storeId, location: point, mapsUrl: point ? googleMapsUrl(point) : null };
 }

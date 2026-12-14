@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useMyStore, useMyStoreBank, useSaveMyStoreBank, useUpdateMyStore } from '@/api/hooks';
 import type { AdminStore, StoreBank } from '@/api/types';
 import { IntInput, Money, PhoneInput, phoneToInput } from '@/components/inputs';
+import { StoreLocationField } from '@/components/StoreLocation';
 import { Async, Badge, Empty, ErrorAlert, Field, PageHead } from '@/components/ui';
 import { STORE_STATUS } from '@/lib/constants';
 import { normaliseLibyanPhone, parseIntInput, toWesternDigits } from '@/lib/numbers';
@@ -114,6 +115,7 @@ function MyStoreForm({ store }: { store: AdminStore }) {
               >
                 <IntInput value={f.prepHours} onChange={(v) => set('prepHours', v)} unit="ساعة" />
               </Field>
+              <StoreLocationField store={store} storeId={null} />
             </div>
           </section>
 

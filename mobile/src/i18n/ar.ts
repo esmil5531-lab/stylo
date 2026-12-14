@@ -366,6 +366,10 @@ export const ar = {
     call: 'اتصال',
     whatsapp: 'واتساب',
     directions: 'الخريطة',
+    storeMap: 'موقع المتجر على خرائط قوقل',
+    customerMap: 'موقع الزبون على خرائط قوقل',
+    exactPin: 'موقع محدد بدقة — يفتح الطريق مباشرة',
+    approxPin: 'لا يوجد موقع محدد — البحث بالعنوان المكتوب، تأكد بالاتصال',
     waitingStore: 'بانتظار تجهيز المتجر',
     pickedUp: 'استلمت الطلب من المتجر',
     confirmPickUp: (n: number) =>

@@ -94,6 +94,8 @@ import { getServiceCities } from '../../lib/coverage.js';
 import { LAUNCH_RESET_PHRASE, planLaunchReset } from '../../lib/launch-reset.js';
 import { checkMediaStorage } from '../../lib/media-check.js';
 import { getOperations, setStoreLocation } from './operations.admin.js';
+import { resolveMapsLocation } from '../../lib/maps-link.js';
+import { nearestDistrict, roundPoint } from '../../lib/geo.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -369,6 +371,33 @@ export async function adminRoutes(app: FastifyInstance) {
   app.patch('/my-store', async (req) => {
     const staff = can(req, 'store.profile');
     return { store: await updateOwnStore(app.ctx(req), staff, StoreProfile.parse(req.body)) };
+  });
+  /** «موقع المتجر على خرائط قوقل» set by the store itself (null = back to its written address). */
+  app.put('/my-store/location', async (req) => {
+    const staff = can(req, 'store.profile');
+    if (!staff.storeId) throw forbidden('هذه الصفحة لموظفي المتاجر');
+    const { location } = z.object({ location: LibyaPoint.nullable() }).parse(req.body);
+    return setStoreLocation(app.ctx(req), staff.storeId, location);
+  });
+  /**
+   * Reads a pasted Google Maps link (full or maps.app.goo.gl short link, followed on Google hosts
+   * only) or "lat,lng" into a point — for a store's location. Nothing is saved here.
+   */
+  const mapsLinks = optionalLimiter(app.config.limits.enabled, app.config.limits.mapsLinksPerUserHour, 3_600_000);
+  app.post('/maps/locate', async (req, reply) => {
+    const staff = req.staff!;
+    if (!staff.permissions.has('stores.write') && !(staff.storeId && staff.permissions.has('store.profile'))) {
+      throw forbidden('ليست لديك صلاحية لتعديل موقع المتجر');
+    }
+    enforceLimit(mapsLinks, staff.userId, reply);
+    const { link } = z.object({ link: z.string().trim().min(3, 'الصق رابط الموقع').max(2000) }).parse(req.body);
+    const found = await resolveMapsLocation(link, app.mapsFetch);
+    if (!found) {
+      throw badRequest('location_not_found', 'لم نتمكن من قراءة الموقع من هذا الرابط. انسخ الرابط من زر «مشاركة» في خرائط قوقل');
+    }
+    const point = roundPoint(found);
+    if (!LibyaPoint.safeParse(point).success) throw badRequest('outside_libya', 'هذا الموقع خارج ليبيا');
+    return { location: point, district: nearestDistrict(point) };
   });
 
   // ------------------------------------------------------------ products & sizes

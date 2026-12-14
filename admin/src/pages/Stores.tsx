@@ -4,6 +4,7 @@ import { useCreateStore, useMe, useStores, useUpdateStore, type StoreInput } fro
 import type { AdminStore, StoreStatus } from '@/api/types';
 import { Count, IntInput, Money, MoneyInput, Percent, PercentInput, Phone, PhoneInput, phoneToInput } from '@/components/inputs';
 import { Can, useCan } from '@/components/Layout';
+import { StoreLocationField } from '@/components/StoreLocation';
 import { Async, Badge, Empty, ErrorAlert, Field, Icon, Modal, PageHead } from '@/components/ui';
 import { LIBYAN_CITIES, STORE_STATUS } from '@/lib/constants';
 import { dirhamsToInput, formatLYD, parseLYD } from '@/lib/format';
@@ -259,6 +260,13 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
         <Field label="العنوان التفصيلي" hint="الشارع وأقرب معلم — نقطة استلام السائق" full>
           <input className="input" value={f.addressLine} onChange={(e) => set('addressLine', e.target.value)} />
         </Field>
+        {store ? (
+          <StoreLocationField store={store} storeId={store.id} />
+        ) : (
+          <p className="muted small full" style={{ margin: 0 }}>
+            بعد إضافة المتجر افتحه مرة أخرى لتحديد موقعه على خرائط قوقل.
+          </p>
+        )}
         <Field
           label="رسوم التوصيل المباشر"
           required

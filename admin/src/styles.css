@@ -848,3 +848,11 @@ table.table { width: 100%; border-collapse: collapse; }
   .catalog-new { width: 100%; justify-content: center; }
   .catalog-tabs { overflow-x: auto; }
 }
+
+/* «موقع المتجر على خرائط قوقل» */
+.store-location { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.store-location .field-hint { margin: 0; }
+.store-location-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.store-location-paste { display: flex; gap: 8px; flex-wrap: wrap; }
+.store-location-paste .input { flex: 1 1 200px; min-width: 0; }
+.store-location > .btn-sm { align-self: flex-start; }

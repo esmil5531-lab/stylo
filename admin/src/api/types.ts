@@ -75,6 +75,9 @@ export interface AdminStore {
   district: string | null;
   addressLine: string | null;
   phone: string | null;
+  /** Exact pin («موقع المتجر على خرائط قوقل»), null = the driver searches the written address. */
+  location: { lat: number; lng: number } | null;
+  mapsUrl: string | null;
   prepHours: number;
   deliveryFee: number;
   status: StoreStatus;

@@ -233,14 +233,19 @@ function open(url: string) {
 }
 
 /**
- * Google Maps (the app when installed, else the browser): the exact pin when Stylo set one on
- * the operations map or the customer picked on the map (migration 0031), else the written address.
+ * Google Maps (the app when installed, else the browser). With an exact pin (the store's location
+ * set in the back office, or the customer's map pin — migration 0031) it opens the route straight
+ * to it; otherwise it searches the written address.
  */
 function mapsUrl(parts: (string | null | undefined)[], pin?: { lat?: number | null; lng?: number | null }): string {
-  const q =
-    pin?.lat != null && pin?.lng != null ? `${pin.lat},${pin.lng}` : [...parts.filter(Boolean), 'ليبيا'].join('، ');
+  if (pin?.lat != null && pin?.lng != null) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}&travelmode=driving`;
+  }
+  const q = [...parts.filter(Boolean), 'ليبيا'].join('، ');
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 }
+
+const hasPin = (p: { lat?: number | null; lng?: number | null }) => p.lat != null && p.lng != null;
 
 function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
   const pickUp = useDriverPickUp();
@@ -262,6 +267,8 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
       lines={[[order.pickup.district, order.pickup.address, order.pickup.city].filter(Boolean).join('، ')]}
       phone={order.pickup.phone}
       map={mapsUrl([order.pickup.address, order.pickup.district, order.pickup.city], order.pickup)}
+      mapLabel={t.storeMap}
+      exact={hasPin(order.pickup)}
       compact={onTheRoad}
     />
   );
@@ -276,7 +283,9 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
       landmark={d.landmark}
       phone={d.phone}
       whatsapp
-      map={d.mapsUrl ?? mapsUrl([d.street, d.district, d.landmark, d.city], d)}
+      map={hasPin(d) ? mapsUrl([], d) : (d.mapsUrl ?? mapsUrl([d.street, d.district, d.landmark, d.city], d))}
+      mapLabel={t.customerMap}
+      exact={hasPin(d) || !!d.mapsUrl}
     />
   );
 
@@ -474,6 +483,8 @@ function Stop({
   phone,
   whatsapp,
   map,
+  mapLabel,
+  exact,
   compact,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
@@ -484,6 +495,10 @@ function Stop({
   phone: string | null;
   whatsapp?: boolean;
   map: string;
+  /** «موقع المتجر / الزبون على خرائط قوقل». */
+  mapLabel: string;
+  /** An exact pin (route opens straight to it) rather than a search by the written address. */
+  exact: boolean;
   /** Already done (picked up): one line, no buttons. */
   compact?: boolean;
 }) {
@@ -516,6 +531,16 @@ function Stop({
           )}
         </View>
       </View>
+      <Pressable
+        onPress={() => open(map)}
+        style={({ pressed }) => [styles.mapBtn, pressed && { opacity: 0.85 }]}
+        accessibilityRole="link"
+        accessibilityLabel={`${mapLabel}: ${name}`}
+      >
+        <Ionicons name="navigate" size={18} color={colors.white} />
+        <Text style={styles.mapBtnText}>{mapLabel}</Text>
+      </Pressable>
+      <Text style={[styles.mapHint, !exact && styles.mapHintApprox]}>{exact ? t.exactPin : t.approxPin}</Text>
       <View style={styles.actions}>
         {phone && <Action icon="call" label={t.call} a11y={`${t.call} ${name}`} onPress={() => open(`tel:${phone}`)} solid />}
         {phone && whatsapp && (
@@ -526,7 +551,6 @@ function Stop({
             onPress={() => open(`https://wa.me/${whatsappNumber(phone)}`)}
           />
         )}
-        <Action icon="navigate-outline" label={t.directions} a11y={`${t.directions} ${name}`} onPress={() => open(map)} />
       </View>
     </View>
   );
@@ -658,6 +682,20 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  mapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.sm,
+    backgroundColor: colors.secondary,
+    marginTop: spacing.sm,
+  },
+  mapBtnText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 24, color: colors.white },
+  mapHint: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18, color: colors.inkMuted, marginTop: 4, marginBottom: spacing.sm },
+  mapHintApprox: { color: colors.sale },
   action: {
     flexDirection: 'row',
     alignItems: 'center',
