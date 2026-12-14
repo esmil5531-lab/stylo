@@ -43,7 +43,68 @@ function sameHash(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: string) {
+/** The caller's IP, never stored as such: a peppered hash, enough to count requests per connection. */
+export function hashIp(pepper: string, ip: string): string {
+  return createHash('sha256').update(`${pepper}:ip:${ip}`).digest('hex');
+}
+
+/**
+ * Limits that cost money are counted in the database (Vercel runs several instances, each with its
+ * own memory): requests per IP per hour, and sign-in messages per Libya day for all numbers
+ * together (SMS_DAILY_MAX — staff and drivers are exempt so the back office always works).
+ * Serialised by an advisory lock so two requests at the limit cannot both pass; the lock is held
+ * only while counting and inserting, never while the message is sent.
+ */
+async function reserveOtp(
+  ctx: Ctx,
+  phone: string,
+  ipHash: string | null,
+  insert: (db: Queryable) => Promise<string>,
+): Promise<string> {
+  const cfg = ctx.config.auth;
+  return inTransaction(ctx.db, async (db) => {
+    await db.query(`SELECT pg_advisory_xact_lock(hashtext('stylo.otp_limits'))`);
+    if (ipHash) {
+      const ip = await db.query(
+        `SELECT count(*)::int AS n, min(created_at) AS oldest FROM otp_codes
+          WHERE ip_hash = $1 AND created_at > $2::timestamptz - interval '1 hour'`,
+        [ipHash, ctx.now],
+      );
+      if (ip.rows[0].n >= cfg.otpMaxPerIpHour) {
+        const oldest = ip.rows[0].oldest as Date;
+        const retryAfter = Math.max(1, Math.ceil((oldest.getTime() + 3_600_000 - ctx.now.getTime()) / 1000));
+        throw new AppError(429, 'otp_ip_limit', 'طلبات رموز كثيرة من هذا الاتصال، حاول بعد قليل', { retryAfter });
+      }
+    }
+    if (cfg.smsDailyMax > 0) {
+      const team = await db.query(
+        `SELECT 1 FROM users u
+          WHERE u.phone = $1 AND u.deleted_at IS NULL
+            AND (EXISTS (SELECT 1 FROM staff_members s WHERE s.user_id = u.id AND s.is_active)
+                 OR EXISTS (SELECT 1 FROM drivers d WHERE d.user_id = u.id AND d.is_active))`,
+        [phone],
+      );
+      if (!team.rows[0]) {
+        const today = await db.query(
+          `SELECT count(*)::int AS n FROM otp_codes
+            WHERE created_at >= (date_trunc('day', $1::timestamptz AT TIME ZONE 'Africa/Tripoli') AT TIME ZONE 'Africa/Tripoli')
+              AND ($2::text IS NULL OR phone <> $2)`,
+          [ctx.now, cfg.reviewLogin?.phone ?? null],
+        );
+        if (today.rows[0].n >= cfg.smsDailyMax) {
+          throw new AppError(
+            429,
+            'sms_daily_limit',
+            'نعتذر، خدمة رمز الدخول مشغولة اليوم. حاول مرة أخرى غداً، أو تواصل مع خدمة عملاء ستايلو',
+          );
+        }
+      }
+    }
+    return insert(db);
+  });
+}
+
+export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: string, opts: { ip?: string } = {}) {
   const cfg = ctx.config.auth;
   const phone = normalisePhone(rawPhone);
 
@@ -67,10 +128,14 @@ export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: strin
   const review = cfg.reviewLogin?.phone === phone ? cfg.reviewLogin : undefined;
   let code = review ? review.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
   const expiresAt = new Date(ctx.now.getTime() + cfg.otpTtlSeconds * 1000);
-  const inserted = await ctx.db.query(
-    `INSERT INTO otp_codes (phone, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4) RETURNING id`,
-    [phone, hashCode(cfg.otpPepper, phone, code), expiresAt, ctx.now],
-  );
+  const ipHash = opts.ip ? hashIp(cfg.otpPepper, opts.ip) : null;
+  const otpId = await reserveOtp(ctx, phone, review ? null : ipHash, async (db) => {
+    const { rows: ins } = await db.query(
+      `INSERT INTO otp_codes (phone, code_hash, expires_at, created_at, ip_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [phone, hashCode(cfg.otpPepper, phone, code), expiresAt, ctx.now, ipHash],
+    );
+    return ins[0].id as string;
+  });
   if (review) {
     return {
       phone,
@@ -86,7 +151,7 @@ export async function requestOtp(ctx: Ctx, messenger: Messenger, rawPhone: strin
       code = sent;
       await ctx.db.query(
         `UPDATE otp_codes SET code_hash = $1 WHERE id = $2`,
-        [hashCode(cfg.otpPepper, phone, code), inserted.rows[0].id],
+        [hashCode(cfg.otpPepper, phone, code), otpId],
       );
     }
   } catch (err) {

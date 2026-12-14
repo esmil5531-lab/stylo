@@ -116,6 +116,11 @@ const EnvSchema = z.object({
   MEDIA_MAX_MB: z.coerce.number().positive().max(50).optional(),
   /** Code requests per IP per hour. Default 30 in production, 1000 in development (test runs). */
   OTP_MAX_PER_IP_HOUR: z.coerce.number().int().positive().optional(),
+  /**
+   * Sign-in messages (SMS / WhatsApp) per Libya calendar day, all numbers together — protects the
+   * Resala balance. Default 150 in production, off elsewhere; 0 = no cap. Staff and drivers are exempt.
+   */
+  SMS_DAILY_MAX: z.coerce.number().int().min(0).max(100_000).optional(),
   /** New guest sessions per IP per hour. Default 60 in production, 1000 in development. */
   GUEST_MAX_PER_IP_HOUR: z.coerce.number().int().positive().optional(),
   /** A pending order older than this (minutes) is flagged in the back office (late, unconfirmed). */
@@ -176,6 +181,8 @@ export interface AuthConfig {
   otpMaxPerHour: number;
   /** At most this many code requests per IP address per hour (carrier NAT: keep it generous). */
   otpMaxPerIpHour: number;
+  /** Sign-in messages per Libya day for everyone (0 = no cap); staff and drivers are exempt. */
+  smsDailyMax: number;
   otpResendSeconds: number;
   /** Customer/guest access token lifetime; the app renews it silently with the refresh token. */
   customerAccessHours: number;
@@ -422,6 +429,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       otpMaxAttempts: 5,
       otpMaxPerHour: 5,
       otpMaxPerIpHour: e.OTP_MAX_PER_IP_HOUR ?? (production ? 30 : 1000),
+      smsDailyMax: e.SMS_DAILY_MAX ?? (production ? 150 : 0),
       otpResendSeconds: 30,
       customerAccessHours: 24,
       customerRefreshDays: 180,

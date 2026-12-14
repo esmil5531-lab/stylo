@@ -13,19 +13,23 @@ export function bearerToken(header: string | undefined): string | null {
 }
 
 export async function authRoutes(app: FastifyInstance) {
-  const perIp = createRateLimiter(app.config.auth.otpMaxPerIpHour, 3_600_000);
   const { limits } = app.config;
   const verifiesPerIp = optionalLimiter(limits.enabled, limits.otpVerifyPerIpHour, 3_600_000);
   const refreshesPerIp = optionalLimiter(limits.enabled, limits.refreshPerIpHour, 3_600_000);
 
   app.post('/auth/otp/request', async (req, reply) => {
     const { phone } = z.object({ phone: Phone }).parse(req.body);
-    const wait = perIp.hit(req.ip);
-    if (wait > 0) {
-      reply.header('retry-after', String(wait));
-      throw new AppError(429, 'otp_ip_limit', 'طلبات رموز كثيرة من هذا الاتصال، حاول بعد قليل', { retryAfter: wait });
+    // Per IP and per day are counted in the database (requestOtp): they hold across Vercel instances.
+    try {
+      return await requestOtp(app.ctx(req), app.messenger, phone, { ip: req.ip });
+    } catch (err) {
+      const retryAfter = (err as AppError).details as { retryAfter?: number } | undefined;
+      if (err instanceof AppError && retryAfter?.retryAfter) reply.header('retry-after', String(retryAfter.retryAfter));
+      if (err instanceof AppError && err.code === 'sms_daily_limit') {
+        req.log.warn('sign-in messages: SMS_DAILY_MAX reached for today');
+      }
+      throw err;
     }
-    return requestOtp(app.ctx(req), app.messenger, phone);
   });
 
   app.post('/auth/otp/verify', async (req, reply) => {

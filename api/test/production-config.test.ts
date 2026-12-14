@@ -70,6 +70,11 @@ describe('production before WhatsApp is ready', () => {
     assert.equal(loadConfig({ ...PROD, NODE_ENV: 'development' }).messaging.notConfigured, false);
     // The other production guards stay.
     assert.throws(() => loadConfig({ ...PROD, OTP_PEPPER: '' }), /OTP_PEPPER/);
+    // Resala balance: 150 sign-in messages a day by default, adjustable, 0 = no cap.
+    assert.equal(loadConfig(PROD).auth.smsDailyMax, 150);
+    assert.equal(loadConfig({ ...PROD, SMS_DAILY_MAX: '100' }).auth.smsDailyMax, 100);
+    assert.equal(loadConfig({ ...PROD, SMS_DAILY_MAX: '0' }).auth.smsDailyMax, 0);
+    assert.equal(loadConfig({ ...PROD, NODE_ENV: 'development' }).auth.smsDailyMax, 0);
     assert.throws(() => loadConfig({ ...PROD, PUBLIC_SITE_URL: 'http://stylo.example' }), /PUBLIC_SITE_URL/);
   });
 
