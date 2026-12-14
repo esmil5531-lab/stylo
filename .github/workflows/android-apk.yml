@@ -1,0 +1,130 @@
+# «بناء APK» — يُشغَّل يدوياً من GitHub (التطبيق أو المتصفح): Actions → Build Android APK → Run workflow.
+# يبني تطبيق ستايلو (الزبائن + وضع المندوب في نفس التطبيق) كملف APK للتثبيت المباشر على أندرويد،
+# عبر خوادم Expo (EAS Build، ملف `preview` في mobile/eas.json).
+#
+# المطلوب مرة واحدة فقط: سرّ المستودع EXPO_TOKEN (رمز وصول من expo.dev → Account settings → Access tokens).
+# كل ما عداه تلقائي:
+#   - أول تشغيل ينشئ مشروع Expo «stylo» في الحساب (eas init) وتُعاد ربطه في كل تشغيل بعده؛
+#   - يكتب EXPO_PUBLIC_API_URL (و EXPO_PUBLIC_SUPPORT_WHATSAPP إن وُجد متغير المستودع STYLO_SUPPORT_WHATSAPP)
+#     في متغيرات بيئة EAS «preview» — بدونه يتوقف البناء (scripts/check-eas-env.mjs)؛
+#   - EAS ينشئ مفتاح توقيع أندرويد ويحفظه في حسابك، ويستعمله نفسه في كل بناء (التحديثات تُثبَّت فوق القديم)؛
+#   - النتيجة: رابط تحميل APK مباشر + صفحة التثبيت في ملخص التشغيل، والملف مرفق 30 يوماً،
+#     وبصمة SHA-256 لشهادة التوقيع (لـ ANDROID_CERT_SHA256 على Vercel = روابط الموقع تفتح التطبيق).
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'عنوان الـ API الذي يتصل به التطبيق'
+        required: true
+        default: 'https://www.stylo.ly/v1'
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK (EAS preview)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      API_URL: ${{ inputs.api_url }}
+      SUPPORT_WHATSAPP: ${{ vars.STYLO_SUPPORT_WHATSAPP }}
+      EAS: npx --yes eas-cli@28.3.1
+    steps:
+      - name: Check settings
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error title=EXPO_TOKEN غير موجود::أضف رمز Expo في Settings → Secrets and variables → Actions → New repository secret باسم EXPO_TOKEN ثم أعد التشغيل."
+            exit 1
+          fi
+          if ! echo "$API_URL" | grep -Eq '^https://[^/]+/v1/?$'; then
+            echo "::error title=عنوان غير صحيح::api_url يجب أن يكون بالشكل https://<النطاق>/v1 (الآن: $API_URL)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Link the Expo project (created on the first run)
+        run: |
+          $EAS whoami
+          $EAS init --non-interactive --force
+          grep -q '"projectId"' app.json
+
+      - name: Build settings (EAS environment «preview»)
+        run: |
+          $EAS env:create --environment preview --name EXPO_PUBLIC_API_URL --value "$API_URL" \
+            --visibility plaintext --scope project --force --non-interactive
+          if [ -n "$SUPPORT_WHATSAPP" ]; then
+            $EAS env:create --environment preview --name EXPO_PUBLIC_SUPPORT_WHATSAPP --value "$SUPPORT_WHATSAPP" \
+              --visibility plaintext --scope project --force --non-interactive
+          fi
+
+      - name: Build the APK on EAS (waits in Expo's queue)
+        run: |
+          $EAS build --platform android --profile preview --non-interactive --wait --json > build.json
+          cat build.json
+
+      - name: Download the APK + signing fingerprint
+        id: apk
+        run: |
+          BUILD_ID=$(node -p "require('./build.json')[0].id")
+          APK_URL=$(node -p "require('./build.json')[0].artifacts.buildUrl")
+          VERSION=$(node -p "const b=require('./build.json')[0]; b.appVersion+' ('+b.appBuildVersion+')'")
+          PROJECT=$(node -p "const b=require('./build.json')[0]; b.app.ownerAccount.name+'/projects/'+b.app.slug")
+          curl -fsSL -o stylo.apk "$APK_URL"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          SHA=$("$APKSIGNER" verify --print-certs stylo.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}' \
+            | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          {
+            echo "## ✅ تم بناء APK ستايلو — الإصدار $VERSION"
+            echo
+            echo "**للتثبيت من الجوال:** افتح الرابط على جوال أندرويد، حمّل الملف، ثم اسمح بالتثبيت من هذا المصدر."
+            echo
+            echo "- رابط تحميل APK مباشر: $APK_URL"
+            echo "- صفحة البناء والتثبيت على Expo: https://expo.dev/accounts/$PROJECT/builds/$BUILD_ID"
+            echo "- الملف أيضاً مرفق أسفل هذه الصفحة (Artifacts → stylo-apk) لمدة 30 يوماً."
+            echo
+            echo "**روابط الموقع تفتح التطبيق (اختياري):** ضع في Vercel → Settings → Environment Variables:"
+            echo
+            echo '```'
+            echo "ANDROID_CERT_SHA256=$SHA"
+            echo '```'
+            echo
+            echo "ثم أعد النشر (Redeploy). البصمة نفسها في كل بناء لأن مفتاح التوقيع محفوظ في حساب Expo."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a failure
+        if: failure()
+        run: |
+          {
+            echo "## ❌ لم يكتمل بناء APK"
+            echo
+            echo "افتح الخطوة الحمراء أعلاه لترى السبب. إن كان في خطوة «Build the APK on EAS» ففيها رابط سجل البناء على expo.dev."
+            echo "أرسل لقطة شاشة للخطوة الحمراء إلى Claude لإصلاحها."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: stylo-apk
+          path: mobile/stylo.apk
+          retention-days: 30

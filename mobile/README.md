@@ -88,6 +88,14 @@ EXPO_PUBLIC_API_URL=https://api.example.ly/v1 npx expo start
 
 - مشاركة السلة ترسل رابط https للموقع (`siteLink()` في `src/api/client.ts`): يُفتح في المتصفح لمن ليس لديه التطبيق، ويفتح التطبيق مباشرة لمن ثبّته (روابط التطبيق أدناه).
 
+## بناء APK من GitHub (بلا حاسوب)
+
+1. expo.dev → Account settings → Access tokens → Create token.
+2. GitHub → المستودع → Settings → Secrets and variables → Actions → New repository secret: الاسم `EXPO_TOKEN` والقيمة الرمز.
+3. Actions → **Build Android APK** → Run workflow. ينشئ مشروع Expo في أول مرة، ويضبط `EXPO_PUBLIC_API_URL`، ويبني على خوادم Expo (قد ينتظر في الطابور)، ثم يضع في ملخص التشغيل رابط تحميل APK وبصمة `ANDROID_CERT_SHA256`.
+
+اختياري: متغير المستودع `STYLO_SUPPORT_WHATSAPP` (Variables) = رقم «تواصل معنا». الإشعارات الفورية على أندرويد تحتاج لاحقاً بيانات FCM (`eas credentials`)؛ بدونها يعمل التطبيق كاملاً بلا إشعارات وهو مغلق.
+
 ## إعدادات مطلوبة قبل بناء المتجر (Push وروابط التطبيق)
 
 | الإعداد | أين | لماذا |
