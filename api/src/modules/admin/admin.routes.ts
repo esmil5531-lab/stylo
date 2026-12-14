@@ -13,7 +13,9 @@ import {
   createProduct,
   getProduct,
   listProducts,
+  listProductStores,
   PRODUCT_STATUSES,
+  setProductStatus,
   updateProduct,
 } from './products.admin.js';
 import {
@@ -83,6 +85,8 @@ import {
   PERMISSIONS,
   redactFinance,
   requirePermission,
+  STAFF_TASK_KEYS,
+  STAFF_TASKS,
   type Permission,
   type StaffContext,
 } from './permissions.js';
@@ -252,6 +256,7 @@ const StaffBody = z.object({
   roleKey: z.string().min(2).max(40),
   storeId: Id.nullish(),
   jobTitle: z.string().trim().max(60).nullish(),
+  tasks: z.array(z.enum(STAFF_TASK_KEYS)).max(5).optional(),
 });
 
 const DriverFields = z.object({
@@ -299,6 +304,8 @@ export async function adminRoutes(app: FastifyInstance) {
       role: { key: s.roleKey, name: s.roleName },
       store: s.storeId ? { id: s.storeId, name: s.storeName } : null,
       permissions: [...s.permissions],
+      /** «تكليف المهام»: e.g. ['products'] opens the focused «مهمة المنتجات» screen. */
+      tasks: s.tasks,
       /** Cities Stylo delivers to now (stores elsewhere are hidden from customers). */
       serviceCities: await getServiceCities(app.db),
     };
@@ -539,6 +546,15 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = IdParams.parse(req.params);
     return updateProduct(app.ctx(req), staff, id, ProductBody.parse(req.body));
   });
+  /** «نشر / إخفاء» in one tap (the focused «مهمة المنتجات» screen and the products list). */
+  app.patch('/products/:id/status', async (req) => {
+    const staff = can(req, 'products.write');
+    const { id } = IdParams.parse(req.params);
+    const { status } = z.object({ status: z.enum(PRODUCT_STATUSES) }).parse(req.body);
+    return setProductStatus(app.ctx(req), staff, id, status);
+  });
+  /** Stores a product can be filed under (name + city only — no money, no contacts). */
+  app.get('/product-stores', async (req) => ({ items: await listProductStores(app.ctx(req), can(req, 'products.write')) }));
 
   // ------------------------------------------------------------ payouts (تسوية المستحقات)
   app.get('/payouts/balances', async (req) => ({ items: await listBalances(app.ctx(req), can(req, 'payouts.read')) }));
@@ -656,7 +672,11 @@ export async function adminRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ staff & roles
   app.get('/roles', async (req) => {
     can(req, 'staff.read');
-    return { items: await listRoles(app.ctx(req)), permissions: PERMISSIONS };
+    return {
+      items: await listRoles(app.ctx(req)),
+      permissions: PERMISSIONS,
+      tasks: Object.entries(STAFF_TASKS).map(([key, t]) => ({ key, label: t.label, permissions: t.permissions })),
+    };
   });
   app.get('/staff', async (req) => {
     can(req, 'staff.read');
@@ -676,6 +696,7 @@ export async function adminRoutes(app: FastifyInstance) {
         storeId: Id.nullish(),
         jobTitle: z.string().trim().max(60).nullish(),
         isActive: z.boolean().optional(),
+        tasks: z.array(z.enum(STAFF_TASK_KEYS)).max(5).optional(),
       })
       .parse(req.body);
     return updateStaff(app.ctx(req), staff, id, body);

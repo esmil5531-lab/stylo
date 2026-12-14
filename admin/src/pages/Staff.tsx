@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-import { useCreateStaff, useMe, useRoles, useStaff, useStores, useUpdateStaff } from '@/api/hooks';
-import type { Role, StaffMember } from '@/api/types';
+import { useCreateStaff, useMe, useRoles, useStaff, useStaffTasks, useStores, useUpdateStaff } from '@/api/hooks';
+import type { Role, StaffMember, StaffTask } from '@/api/types';
 import { Can, useCan } from '@/components/Layout';
 import { Phone, PhoneInput } from '@/components/inputs';
 import { Async, Badge, ErrorAlert, Field, Icon, Modal, PageHead } from '@/components/ui';
@@ -61,6 +61,12 @@ export function StaffPage() {
                       </td>
                       <td>
                         <Badge tone="brand">{s.role.name}</Badge>
+                        {s.tasks?.includes('products') && (
+                          <>
+                            {' '}
+                            <Badge tone="green">مهمة: المنتجات</Badge>
+                          </>
+                        )}
                       </td>
                       <td>{s.store ? `متجر «${s.store.name}»` : 'كل المنصة'}</td>
                       <td>
@@ -116,6 +122,7 @@ function StaffForm({ member, roles, onClose }: { member: StaffMember | null; rol
   const update = useUpdateStaff();
   const mutation = member ? update : create;
   const stores = useStores();
+  const tasks = useStaffTasks();
 
   const [f, setF] = useState({
     fullName: member?.fullName ?? '',
@@ -125,6 +132,7 @@ function StaffForm({ member, roles, onClose }: { member: StaffMember | null; rol
     roleKey: member?.role.key ?? roles.find((r) => r.key === 'customer_support')?.key ?? roles[0]!.key,
     storeId: member?.store?.id ?? '',
     isActive: member?.isActive ?? true,
+    tasks: (member?.tasks ?? []) as StaffTask[],
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const role = roles.find((r) => r.key === f.roleKey);
@@ -144,7 +152,7 @@ function StaffForm({ member, roles, onClose }: { member: StaffMember | null; rol
     const storeId = role?.storeScoped ? f.storeId : null;
     if (member) {
       update.mutate(
-        { id: member.id, roleKey: f.roleKey, storeId, jobTitle: f.jobTitle, isActive: f.isActive },
+        { id: member.id, roleKey: f.roleKey, storeId, jobTitle: f.jobTitle, isActive: f.isActive, tasks: f.tasks },
         { onSuccess: onClose },
       );
     } else {
@@ -156,6 +164,7 @@ function StaffForm({ member, roles, onClose }: { member: StaffMember | null; rol
           jobTitle: f.jobTitle || undefined,
           roleKey: f.roleKey,
           storeId,
+          tasks: f.tasks,
         },
         { onSuccess: onClose },
       );
@@ -222,6 +231,24 @@ function StaffForm({ member, roles, onClose }: { member: StaffMember | null; rol
               <span key={p.key} className="chip">
                 {p.label}
               </span>
+            ))}
+          </div>
+        )}
+        {!!tasks.data?.length && (
+          <div className="full">
+            <div className="field-label">المهام المكلَّف بها</div>
+            <div className="field-hint">تضيف صلاحيات المهمة فوق صلاحيات الدور، وتظهر للموظف شاشة مركّزة خاصة بها.</div>
+            {tasks.data.map((t) => (
+              <label key={t.key} className="check">
+                <input
+                  type="checkbox"
+                  checked={f.tasks.includes(t.key)}
+                  onChange={(e) =>
+                    set('tasks', e.target.checked ? [...f.tasks, t.key] : f.tasks.filter((k) => k !== t.key))
+                  }
+                />
+                {t.label}
+              </label>
             ))}
           </div>
         )}

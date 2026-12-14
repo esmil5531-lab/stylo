@@ -33,6 +33,8 @@ import type {
   Me,
   OrderStatus,
   Role,
+  StaffTask,
+  StaffTaskInfo,
   StaffMember,
   StoreStatus,
   OrderAlerts,
@@ -197,6 +199,14 @@ export const useRoles = () =>
     staleTime: 5 * 60_000,
   });
 
+/** «تكليف المهام» that can be given to a staff member (same request as the roles). */
+export const useStaffTasks = () =>
+  useQuery({
+    queryKey: ['roles', 'tasks'],
+    queryFn: () => get<{ tasks: StaffTaskInfo[] }>('/admin/roles').then((r) => r.tasks),
+    staleTime: 5 * 60_000,
+  });
+
 export const useStaff = () =>
   useQuery({ queryKey: ['staff'], queryFn: () => get<{ items: StaffMember[] }>('/admin/staff').then((r) => r.items) });
 
@@ -207,6 +217,7 @@ export interface StaffInput {
   roleKey: string;
   storeId?: string | null;
   jobTitle?: string;
+  tasks?: StaffTask[];
 }
 
 export const useCreateStaff = () =>
@@ -214,7 +225,17 @@ export const useCreateStaff = () =>
 
 export const useUpdateStaff = () =>
   useInvalidating(
-    ({ id, ...v }: { id: string; roleKey?: string; storeId?: string | null; isActive?: boolean; jobTitle?: string }) =>
+    ({
+      id,
+      ...v
+    }: {
+      id: string;
+      roleKey?: string;
+      storeId?: string | null;
+      isActive?: boolean;
+      jobTitle?: string;
+      tasks?: StaffTask[];
+    }) =>
       request<StaffMember>('PATCH', `/admin/staff/${id}`, v),
     [['staff']],
   );
@@ -586,3 +607,24 @@ export interface StorageCheck {
 }
 export const useStorageCheck = () =>
   useMutation({ mutationFn: (fix: boolean) => request<StorageCheck>('POST', '/admin/media/check', { fix }) });
+
+// ---------------------------------------------------------------- «مهمة المنتجات» (focused screen)
+/** Stores a product can be filed under (name + city), for anyone who may add products. */
+export const useProductStores = (enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: ['product-stores'],
+    queryFn: () =>
+      get<{ items: { id: string; name: string; city: string; status: StoreStatus }[] }>('/admin/product-stores').then(
+        (r) => r.items,
+      ),
+    staleTime: 60_000,
+  });
+
+/** «نشر» / «إخفاء» in one tap. */
+export const useSetProductStatus = () =>
+  useInvalidating(
+    ({ id, status }: { id: string; status: ProductStatus }) =>
+      request<AdminProduct>('PATCH', `/admin/products/${id}/status`, { status }),
+    [['products'], ['product']],
+  );

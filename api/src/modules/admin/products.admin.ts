@@ -339,3 +339,40 @@ export async function updateProduct(ctx: Ctx, staff: StaffContext, id: string, i
   });
   return getProduct(ctx, staff, id);
 }
+
+/**
+ * «نشر / إخفاء» in one tap. Publishing (active) needs what a customer must see: a photo, a category
+ * and at least one size/colour; otherwise 400 `cannot_publish` says what is missing.
+ */
+export async function setProductStatus(ctx: Ctx, staff: StaffContext, id: string, status: ProductStatus) {
+  await inTransaction(ctx.db, async (db) => {
+    const current = await findScopedProduct(db, staff, id);
+    if (status === 'active') {
+      const { rows } = await db.query(
+        `SELECT (SELECT count(*)::int FROM product_images WHERE product_id = $1) AS photos,
+                (SELECT count(*)::int FROM product_variants WHERE product_id = $1) AS variants`,
+        [id],
+      );
+      const missing: string[] = [];
+      if (!rows[0].photos) missing.push('صورة واحدة على الأقل');
+      if (!current.category_id) missing.push('القسم');
+      if (!rows[0].variants) missing.push('مقاس أو لون واحد على الأقل');
+      if (missing.length) {
+        throw badRequest('cannot_publish', `لا يمكن نشر المنتج قبل إضافة: ${missing.join('، ')}`, { missing });
+      }
+      await assertCategoryUsable(db, current.category_id, current.category_id);
+    }
+    await db.query(`UPDATE products SET status = $2 WHERE id = $1`, [id, status]);
+  });
+  const { rows } = await ctx.db.query(`${LIST_SELECT} WHERE p.id = $1`, [id]);
+  return mapListRow(rows[0]);
+}
+
+/** Stores a product may be filed under: the employee's own store, or every store for Stylo staff. */
+export async function listProductStores(ctx: Ctx, staff: StaffContext) {
+  const { rows } = await ctx.db.query(
+    `SELECT id, name_ar, city, status FROM stores ${staff.storeId ? 'WHERE id = $1' : ''} ORDER BY name_ar`,
+    staff.storeId ? [staff.storeId] : [],
+  );
+  return rows.map((r) => ({ id: r.id as string, name: r.name_ar as string, city: r.city as string, status: r.status as string }));
+}

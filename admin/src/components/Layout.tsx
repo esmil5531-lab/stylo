@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router';
 
 import { useMe } from '@/api/hooks';
-import type { Me, Permission } from '@/api/types';
+import type { Me, Permission, StaffTask } from '@/api/types';
 import { request, ApiError, errorMessage } from '@/api/client';
 import { clearToken, getToken } from '@/lib/session';
 import { disableWebPush } from '@/lib/webPush';
@@ -20,8 +20,11 @@ const NAV: {
   permission: Permission;
   /** Only for staff tied to one store (e.g. «إعدادات متجري»). */
   storeOnly?: boolean;
+  /** Only for staff given this task in «الموظفون والصلاحيات» (focused task screen). */
+  task?: StaffTask;
 }[] = [
   { to: '/', label: 'الرئيسية', icon: 'dashboard', permission: 'dashboard.view' },
+  { to: '/catalog', label: 'مهمة المنتجات', icon: 'products', permission: 'products.write', task: 'products' },
   { to: '/operations', label: 'إدارة العمليات', icon: 'drivers', permission: 'operations.view' },
   { to: '/orders', label: 'الطلبات', icon: 'orders', permission: 'orders.read' },
   { to: '/products', label: 'المنتجات والمقاسات', icon: 'products', permission: 'products.read' },
@@ -89,6 +92,42 @@ function SignedIn() {
       return <LoginPage notice={errorMessage(err)} />;
     }
   }
+  const m = me.data;
+  if (m && location.pathname === '/' && !m.permissions.includes('dashboard.view') && m.tasks?.includes('products')) {
+    return <Navigate to="/catalog" replace />;
+  }
+  // «مهمة المنتجات»: a focused screen — no menu, no order alerts, nothing else of the back office.
+  if (location.pathname === '/catalog' || location.pathname.startsWith('/catalog/')) {
+    const others = m ? NAV.filter((n) => !n.task && navAllowed(m, n)).length : 0;
+    return (
+      <div className="focus-shell">
+        <header className="focus-bar">
+          <img className="focus-logo" src={`${import.meta.env.BASE_URL}brand/logo-horizontal-reversed.svg`} alt="STYLO" />
+          <span className="focus-title">مهمة المنتجات</span>
+          <span className="focus-spacer" />
+          {others > 0 && (
+            <Link className="focus-link" to="/">
+              اللوحة الكاملة
+            </Link>
+          )}
+          <button className="focus-link" onClick={() => void signOut()}>
+            تسجيل الخروج
+          </button>
+        </header>
+        <main className="content focus-content" ref={contentRef}>
+          <Async query={me}>
+            {(mm) =>
+              canOpen(mm, location.pathname) ? (
+                <Outlet />
+              ) : (
+                <Empty title="هذه المهمة غير مُسندة إليك" hint="اطلبها من مدير ستايلو في «الموظفون والصلاحيات»." />
+              )
+            }
+          </Async>
+        </main>
+      </div>
+    );
+  }
   return (
     <div className={`shell${menuOpen ? ' menu-open' : ''}`}>
       <aside className="sidebar" id="admin-menu">
@@ -101,7 +140,7 @@ function SignedIn() {
           </div>
         </div>
         {NAV.filter(
-          (n) => me.data?.permissions.includes(n.permission) && (!n.storeOnly || !!me.data?.store),
+          (n) => !!me.data && navAllowed(me.data, n),
         ).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'} className="nav-link">
             <Icon name={n.icon} />
@@ -140,7 +179,7 @@ function SignedIn() {
                   <DriverPromptHost />
                 </>
               ) : (
-                <Empty title="ليست لديك صلاحية لهذه الصفحة" hint="اطلب الصلاحية من مدير ستايلو إن كنت تحتاجينها." />
+                <Empty title="ليست لديك صلاحية لهذه الصفحة" hint="اطلب الصلاحية من مدير ستايلو إن كنت تحتاجها." />
               )
             }
           </Async>
@@ -183,7 +222,7 @@ function useTableCardLabels(ref: React.RefObject<HTMLElement | null>) {
  */
 function canOpen(me: Me, pathname: string): boolean {
   const item = NAV.find((n) => n.to !== '/' && (pathname === n.to || pathname.startsWith(`${n.to}/`)));
-  return !item || me.permissions.includes(item.permission);
+  return !item || navAllowed(me, item);
 }
 
 async function signOut() {
@@ -208,6 +247,14 @@ function Who({ me }: { me: Me }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function navAllowed(me: Me, n: (typeof NAV)[number]): boolean {
+  return (
+    me.permissions.includes(n.permission) &&
+    (!n.storeOnly || !!me.store) &&
+    (!n.task || (me.tasks ?? []).includes(n.task))
   );
 }
 

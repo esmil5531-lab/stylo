@@ -42,7 +42,16 @@ export interface Me {
   role: { key: string; name: string };
   store: { id: string; name: string } | null;
   permissions: Permission[];
+  /** «تكليف المهام» given to this person, e.g. ['products'] = the focused «مهمة المنتجات» screen. */
+  tasks: StaffTask[];
   serviceCities: string[];
+}
+
+export type StaffTask = 'products';
+export interface StaffTaskInfo {
+  key: StaffTask;
+  label: string;
+  permissions: Permission[];
 }
 
 export interface Dashboard {
@@ -95,6 +104,7 @@ export interface StaffMember {
   store: { id: string; name: string } | null;
   jobTitle: string | null;
   isActive: boolean;
+  tasks: StaffTask[];
   createdAt: string;
 }
 

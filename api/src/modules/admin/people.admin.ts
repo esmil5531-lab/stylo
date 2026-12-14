@@ -4,7 +4,7 @@ import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { normalisePhone } from '../../lib/phone.js';
-import { PERMISSIONS, requirePermission, type Permission, type StaffContext } from './permissions.js';
+import { PERMISSIONS, STAFF_TASKS, requirePermission, type Permission, type StaffContext, type StaffTask } from './permissions.js';
 
 /**
  * Stores, staff and drivers managed from the back office.
@@ -240,7 +240,7 @@ export async function listRoles(ctx: Ctx) {
 
 const STAFF_SELECT = `
   SELECT u.id, u.full_name, u.phone, u.email, sm.role_key, r.name_ar AS role_name, sm.store_id,
-         s.name_ar AS store_name, sm.job_title, sm.is_active, sm.created_at
+         s.name_ar AS store_name, sm.job_title, sm.is_active, sm.tasks, sm.created_at
     FROM staff_members sm
     JOIN users u ON u.id = sm.user_id
     JOIN staff_roles r ON r.key = sm.role_key
@@ -257,8 +257,15 @@ function mapStaff(r: any) {
     store: r.store_id ? { id: r.store_id as string, name: r.store_name as string } : null,
     jobTitle: r.job_title as string | null,
     isActive: r.is_active as boolean,
+    tasks: ((r.tasks as string[] | null) ?? []) as StaffTask[],
     createdAt: (r.created_at as Date).toISOString(),
   };
+}
+
+/** A task adds permissions too: only someone who holds them all may give or take it. */
+function assertCanGrantTasks(staff: StaffContext, tasks: StaffTask[]) {
+  const missing = tasks.flatMap((t) => STAFF_TASKS[t].permissions).filter((p) => !staff.permissions.has(p));
+  if (missing.length) throw forbidden('لا يمكنك تكليف مهمة بصلاحيات لا تملكها');
 }
 
 export async function listStaff(ctx: Ctx) {
@@ -290,11 +297,14 @@ export interface StaffInput {
   roleKey: string;
   storeId?: string | null;
   jobTitle?: string | null;
+  tasks?: StaffTask[];
 }
 
 export async function createStaff(ctx: Ctx, staff: StaffContext, input: StaffInput) {
   const id = await inTransaction(ctx.db, async (db) => {
     await assertCanGrantRole(db, staff, input.roleKey, input.storeId);
+    const tasks = [...new Set(input.tasks ?? [])];
+    assertCanGrantTasks(staff, tasks);
     const phone = normalisePhone(input.phone);
     await assertPhoneFree(db, phone, input.email);
     const u = await db.query(
@@ -302,8 +312,8 @@ export async function createStaff(ctx: Ctx, staff: StaffContext, input: StaffInp
       [input.fullName.trim(), phone, input.email || null],
     );
     await db.query(
-      `INSERT INTO staff_members (user_id, role_key, store_id, job_title, created_by) VALUES ($1, $2, $3, $4, $5)`,
-      [u.rows[0].id, input.roleKey, input.storeId ?? null, input.jobTitle?.trim() || null, staff.userId],
+      `INSERT INTO staff_members (user_id, role_key, store_id, job_title, created_by, tasks) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [u.rows[0].id, input.roleKey, input.storeId ?? null, input.jobTitle?.trim() || null, staff.userId, tasks],
     );
     return u.rows[0].id as string;
   });
@@ -314,10 +324,10 @@ export async function updateStaff(
   ctx: Ctx,
   staff: StaffContext,
   id: string,
-  input: { roleKey?: string; storeId?: string | null; jobTitle?: string | null; isActive?: boolean },
+  input: { roleKey?: string; storeId?: string | null; jobTitle?: string | null; isActive?: boolean; tasks?: StaffTask[] },
 ) {
-  if (id === staff.userId && (input.isActive === false || input.roleKey)) {
-    throw forbidden('لا يمكنك تعطيل حسابك أو تغيير دورك بنفسك');
+  if (id === staff.userId && (input.isActive === false || input.roleKey || input.tasks)) {
+    throw forbidden('لا يمكنك تعطيل حسابك أو تغيير دورك أو مهامك بنفسك');
   }
   await inTransaction(ctx.db, async (db) => {
     const current = await getStaff(db, id);
@@ -326,11 +336,16 @@ export async function updateStaff(
     const roleKey = input.roleKey ?? current.role.key;
     const storeId = input.storeId === undefined ? (current.store?.id ?? null) : input.storeId;
     if (input.roleKey || input.storeId !== undefined) await assertCanGrantRole(db, staff, roleKey, storeId);
+    // Their current tasks count as power too (editing them), and so do the new ones (giving them).
+    assertCanGrantTasks(staff, current.tasks);
+    const tasks = input.tasks === undefined ? null : [...new Set(input.tasks)];
+    if (tasks) assertCanGrantTasks(staff, tasks);
     await db.query(
       `UPDATE staff_members SET role_key = $2, store_id = $3,
-              job_title = COALESCE($4, job_title), is_active = COALESCE($5, is_active)
+              job_title = COALESCE($4, job_title), is_active = COALESCE($5, is_active),
+              tasks = COALESCE($6::text[], tasks)
         WHERE user_id = $1`,
-      [id, roleKey, storeId, input.jobTitle === undefined ? null : input.jobTitle, input.isActive ?? null],
+      [id, roleKey, storeId, input.jobTitle === undefined ? null : input.jobTitle, input.isActive ?? null, tasks],
     );
   });
   return getStaff(ctx.db, id);

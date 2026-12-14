@@ -21,6 +21,7 @@ initSentry(); // error monitoring: off unless VITE_SENTRY_DSN was set at build t
 // Leaflet (the map) only downloads for «إدارة العمليات».
 const OperationsPage = lazy(() => import('./pages/Operations').then((m) => ({ default: m.OperationsPage })));
 import { DashboardPage } from './pages/Dashboard';
+import { CatalogPage } from './pages/Catalog';
 import { BannersPage } from './pages/Banners';
 import { CategoriesPage } from './pages/Categories';
 import { LooksPage } from './pages/Looks';
@@ -64,6 +65,9 @@ createRoot(document.getElementById('root')!).render(
             />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderPage />} />
+            <Route path="catalog" element={<CatalogPage />} />
+            <Route path="catalog/new" element={<ProductFormPage />} />
+            <Route path="catalog/:id" element={<ProductFormPage />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="products/new" element={<ProductFormPage />} />
             <Route path="products/:id" element={<ProductFormPage />} />

@@ -39,6 +39,19 @@ export const PERMISSIONS = {
 
 export type Permission = keyof typeof PERMISSIONS;
 
+/**
+ * «تكليف المهام»: extra work given to one staff member on top of their role (migration 0035).
+ * A task adds its permissions to the role's; a store employee's task stays inside their store.
+ */
+export const STAFF_TASKS = {
+  products: {
+    label: 'إضافة وتعديل ونشر المنتجات',
+    permissions: ['products.read', 'products.write'] as Permission[],
+  },
+} as const;
+export type StaffTask = keyof typeof STAFF_TASKS;
+export const STAFF_TASK_KEYS = Object.keys(STAFF_TASKS) as [StaffTask, ...StaffTask[]];
+
 /** The signed-in back-office user, resolved once per request. */
 export interface StaffContext {
   userId: string;
@@ -46,6 +59,8 @@ export interface StaffContext {
   roleKey: string;
   roleName: string;
   permissions: Set<Permission>;
+  /** «تكليف المهام» given to this person (their permissions are already in `permissions`). */
+  tasks: StaffTask[];
   /** Set for store employees: they only ever see this store's data. */
   storeId: string | null;
   storeName: string | null;
@@ -54,7 +69,7 @@ export interface StaffContext {
 export async function loadStaff(ctx: Ctx): Promise<StaffContext> {
   if (!ctx.userId) throw unauthorized();
   const { rows } = await ctx.db.query(
-    `SELECT u.id, u.full_name, sm.role_key, sm.store_id, sm.is_active,
+    `SELECT u.id, u.full_name, sm.role_key, sm.store_id, sm.is_active, sm.tasks,
             r.name_ar AS role_name, r.permissions, s.name_ar AS store_name
        FROM staff_members sm
        JOIN users u ON u.id = sm.user_id
@@ -65,12 +80,17 @@ export async function loadStaff(ctx: Ctx): Promise<StaffContext> {
   );
   const r = rows[0];
   if (!r || !r.is_active) throw forbidden('هذا الحساب ليس لديه وصول إلى لوحة الإدارة');
+  const tasks = ((r.tasks as string[] | null) ?? []).filter((t): t is StaffTask => t in STAFF_TASKS);
   return {
     userId: r.id,
     fullName: r.full_name,
     roleKey: r.role_key,
     roleName: r.role_name,
-    permissions: new Set((r.permissions as string[]).filter((p): p is Permission => p in PERMISSIONS)),
+    permissions: new Set([
+      ...(r.permissions as string[]).filter((p): p is Permission => p in PERMISSIONS),
+      ...tasks.flatMap((t) => STAFF_TASKS[t].permissions),
+    ]),
+    tasks,
     storeId: r.store_id,
     storeName: r.store_name,
   };

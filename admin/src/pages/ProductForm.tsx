@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
-import { useCategories, useMe, useProduct, useSaveProduct, useStores, type VariantInput } from '@/api/hooks';
+import { useCategories, useMe, useProduct, useProductStores, useSaveProduct, type VariantInput } from '@/api/hooks';
 import type { AdminProductDetail, Audience, ProductStatus } from '@/api/types';
 import { AUDIENCE } from '@/lib/constants';
 import { IntInput, MoneyInput, Num } from '@/components/inputs';
@@ -36,11 +36,13 @@ export function ProductFormPage() {
 function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
   const me = useMe().data;
   const categories = useCategories();
-  const stores = useStores({}, useCan('stores.read'));
   const canWrite = useCan('products.write');
   const save = useSaveProduct(initial?.id);
   const navigate = useNavigate();
   const platform = !me?.store;
+  const stores = useProductStores(platform && !initial && canWrite);
+  // «مهمة المنتجات»: the same form inside the focused screen, which it never leaves.
+  const base = useLocation().pathname.startsWith('/catalog') ? '/catalog' : '/products';
 
   // ------------------------------------------------------------ state (seeded from the product)
   const [info, setInfo] = useState({
@@ -162,7 +164,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
         onSuccess: (p) => {
           setSaved(true);
           setSubmitted(false);
-          if (!initial) navigate(`/products/${p.id}`, { replace: true });
+          if (!initial) navigate(`${base}/${p.id}`, { replace: true });
         },
       },
     );
@@ -171,7 +173,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
   return (
     <div className="stack">
       <PageHead
-        crumb={<Link to="/products">المنتجات</Link>}
+        crumb={<Link to={base}>{base === '/catalog' ? 'مهمة المنتجات' : 'المنتجات'}</Link>}
         title={initial ? initial.nameAr : 'إضافة منتج'}
         subtitle={initial ? `${initial.store.name} · ${PRODUCT_STATUS[initial.status].label}` : 'الحقول المعلّمة بـ * إلزامية'}
       />
@@ -188,7 +190,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
                     <option value="">اختر المتجر…</option>
                     {stores.data?.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.nameAr} — {s.city}
+                        {s.name} — {s.city}
                       </option>
                     ))}
                   </select>
