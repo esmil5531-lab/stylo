@@ -783,3 +783,25 @@ table.table { width: 100%; border-collapse: collapse; }
   .kpi { padding: 12px 12px; min-width: 0; }
   .kpi-value { font-size: clamp(17px, 5.4vw, 24px); overflow-wrap: anywhere; }
 }
+
+/* ---------------------------------------------------------------- store payouts (حوالة / كاش) */
+.pay-form { border-top: 1px solid var(--border); padding-top: 12px; }
+.pay-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pay-method {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+  min-width: 0;
+}
+.pay-method.active { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--surface-2); }
+.pay-method:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.payout-orders { max-height: 260px; overflow: auto; }
+@media (max-width: 480px) { .pay-methods { grid-template-columns: 1fr; } }
+@media print {
+  /* A payout dialog prints alone, as a receipt. */
+  .stack:has(> .backdrop) > :not(.backdrop) { display: none !important; }
+  .backdrop { position: static !important; background: none !important; padding: 0 !important; display: block !important; }
+  .modal { max-width: none !important; width: auto !important; max-height: none !important; border: 0 !important; }
+  .modal-head, .modal-foot { display: none !important; }
+  .modal-body { overflow: visible !important; max-height: none !important; }
+  .payout-orders { max-height: none; overflow: visible; }
+}

@@ -24,6 +24,7 @@ import {
   listPayouts,
   markPayoutPaid,
   previewPayout,
+  confirmPayoutReceived,
 } from './payouts.admin.js';
 import { getReport } from './reports.admin.js';
 import {
@@ -567,9 +568,20 @@ export async function adminRoutes(app: FastifyInstance) {
     const staff = can(req, 'payouts.manage');
     const { id } = IdParams.parse(req.params);
     const body = z
-      .object({ reference: z.string().trim().min(2).max(80), note: z.string().trim().max(300).optional() })
+      .object({
+        method: z.enum(['bank_transfer', 'cash']),
+        reference: z.string().trim().max(80).optional(),
+        receivedBy: z.string().trim().max(80).optional(),
+        note: z.string().trim().max(300).optional(),
+      })
       .parse(req.body);
     return markPayoutPaid(app.ctx(req), staff, id, body);
+  });
+  // «تأكيد الاستلام» by the store's own team.
+  app.post('/payouts/:id/confirm', async (req) => {
+    const staff = can(req, 'payouts.read');
+    const { id } = IdParams.parse(req.params);
+    return confirmPayoutReceived(app.ctx(req), staff, id);
   });
   app.delete('/payouts/:id', async (req) => {
     can(req, 'payouts.manage');

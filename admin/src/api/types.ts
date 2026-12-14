@@ -389,6 +389,8 @@ export interface StoreBalance {
   };
   lastSettledTo: string | null;
   pendingAmount: number;
+  paidAmount: number;
+  awaitingConfirmation: number;
 }
 
 export interface PayoutPreview {
@@ -427,7 +429,17 @@ export interface Payout {
   createdBy: string | null;
   paidAt: string | null;
   paidBy: string | null;
+  /** null while pending, and for payouts paid before the method was recorded. */
+  method: PayoutMethod | null;
+  methodLabel: string | null;
+  cashReceivedBy: string | null;
+  transferredTo: { bankName: string; accountName: string; ibanLast4: string } | null;
+  storeConfirmedAt: string | null;
+  storeConfirmedBy: string | null;
+  stage: 'pending' | 'paid' | 'confirmed';
 }
+
+export type PayoutMethod = 'bank_transfer' | 'cash';
 
 export interface PayoutDetail extends Payout {
   /** Where to transfer it: only for the store itself and the general manager (stores.bank). */

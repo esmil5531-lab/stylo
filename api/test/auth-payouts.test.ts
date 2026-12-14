@@ -198,10 +198,37 @@ describe('store payouts', () => {
     const again = await call('POST', '/v1/admin/payouts', { storeId: LAURA, from, to }, admin);
     assert.equal(again.json().error.code, 'nothing_to_settle');
 
-    const paid = (await call('POST', `/v1/admin/payouts/${payoutId}/paid`, { reference: 'TRX-12345' }, admin)).json();
+    // A transfer needs the store's bank account (none in the seed) and a transfer number.
+    const noBank = await call('POST', `/v1/admin/payouts/${payoutId}/paid`, { method: 'bank_transfer', reference: 'TRX-1' }, admin);
+    assert.equal(noBank.json().error.code, 'bank_missing');
+    // No method → refused (an older screen must not record an unknown way of paying).
+    assert.equal((await call('POST', `/v1/admin/payouts/${payoutId}/paid`, { reference: 'TRX-1' }, admin)).statusCode, 400);
+    // Cash needs who received it.
+    const noReceiver = await call('POST', `/v1/admin/payouts/${payoutId}/paid`, { method: 'cash' }, admin);
+    assert.equal(noReceiver.json().error.code, 'receiver_required');
+    await pool.query(
+      `UPDATE stores SET bank_name = 'مصرف الجمهورية', bank_account_name = 'أزياء لورا', bank_iban = 'LY83002048000020100120361'
+        WHERE id = $1`,
+      [LAURA],
+    );
+    const noRef = await call('POST', `/v1/admin/payouts/${payoutId}/paid`, { method: 'bank_transfer' }, admin);
+    assert.equal(noRef.json().error.code, 'reference_required');
+    const paid = (
+      await call('POST', `/v1/admin/payouts/${payoutId}/paid`, { method: 'bank_transfer', reference: 'TRX-12345' }, admin)
+    ).json();
     assert.equal(paid.status, 'paid');
+    assert.equal(paid.method, 'bank_transfer');
+    assert.equal(paid.methodLabel, 'حوالة مصرفية');
     assert.equal(paid.reference, 'TRX-12345');
     assert.equal(paid.paidBy, 'مدير ستايلو');
+    assert.deepEqual(paid.transferredTo, { bankName: 'مصرف الجمهورية', accountName: 'أزياء لورا', ibanLast4: '0361' });
+    assert.equal(paid.stage, 'paid');
+    // The account it went to stays on the payout even if the store edits its bank later.
+    await pool.query(`UPDATE stores SET bank_iban = NULL WHERE id = $1`, [LAURA]);
+    assert.equal((await call('GET', `/v1/admin/payouts/${payoutId}`, undefined, admin)).json().transferredTo.ibanLast4, '0361');
+    // Paying twice is refused.
+    const twice = await call('POST', `/v1/admin/payouts/${payoutId}/paid`, { method: 'cash', receivedBy: 'سعاد' }, admin);
+    assert.equal(twice.json().error.code, 'already_paid');
     assert.equal((await call('DELETE', `/v1/admin/payouts/${payoutId}`, undefined, admin)).statusCode, 409);
   });
 
@@ -211,6 +238,37 @@ describe('store payouts', () => {
     assert.equal(list[0].store.id, LAURA);
     const res = await call('POST', '/v1/admin/payouts', { storeId: LAURA, from: '2026-01-01', to: '2026-12-31' }, owner);
     assert.equal(res.statusCode, 403);
+  });
+
+  it('the store confirms receipt of a paid payout (only its own team, once)', async () => {
+    // Stylo staff cannot confirm on the store's behalf.
+    assert.equal((await call('POST', `/v1/admin/payouts/${payoutId}/confirm`, undefined, admin)).statusCode, 403);
+    const ok = await call('POST', `/v1/admin/payouts/${payoutId}/confirm`, undefined, owner);
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(ok.json().stage, 'confirmed');
+    assert.ok(ok.json().storeConfirmedAt);
+    const first = ok.json().storeConfirmedAt;
+    assert.equal((await call('POST', `/v1/admin/payouts/${payoutId}/confirm`, undefined, owner)).json().storeConfirmedAt, first);
+    const bal = (await call('GET', '/v1/admin/payouts/balances', undefined, owner)).json().items[0];
+    assert.ok(bal.paidAmount > 0);
+    assert.equal(bal.awaitingConfirmation, 0);
+  });
+
+  it('cash: who received it is recorded; a pending payout cannot be confirmed', async () => {
+    const chic = '10000000-0000-0000-0000-000000000006';
+    const created = (await call('POST', '/v1/admin/payouts', { storeId: chic, from: '2026-01-01', to: '2026-12-31' }, admin)).json();
+    assert.ok(created.id, JSON.stringify(created));
+    const early = await call('POST', `/v1/admin/payouts/${created.id}/confirm`, undefined, owner);
+    assert.equal(early.statusCode, 404, 'another store’s payout is not visible to Laura');
+    const paid = (
+      await call('POST', `/v1/admin/payouts/${created.id}/paid`, { method: 'cash', receivedBy: '  سعاد المحاسبة ', reference: 'R-77' }, admin)
+    ).json();
+    assert.equal(paid.method, 'cash');
+    assert.equal(paid.cashReceivedBy, 'سعاد المحاسبة');
+    assert.equal(paid.reference, 'R-77');
+    assert.equal(paid.transferredTo, null);
+    // Release the orders for the next test (a paid payout cannot be cancelled through the API).
+    await pool.query(`DELETE FROM payouts WHERE id = $1`, [created.id]);
   });
 
   it('a pending payout can be cancelled and its orders settled again', async () => {

@@ -14,9 +14,20 @@ import type { StaffContext } from './permissions.js';
  * - Returns («المرتجعات») not yet deducted, recorded up to the period's last day, are deducted by
  *   the next payout of the store (each once: order_returns.payout_id), whenever the order itself
  *   was settled.
- * Lifecycle: pending (calculated, not yet transferred) → paid (transfer reference recorded).
- * A pending payout can be cancelled, which releases its orders for a new settlement.
+ * Lifecycle: pending (calculated, not yet paid) → paid → confirmed by the store.
+ * Paying records HOW (migration 0034):
+ *  - «حوالة مصرفية» (bank_transfer): the store's bank account must be complete; the transfer number
+ *    is required and the account it went to is kept (bank_snapshot) even if the store edits it later.
+ *  - «كاش» (cash): the name of who received it at the store is required; a receipt number is optional.
+ * The store's own team then confirms receipt («تأكيد الاستلام»). A pending payout can be cancelled,
+ * which releases its orders (and returns) for a new settlement; a paid one is permanent.
  */
+
+export type PayoutMethod = 'bank_transfer' | 'cash';
+export const PAYOUT_METHODS: Record<PayoutMethod, string> = {
+  bank_transfer: 'حوالة مصرفية',
+  cash: 'كاش (نقداً)',
+};
 
 const TZ = 'Africa/Tripoli';
 
@@ -82,6 +93,10 @@ export async function listBalances(ctx: Ctx, staff: StaffContext) {
             (SELECT max(p.period_to)::text FROM payouts p WHERE p.store_id = s.id) AS last_settled_to,
             (SELECT COALESCE(SUM(p.payout_amount), 0)::bigint FROM payouts p
               WHERE p.store_id = s.id AND p.status = 'pending') AS pending_amount,
+            (SELECT COALESCE(SUM(p.payout_amount), 0)::bigint FROM payouts p
+              WHERE p.store_id = s.id AND p.status = 'paid') AS paid_amount,
+            (SELECT count(*)::int FROM payouts p
+              WHERE p.store_id = s.id AND p.status = 'paid' AND p.store_confirmed_at IS NULL) AS awaiting_confirmation,
             (SELECT count(*)::int FROM order_returns r WHERE r.store_id = s.id AND r.payout_id IS NULL) AS returns_count,
             (SELECT COALESCE(SUM(r.amount), 0)::bigint FROM order_returns r
               WHERE r.store_id = s.id AND r.payout_id IS NULL) AS returns_amount,
@@ -111,6 +126,10 @@ export async function listBalances(ctx: Ctx, staff: StaffContext) {
     },
     lastSettledTo: r.last_settled_to as string | null,
     pendingAmount: r.pending_amount as number,
+    /** Everything paid to the store so far (transfers + cash). */
+    paidAmount: Number(r.paid_amount),
+    /** Paid payouts the store has not confirmed yet. */
+    awaitingConfirmation: r.awaiting_confirmation as number,
   }));
 }
 
@@ -212,11 +231,13 @@ export async function createPayout(
 }
 
 const PAYOUT_SELECT = `
-  SELECT p.*, s.name_ar AS store_name, cb.full_name AS created_by_name, pb.full_name AS paid_by_name
+  SELECT p.*, s.name_ar AS store_name, cb.full_name AS created_by_name, pb.full_name AS paid_by_name,
+         sc.full_name AS store_confirmed_by_name
     FROM payouts p
     JOIN stores s ON s.id = p.store_id
     LEFT JOIN users cb ON cb.id = p.created_by
-    LEFT JOIN users pb ON pb.id = p.paid_by`;
+    LEFT JOIN users pb ON pb.id = p.paid_by
+    LEFT JOIN users sc ON sc.id = p.store_confirmed_by`;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapPayout(r: any) {
@@ -242,6 +263,25 @@ function mapPayout(r: any) {
     createdBy: r.created_by_name as string | null,
     paidAt: r.paid_at ? (r.paid_at as Date).toISOString() : null,
     paidBy: r.paid_by_name as string | null,
+    /** null for payouts paid before the method was recorded (and for pending ones). */
+    method: (r.method as PayoutMethod | null) ?? null,
+    methodLabel: r.method ? PAYOUT_METHODS[r.method as PayoutMethod] : r.status === 'paid' ? 'غير محددة' : null,
+    cashReceivedBy: (r.cash_received_by as string | null) ?? null,
+    /** The account a transfer went to (bank, holder, IBAN masked to its last 4 digits). */
+    transferredTo: r.bank_snapshot
+      ? {
+          bankName: r.bank_snapshot.bankName as string,
+          accountName: r.bank_snapshot.accountName as string,
+          ibanLast4: String(r.bank_snapshot.iban ?? '').slice(-4),
+        }
+      : null,
+    storeConfirmedAt: r.store_confirmed_at ? (r.store_confirmed_at as Date).toISOString() : null,
+    storeConfirmedBy: (r.store_confirmed_by_name as string | null) ?? null,
+    /** pending → paid (awaiting the store) → confirmed. */
+    stage: (r.status === 'pending' ? 'pending' : r.store_confirmed_at ? 'confirmed' : 'paid') as
+      | 'pending'
+      | 'paid'
+      | 'confirmed',
   };
 }
 
@@ -288,22 +328,65 @@ export async function getPayout(ctx: Ctx, staff: StaffContext, id: string) {
   };
 }
 
-export async function markPayoutPaid(
-  ctx: Ctx,
-  staff: StaffContext,
-  id: string,
-  input: { reference: string; note?: string },
-) {
-  const { rowCount } = await ctx.db.query(
-    `UPDATE payouts SET status = 'paid', paid_at = $2, paid_by = $3, reference = $4,
-            note = COALESCE($5, note)
-      WHERE id = $1 AND status = 'pending'`,
-    [id, ctx.now, staff.userId, input.reference.trim(), input.note?.trim() || null],
-  );
-  if (!rowCount) {
-    const exists = await ctx.db.query(`SELECT status FROM payouts WHERE id = $1`, [id]);
-    if (!exists.rows[0]) throw notFound('التسوية');
-    throw conflict('already_paid', 'هذه التسوية مدفوعة مسبقاً');
+export interface MarkPaidInput {
+  method: PayoutMethod;
+  /** Transfer number (required for a transfer) or receipt number (optional for cash). */
+  reference?: string;
+  /** Cash only: who received it at the store. */
+  receivedBy?: string;
+  note?: string;
+}
+
+export async function markPayoutPaid(ctx: Ctx, staff: StaffContext, id: string, input: MarkPaidInput) {
+  const reference = input.reference?.trim() || null;
+  const receivedBy = input.receivedBy?.trim() || null;
+  await inTransaction(ctx.db, async (db) => {
+    const { rows } = await db.query(`SELECT store_id, status FROM payouts WHERE id = $1 FOR UPDATE`, [id]);
+    const p = rows[0];
+    if (!p) throw notFound('التسوية');
+    if (p.status !== 'pending') throw conflict('already_paid', 'هذه التسوية مدفوعة مسبقاً');
+    let snapshot: Record<string, unknown> | null = null;
+    if (input.method === 'bank_transfer') {
+      if (!reference || reference.length < 2) throw badRequest('reference_required', 'أدخل رقم الحوالة المصرفية');
+      const bank = await getStoreBank(db, p.store_id as string);
+      if (!bank?.complete) {
+        throw badRequest('bank_missing', 'لا يوجد حساب بنكي مكتمل لهذا المتجر — اطلب منه إدخاله أو سجّل الدفع كاش');
+      }
+      snapshot = { bankName: bank.bankName, accountName: bank.accountName, iban: bank.iban, verified: bank.verified };
+    } else if (!receivedBy || receivedBy.length < 2) {
+      throw badRequest('receiver_required', 'أدخل اسم من استلم المبلغ نقداً من المتجر');
+    }
+    await db.query(
+      `UPDATE payouts SET status = 'paid', paid_at = $2, paid_by = $3, reference = $4, note = COALESCE($5, note),
+              method = $6, cash_received_by = $7, bank_snapshot = $8
+        WHERE id = $1`,
+      [
+        id,
+        ctx.now,
+        staff.userId,
+        reference,
+        input.note?.trim() || null,
+        input.method,
+        input.method === 'cash' ? receivedBy : null,
+        snapshot ? JSON.stringify(snapshot) : null,
+      ],
+    );
+  });
+  return getPayout(ctx, staff, id);
+}
+
+/** «تأكيد الاستلام»: the store's own team confirms the money arrived (once, paid payouts only). */
+export async function confirmPayoutReceived(ctx: Ctx, staff: StaffContext, id: string) {
+  if (!staff.storeId) throw forbidden('يؤكد المتجر نفسه استلام مستحقاته');
+  const { rows } = await ctx.db.query(`SELECT store_id, status, store_confirmed_at FROM payouts WHERE id = $1`, [id]);
+  const p = rows[0];
+  if (!p || p.store_id !== staff.storeId) throw notFound('التسوية');
+  if (p.status !== 'paid') throw conflict('not_paid', 'لم تُدفع هذه التسوية بعد');
+  if (!p.store_confirmed_at) {
+    await ctx.db.query(
+      `UPDATE payouts SET store_confirmed_at = $2, store_confirmed_by = $3 WHERE id = $1 AND store_confirmed_at IS NULL`,
+      [id, ctx.now, staff.userId],
+    );
   }
   return getPayout(ctx, staff, id);
 }

@@ -10,6 +10,7 @@ import type {
   SettlementDetail,
   Payout,
   PayoutDetail,
+  PayoutMethod,
   PayoutPreview,
   StoreBalance,
   AdminOrder,
@@ -397,10 +398,14 @@ export const useCreatePayout = () =>
 
 export const useMarkPaid = () =>
   useInvalidating(
-    ({ id, ...v }: { id: string; reference: string; note?: string }) =>
+    ({ id, ...v }: { id: string; method: PayoutMethod; reference?: string; receivedBy?: string; note?: string }) =>
       request<PayoutDetail>('POST', `/admin/payouts/${id}/paid`, v),
     [['payouts']],
   );
+
+/** «تأكيد الاستلام» by the store's own team. */
+export const useConfirmPayout = () =>
+  useInvalidating((id: string) => request<PayoutDetail>('POST', `/admin/payouts/${id}/confirm`), [['payouts']]);
 
 export const useCancelPayout = () =>
   useInvalidating((id: string) => request<{ id: string }>('DELETE', `/admin/payouts/${id}`), [['payouts']]);
