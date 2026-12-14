@@ -139,6 +139,8 @@ export interface AdminOrder {
   };
   /** seenAt = «شاهد الطلب»: when the driver first opened it in driver mode (null = not yet). */
   driver: { id: string; name: string; phone: string | null; seenAt: string | null } | null;
+  /** Statuses this staff member may move the order to next. */
+  allowedNext?: OrderStatus[];
 }
 
 export type ReturnReason = 'wrong_size' | 'defective' | 'not_as_described' | 'changed_mind' | 'other';

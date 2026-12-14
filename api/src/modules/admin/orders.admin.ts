@@ -95,6 +95,8 @@ function mapOrderRow(r: any, staff: StaffContext) {
           seenAt: r.driver_seen_at ? (r.driver_seen_at as Date).toISOString() : null,
         }
       : null,
+    /** Next statuses this staff member may set (quick actions in the orders list). */
+    allowedNext: allowedNextStatuses(staff, r.status as OrderStatus),
   };
 }
 

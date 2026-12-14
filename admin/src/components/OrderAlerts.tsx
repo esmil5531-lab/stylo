@@ -89,6 +89,8 @@ export function OrderAlertsBar({ me }: { me: Me }) {
   const [soundOn, setSoundOn] = useState(() => readStore(SOUND_KEY) !== 'off');
   const [permission, setPermission] = useState<NotifyState>(notifyState);
   const [fresh, setFresh] = useState<number | null>(null);
+  // Phones: the bar is one compact line until tapped (desktop always shows everything — CSS).
+  const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const baseTitle = useRef(document.title.replace(/^\(\d+\)\s*/, ''));
   // Web Push (alerts with the back office closed): only when the server has keys.
@@ -171,66 +173,102 @@ export function OrderAlertsBar({ me }: { me: Me }) {
     void Notification.requestPermission().then(setPermission);
   };
 
+  const summary = [
+    pending.count > 0 && `${pending.count} بانتظار التأكيد`,
+    late.count > 0 && `${late.count} متأخرة`,
+    (unassigned?.count ?? 0) > 0 && `${unassigned?.count} بلا سائق`,
+  ].filter(Boolean);
+  const tone =
+    late.count > 0 ? 'tone-late' : pending.count > 0 ? 'tone-new' : unassigned?.count ? 'tone-info' : 'tone-quiet';
+
   return (
     <div className="order-alerts" aria-live="polite">
-      {pending.count > 0 && (
-        <div className={`order-alert tone-new${fresh ? ' is-fresh' : ''}`}>
-          <strong>
-            طلبات بانتظار التأكيد: <Count value={pending.count} />
-          </strong>
-          {fresh && (
-            <span>
-              وصل طلب جديد <OrderNo n={fresh} />
+      <button
+        type="button"
+        className={`order-alerts-toggle ${tone}${fresh ? ' is-fresh' : ''}`}
+        aria-expanded={open}
+        aria-controls="order-alerts-body"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="order-alerts-summary">
+          {summary.length > 0 ? `تنبيهات الطلبات: ${summary.join(' · ')}` : 'إعدادات تنبيه الطلبات'}
+        </span>
+        <span aria-hidden="true" className="order-alerts-chevron">
+          {open ? '▴' : '▾'}
+        </span>
+      </button>
+      <div
+        id="order-alerts-body"
+        className={`order-alerts-body${open ? ' is-open' : ''}`}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a')) setOpen(false);
+        }}
+      >
+        {pending.count > 0 && (
+          <div className={`order-alert tone-new${fresh ? ' is-fresh' : ''}`}>
+            <strong>
+              طلبات بانتظار التأكيد: <Count value={pending.count} />
+            </strong>
+            {fresh && (
+              <span>
+                وصل طلب جديد <OrderNo n={fresh} />
+              </span>
+            )}
+            <Link className="order-alert-link" to="/orders?status=pending" onClick={() => setFresh(null)}>
+              عرض الطلبات
+            </Link>
+          </div>
+        )}
+        {late.count > 0 && (
+          <div className="order-alert tone-late" role="alert">
+            <strong>
+              طلبات متأخرة: <Count value={late.count} />
+            </strong>
+            <span>بانتظار التأكيد منذ أكثر من {late.minutes} دقيقة</span>
+            <span className="order-alert-items">
+              {late.items.slice(0, 3).map((o) => (
+                <Link key={o.id} to={`/orders/${o.id}`}>
+                  <OrderNo n={o.orderNumber} /> · {o.storeName} · منذ {waiting(o.waitingMinutes)}
+                </Link>
+              ))}
             </span>
-          )}
-          <Link className="order-alert-link" to="/orders?status=pending" onClick={() => setFresh(null)}>
-            عرض الطلبات
-          </Link>
-        </div>
-      )}
-      {late.count > 0 && (
-        <div className="order-alert tone-late" role="alert">
-          <strong>
-            طلبات متأخرة: <Count value={late.count} />
-          </strong>
-          <span>بانتظار التأكيد منذ أكثر من {late.minutes} دقيقة</span>
-          <span className="order-alert-items">
-            {late.items.slice(0, 3).map((o) => (
-              <Link key={o.id} to={`/orders/${o.id}`}>
-                <OrderNo n={o.orderNumber} /> · {o.storeName} · منذ {waiting(o.waitingMinutes)}
-              </Link>
-            ))}
-          </span>
-          {autoCancelMinutes > 0 && <span className="muted">يُلغى الطلب تلقائياً بعد {autoCancelMinutes} دقيقة من الطلب</span>}
-        </div>
-      )}
-      {unassigned && unassigned.count > 0 && (
-        <div className="order-alert tone-info">
-          <strong>
-            طلبات مؤكدة بلا سائق: <Count value={unassigned.count} />
-          </strong>
-          <Link className="order-alert-link" to="/orders?status=confirmed">
-            إسناد سائق
-          </Link>
-        </div>
-      )}
-      {showTools && (
-      <div className="order-alert-tools">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={toggleSound} aria-pressed={soundOn}>
-          {soundOn ? 'صوت التنبيه: يعمل' : 'صوت التنبيه: متوقف'}
-        </button>
-        {permission === 'default' && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={askPermission}>
-            {pushKey ? 'تفعيل إشعارات الطلبات على هذا الجهاز (حتى واللوحة مغلقة)' : 'تفعيل إشعارات المتصفح للطلبات الجديدة'}
-          </button>
+            {autoCancelMinutes > 0 && (
+              <span className="muted">يُلغى الطلب تلقائياً بعد {autoCancelMinutes} دقيقة من الطلب</span>
+            )}
+          </div>
         )}
-        {permission === 'granted' && pushKey && !pushError && (
-          <span className="muted">إشعارات الطلبات مفعّلة على هذا الجهاز</span>
+        {unassigned && unassigned.count > 0 && (
+          <div className="order-alert tone-info">
+            <strong>
+              طلبات مؤكدة بلا سائق: <Count value={unassigned.count} />
+            </strong>
+            <Link className="order-alert-link" to="/orders?status=confirmed">
+              إسناد سائق
+            </Link>
+          </div>
         )}
-        {pushError && <span className="muted">{pushError}</span>}
-        {permission === 'denied' && <span className="muted">إشعارات المتصفح محظورة لهذا الموقع (من إعدادات المتصفح)</span>}
+        {showTools && (
+          <div className="order-alert-tools">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={toggleSound} aria-pressed={soundOn}>
+              {soundOn ? 'صوت التنبيه: يعمل' : 'صوت التنبيه: متوقف'}
+            </button>
+            {permission === 'default' && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={askPermission}>
+                {pushKey
+                  ? 'تفعيل إشعارات الطلبات على هذا الجهاز (حتى واللوحة مغلقة)'
+                  : 'تفعيل إشعارات المتصفح للطلبات الجديدة'}
+              </button>
+            )}
+            {permission === 'granted' && pushKey && !pushError && (
+              <span className="muted">إشعارات الطلبات مفعّلة على هذا الجهاز</span>
+            )}
+            {pushError && <span className="muted">{pushError}</span>}
+            {permission === 'denied' && (
+              <span className="muted">إشعارات المتصفح محظورة لهذا الموقع (من إعدادات المتصفح)</span>
+            )}
+          </div>
+        )}
       </div>
-      )}
     </div>
   );
 }

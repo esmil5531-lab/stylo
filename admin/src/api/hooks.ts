@@ -60,11 +60,11 @@ export interface OrderFilters {
   offset?: number;
 }
 
-export const useOrders = (f: OrderFilters) =>
+export const useOrders = (f: OrderFilters, limit = 25) =>
   useQuery({
-    queryKey: ['orders', f],
+    queryKey: ['orders', f, limit],
     queryFn: () =>
-      get<{ items: AdminOrder[]; total: number }>(`/admin/orders${qs({ ...f, limit: 25 })}`),
+      get<{ items: AdminOrder[]; total: number }>(`/admin/orders${qs({ ...f, limit })}`),
     refetchInterval: 30_000,
     placeholderData: (prev) => prev,
   });

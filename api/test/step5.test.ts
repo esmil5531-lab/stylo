@@ -198,6 +198,15 @@ describe('customer refusals and block', () => {
     const storeList = (await req(LAURA_OWNER, 'GET', '/v1/admin/orders?limit=100')).json().items;
     assert.ok(storeList.length > 0);
     assert.ok(storeList.every((o: { customer: object }) => !('refusals' in o.customer) && !('blocked' in o.customer)));
+    // Quick actions in the list: each row carries the next statuses this staff member may set.
+    type Row = { status: string; allowedNext: string[] };
+    for (const o of storeList as Row[]) {
+      if (o.status === 'pending') assert.deepEqual(o.allowedNext, ['confirmed', 'cancelled']);
+      if (o.status === 'processing') assert.deepEqual(o.allowedNext, ['cancelled']); // shipping is Stylo's
+      if (o.status === 'shipped' || o.status === 'delivered') assert.deepEqual(o.allowedNext, []);
+    }
+    const opsProcessing = (list as Row[]).find((o) => o.status === 'processing');
+    if (opsProcessing) assert.deepEqual(opsProcessing.allowedNext, ['shipped', 'cancelled']);
 
     // A reason is required; stores cannot block; staff cannot be blocked.
     assert.equal((await req(OPS, 'POST', `/v1/admin/customers/${SARA}/block`, { blocked: true })).statusCode, 400);

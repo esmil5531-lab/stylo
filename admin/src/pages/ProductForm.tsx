@@ -285,7 +285,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
                     return (
                       <tr key={key}>
                         <td className="size-cell">{size ?? <span className="muted">مقاس واحد</span>}</td>
-                        <td>
+                        <td className="color-cell">
                           {color ? (
                             <span className="color-row">
                               <span className="swatch" style={{ background: color.hex }} />
@@ -295,7 +295,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
                             <span className="muted">—</span>
                           )}
                         </td>
-                        <td className={err === 'الكمية' ? 'field has-error' : undefined}>
+                        <td data-label="الكمية *" className={err === 'الكمية' ? 'field has-error' : undefined}>
                           <IntInput
                             value={c.stock}
                             onChange={(v) => setCell(key, { stock: v })}
@@ -303,7 +303,7 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
                             aria-label={`الكمية ${size ?? ''} ${color?.name ?? ''}`}
                           />
                         </td>
-                        <td className={err === 'السعر' ? 'field has-error' : undefined}>
+                        <td data-label="سعر خاص (اختياري)" className={err === 'السعر' ? 'field has-error' : undefined}>
                           <MoneyInput
                             value={c.price}
                             onChange={(v) => setCell(key, { price: v })}
@@ -311,11 +311,11 @@ function ProductEditor({ initial }: { initial?: AdminProductDetail }) {
                             aria-label="سعر خاص"
                           />
                         </td>
-                        <td>
+                        <td data-label="رمز SKU" className="matrix-sku">
                           {c.sku ? <Num>{c.sku}</Num> : <span className="muted small">يُنشأ تلقائياً</span>}
                         </td>
                         {initial && (
-                          <td>
+                          <td data-label="بيع منه" className="matrix-sold">
                             <Num>{soldBy.get(key) ?? 0}</Num>
                           </td>
                         )}
