@@ -7,6 +7,7 @@ import { formatDateTime } from '@/lib/format';
 import { Count, Money, Num } from './inputs';
 import { useCan } from './Layout';
 import { Badge, ErrorAlert, Field, Modal } from './ui';
+import { PieceThumbs } from './PieceThumbs';
 
 const REASONS: Record<ReturnReason, string> = {
   wrong_size: 'المقاس غير مناسب',
@@ -60,6 +61,11 @@ export function OrderReturns({ order }: { order: AdminOrderDetail }) {
             <div className="muted small">
               {r.items.map((i) => (
                 <span key={i.orderItemId}>
+                  <PieceThumbs
+                    urls={[order.items.find((x) => x.id === i.orderItemId)?.imageUrl]}
+                    size={28}
+                    label={`صورة ${i.name}`}
+                  />{' '}
                   {i.name}
                   {i.size && (
                     <>
@@ -134,6 +140,7 @@ function ReturnDialog({ order, onClose }: { order: AdminOrderDetail; onClose: ()
             const left = i.quantity - i.returned;
             return (
               <label key={i.id} className="row return-line">
+                <PieceThumbs urls={[i.imageUrl]} size={44} label={`صورة ${i.name}`} />
                 <span style={{ flex: 1 }}>
                   {i.name}
                   {i.size && (

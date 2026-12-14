@@ -43,7 +43,9 @@ before(async () => {
   const r = await pool.query(
     `SELECT o.customer_id, v.product_id FROM orders o JOIN order_items oi ON oi.order_id = o.id
        JOIN product_variants v ON v.id = oi.variant_id
-      WHERE o.status = 'delivered' LIMIT 1`,
+       JOIN products p ON p.id = v.product_id AND p.status = 'active'
+       JOIN stores s ON s.id = p.store_id AND s.city IN (SELECT city FROM service_cities)
+      WHERE o.status = 'delivered' ORDER BY o.order_number LIMIT 1`,
   );
   buyer = r.rows[0].customer_id;
   product = r.rows[0].product_id;

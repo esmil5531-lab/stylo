@@ -10,7 +10,7 @@ import { deliveryArea, getServiceCities } from '../../lib/coverage.js';
 import { googleMapsUrl, placeOnMap } from '../../lib/geo.js';
 import { addressPoint } from '../users/addresses.service.js';
 import { mediaVariant } from '../../lib/media.js';
-import { ORDER_ITEM_IMAGE_SQL } from '../../lib/order-item-image.js';
+import { ORDER_ITEM_IMAGE_SQL, orderThumbsSql } from '../../lib/order-item-image.js';
 
 export interface CheckoutInput {
   /** Ignored: every order now has the one direct delivery (older app builds still send it). */
@@ -143,7 +143,8 @@ const ORDER_LIST_SELECT = `
          o.driver_id, du.full_name AS driver_name, du.phone AS driver_phone,
          s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.brand_color,
          s.city AS store_city, s.district AS store_district, s.lat AS store_lat, s.lng AS store_lng,
-         (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS items_count
+         (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS items_count,
+         ${orderThumbsSql(4)} AS thumbs
     FROM orders o JOIN stores s ON s.id = o.store_id
     LEFT JOIN users du ON du.id = o.driver_id`;
 
@@ -177,6 +178,8 @@ function mapOrder(r: any) {
         ? { name: r.driver_name as string, phone: (r.driver_phone as string | null) ?? null }
         : null,
     itemsCount: r.items_count as number,
+    /** Photos of the pieces (up to 4, 320 px) for the orders list. */
+    thumbs: ((r.thumbs ?? []) as string[]).map((u) => mediaVariant(u, 320)),
     store: {
       id: r.store_id as string,
       slug: r.store_slug as string,

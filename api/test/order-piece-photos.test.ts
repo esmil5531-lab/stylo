@@ -127,10 +127,15 @@ describe('order pieces with the photo of the ordered colour', () => {
     assert.equal(line.colorName, colour);
   });
 
-  it('falls back to the main photo, and to none without photos', async () => {
+  it('falls back to the main photo, then to the photo kept at the order, and to none without any', async () => {
     await saveProduct([MAIN, OTHER], {});
     assert.equal((await driverPiece()).items[0].imageUrl, w(MAIN, 800));
+    // All photos removed: the snapshot taken at the order (migration 0033) still shows the piece.
+    const SNAP = 'https://images.unsplash.com/photo-snapshot-piece?w=1600&q=80';
+    await pool.query(`UPDATE order_items SET image_url = $2 WHERE order_id = $1`, [orderId, SNAP]);
     await saveProduct([], {});
+    assert.equal((await driverPiece()).items[0].imageUrl, w(SNAP, 800));
+    await pool.query(`UPDATE order_items SET image_url = NULL WHERE order_id = $1`, [orderId]);
     assert.equal((await driverPiece()).items[0].imageUrl, null);
     const store = (await as(CHIC_OWNER, 'GET', `/v1/admin/orders/${orderId}`)).json();
     assert.equal(store.items[0].imageUrl, null);

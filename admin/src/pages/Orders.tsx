@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { errorMessage } from '@/api/client';
@@ -9,6 +9,7 @@ import { useCan } from '@/components/Layout';
 import { Async, Badge, Empty, OrderNo, PageHead } from '@/components/ui';
 import { DELIVERY_MODE, ORDER_STATUS, ORDER_STATUSES } from '@/lib/constants';
 import { timeAgo } from '@/lib/format';
+import { PieceThumbs } from '@/components/PieceThumbs';
 
 const PAGE = 25;
 /** Phones get shorter pages of compact cards. */
@@ -75,6 +76,7 @@ function OrderCard({ o, showStore, canChange }: { o: AdminOrder; showStore: bool
             <Money value={o.total} />
           </strong>
         </div>
+        <PieceThumbs urls={o.thumbs ?? []} size={44} />
         <div className="cell-sub">
           {timeAgo(o.placedAt)}
           {showStore && ` · ${o.store.name}`}
@@ -153,6 +155,11 @@ export function OrdersPage() {
   const counts = useDashboard().data?.ordersByStatus;
   const navigate = useNavigate();
   const canChange = useCan('orders.update_status');
+  // Phones: the status tabs are one swipeable strip; keep the selected one in view.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabsRef.current?.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [status]);
   const storeTeam = Boolean(useMe().data?.store); // a store's team knows its own name
 
   const update = (next: Record<string, string | undefined>) => {
@@ -169,7 +176,7 @@ export function OrdersPage() {
       <PageHead title="الطلبات" subtitle="تابع الطلبات وحرّك حالاتها الست حتى التسليم" />
 
       <div className="row">
-        <div className="tabs" role="tablist">
+        <div className="tabs orders-tabs" role="tablist" ref={tabsRef}>
           <button className={`tab${!status ? ' active' : ''}`} onClick={() => update({ status: undefined })}>
             الكل<span className="count num">{total}</span>
           </button>
@@ -225,7 +232,8 @@ export function OrdersPage() {
                       <thead>
                         <tr>
                           <th>الطلب</th>
-                          <th>المتجر</th>
+                          <th>القطع</th>
+                        <th>المتجر</th>
                           <th>العميل</th>
                           <th>المدينة</th>
                           <th>التوصيل</th>
@@ -242,6 +250,9 @@ export function OrdersPage() {
                                 <OrderNo n={o.orderNumber} />
                               </div>
                               <div className="cell-sub">{timeAgo(o.placedAt)}</div>
+                            </td>
+                            <td>
+                              <PieceThumbs urls={o.thumbs ?? []} size={36} />
                             </td>
                             <td>{o.store.name}</td>
                             <td>

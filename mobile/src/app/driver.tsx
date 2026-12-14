@@ -17,6 +17,7 @@ import type { DeliveryFailure, DriverHome, DriverOrder } from '@/api/types';
 import { Button } from '@/components/Button';
 import { QueryState } from '@/components/QueryState';
 import { OrderPieces } from '@/components/driver/OrderPieces';
+import { PieceThumbs } from '@/components/order/PieceThumbs';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -329,6 +330,8 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
                 ? t.confirmDeliver(cash, order.orderNumber)
                 : t.confirmDeliverTitle(order.orderNumber)}
           </Text>
+          {/* Check the pieces against their photos before confirming the pick-up / hand-over. */}
+          <PieceThumbs uris={order.items.map((i) => i.imageUrl)} count={order.items.length} size={56} />
           <View style={styles.row}>
             <Button
               title={confirming === 'pickup' ? t.yesPickedUp : cod ? t.yes : t.yesDelivered}
@@ -436,6 +439,8 @@ function ReturnRow({ order }: { order: DriverOrder }) {
           {t.order(order.orderNumber)} · {order.pickup.storeName}
         </Text>
         {order.failure && <Text style={styles.muted}>{order.failure}</Text>}
+        {/* The pieces to hand back to the store, as they look. */}
+        <PieceThumbs uris={order.items.map((i) => i.imageUrl)} count={order.items.length} size={52} />
       </View>
       <Text style={styles.returnPieces}>{t.items(order.items.reduce((s, i) => s + i.quantity, 0))}</Text>
     </View>
@@ -451,6 +456,7 @@ function DoneRow({ order }: { order: DriverOrder }) {
           {t.order(order.orderNumber)} · {order.dropoff.name}
         </Text>
         {order.cashCollectedAt && <Text style={[styles.muted, styles.rtl]}>{formatLibyaTime(order.cashCollectedAt)}</Text>}
+        <PieceThumbs uris={order.items.map((i) => i.imageUrl)} count={order.items.length} size={40} />
       </View>
       <Text style={styles.doneCash}>
         {order.paymentMethod === 'cod' ? t.collected(formatPrice(order.amountToCollect)) : t.deliveredNoCash}

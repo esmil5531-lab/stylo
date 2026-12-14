@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage, siteLink } from '@/api/client';
 import { useCart, useCheckout, useMe, useSetCartQuantity, useShareCart } from '@/api/hooks';
 import type { Cart, CheckoutResult } from '@/api/types';
+import { PieceThumbs } from '@/components/order/PieceThumbs';
 import { Button } from '@/components/Button';
 import { CartGroupCard } from '@/components/cart/CartGroupCard';
 import { addressLine } from '@/components/address/AddressCard';
@@ -23,7 +24,7 @@ export default function CartScreen() {
   const cart = useCart();
   const share = useShareCart();
   const [shareLink, setShareLink] = useState<string | null>(null);
-  const [placed, setPlaced] = useState<CheckoutResult | null>(null);
+  const [placed, setPlaced] = useState<{ result: CheckoutResult; photos: (string | null)[] } | null>(null);
 
   const onShare = () =>
     share.mutate(undefined, {
@@ -53,7 +54,7 @@ export default function CartScreen() {
       </View>
 
       {placed ? (
-        <OrderPlaced result={placed} onDone={() => setPlaced(null)} />
+        <OrderPlaced result={placed.result} photos={placed.photos} onDone={() => setPlaced(null)} />
       ) : (
         <QueryState query={cart} minHeight={300}>
           {(data) =>
@@ -72,9 +73,9 @@ export default function CartScreen() {
                 signedIn={signedIn}
                 shareLink={shareLink}
                 shareError={share.isError ? errorMessage(share.error) : null}
-                onPlaced={(r) => {
+                onPlaced={(r, photos) => {
                   setShareLink(null);
-                  setPlaced(r);
+                  setPlaced({ result: r, photos });
                 }}
               />
             )
@@ -97,7 +98,8 @@ function CartContent({
   signedIn: boolean;
   shareLink: string | null;
   shareError: string | null;
-  onPlaced: (r: CheckoutResult) => void;
+  /** With the photos of the pieces just ordered, shown on the confirmation. */
+  onPlaced: (r: CheckoutResult, photos: (string | null)[]) => void;
 }) {
   const setQty = useSetCartQuantity();
   const checkout = useCheckout();
@@ -232,7 +234,7 @@ function CartContent({
               // The total she saw: the server refuses if a price changed meanwhile (price_changed).
               checkout.mutate(
                 { addressId: address.id, expectedTotal: total },
-                { onSuccess: onPlaced },
+                { onSuccess: (r) => onPlaced(r, cart.items.map((i) => i.imageUrl)) },
               );
             }
           }}
@@ -251,7 +253,15 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-function OrderPlaced({ result, onDone }: { result: CheckoutResult; onDone: () => void }) {
+function OrderPlaced({
+  result,
+  photos,
+  onDone,
+}: {
+  result: CheckoutResult;
+  photos: (string | null)[];
+  onDone: () => void;
+}) {
   return (
     <ScrollView contentContainerStyle={[styles.content, styles.placed]}>
       <View style={styles.placedIcon}>
@@ -259,6 +269,7 @@ function OrderPlaced({ result, onDone }: { result: CheckoutResult; onDone: () =>
       </View>
       <Text style={styles.placedTitle}>{ar.cart.orderPlaced}</Text>
       <Text style={styles.placedHint}>{ar.cart.orderPlacedHint(result.orderNumber, result.store.name)}</Text>
+      <PieceThumbs uris={photos} count={photos.length} size={64} />
       <View style={styles.placedCard}>
         <Row
           label={deliveryModeLabel(result.deliveryMode)}

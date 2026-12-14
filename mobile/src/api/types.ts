@@ -247,6 +247,8 @@ export interface OrderSummary {
   driverAssigned?: boolean;
   /** The driver bringing the order: name + direct phone, only while on its way. */
   driver?: { name: string; phone: string | null } | null;
+  /** Photos of the pieces (up to 4) for the orders list. */
+  thumbs?: string[];
   itemsCount: number;
   store: { id: string; slug: string; name: string; logoText: string; brandColor: string | null };
 }

@@ -2,7 +2,7 @@ import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { mediaVariant } from '../../lib/media.js';
-import { ORDER_ITEM_IMAGE_SQL } from '../../lib/order-item-image.js';
+import { ORDER_ITEM_IMAGE_SQL, orderThumbsSql } from '../../lib/order-item-image.js';
 import type { StaffContext } from './permissions.js';
 import { restockOrder } from '../orders/restock.js';
 import { failureNote, type DeliveryFailure } from '../orders/delivery-failure.js';
@@ -50,7 +50,8 @@ const LIST_SELECT = `
          (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS items_count,
          (SELECT count(*)::int FROM orders f WHERE f.customer_id = o.customer_id
              AND f.delivery_failure IN ('refused', 'no_answer')) AS customer_refusals,
-         c.blocked_at IS NOT NULL AS customer_blocked
+         c.blocked_at IS NOT NULL AS customer_blocked,
+         ${orderThumbsSql(3)} AS thumbs
     FROM orders o
     JOIN stores s ON s.id = o.store_id
     JOIN users c ON c.id = o.customer_id
@@ -78,6 +79,8 @@ function mapOrderRow(r: any, staff: StaffContext) {
     estimatedDeliveryAt: r.estimated_delivery_at ? (r.estimated_delivery_at as Date).toISOString() : null,
     cancelReason: r.cancel_reason as string | null,
     itemsCount: r.items_count as number,
+    /** Photos of the pieces (up to 3, 320 px) so the list shows what was ordered. */
+    thumbs: ((r.thumbs ?? []) as string[]).map((u) => mediaVariant(u, 320)),
     store: { id: r.store_id as string, name: r.store_name as string },
     customer: {
       id: r.customer_id as string,

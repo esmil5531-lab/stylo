@@ -1,6 +1,8 @@
 import { addressPoint } from '../users/addresses.service.js';
 import type { Ctx } from '../../lib/context.js';
 import { notFound } from '../../lib/errors.js';
+import { mediaVariant } from '../../lib/media.js';
+import { orderThumbsSql } from '../../lib/order-item-image.js';
 import { placeOnMap, type MapPoint } from '../../lib/geo.js';
 import { type DriverContact, driverContacts, siteBase } from './driver-contact.js';
 import type { StaffContext } from './permissions.js';
@@ -38,6 +40,8 @@ export interface OperationsOrder {
   total: number;
   paymentMethod: string;
   itemsCount: number;
+  /** Photos of the pieces (up to 3, 320 px). */
+  thumbs: string[];
   store: { id: string; name: string; phone: string | null };
   customer: { name: string; phone: string | null };
   address: { city: string | null; district: string | null; street: string | null; landmark: string | null };
@@ -103,6 +107,7 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
             s.id AS store_id, s.name_ar AS store_name, s.phone AS store_phone, s.prep_hours,
             cu.full_name AS customer_name, cu.phone AS customer_phone,
             (SELECT COALESCE(SUM(quantity), 0) FROM order_items i WHERE i.order_id = o.id)::int AS items_count,
+            ${orderThumbsSql(3)} AS thumbs,
             (SELECT max(h.changed_at) FROM order_status_history h WHERE h.order_id = o.id AND h.to_status = o.status) AS status_at,
             (SELECT min(h.changed_at) FROM order_status_history h WHERE h.order_id = o.id AND h.to_status = 'confirmed') AS confirmed_at
        FROM orders o
@@ -158,6 +163,7 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
       total: Number(r.total),
       paymentMethod: r.payment_method,
       itemsCount: r.items_count,
+      thumbs: ((r.thumbs ?? []) as string[]).map((u) => mediaVariant(u, 320)),
       store: { id: r.store_id, name: r.store_name, phone: r.store_phone },
       customer: { name: (a.recipient_name as string) || r.customer_name || 'زبون', phone: (a.phone as string) || r.customer_phone },
       address: {

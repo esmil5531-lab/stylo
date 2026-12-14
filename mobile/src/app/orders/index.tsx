@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useOrders } from '@/api/hooks';
 import { EmptyState, QueryState } from '@/components/QueryState';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { PieceThumbs } from '@/components/order/PieceThumbs';
 import { StatusBadge } from '@/components/StatusBadge';
 import { StoreAvatar } from '@/components/StoreAvatar';
 import { ar } from '@/i18n/ar';
@@ -34,7 +35,7 @@ export default function OrdersScreen() {
                   onPress={() => router.push({ pathname: '/orders/[id]', params: { id: o.id } })}
                 >
                   <StoreAvatar logoText={o.store.logoText} brandColor={o.store.brandColor} size={44} />
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flex: 1, gap: 4 }}>
                     <View style={styles.row}>
                       <Text style={styles.number}>{ar.orders.number(o.orderNumber)}</Text>
                       <StatusBadge status={o.status} />
@@ -48,6 +49,7 @@ export default function OrdersScreen() {
                       </Text>
                       <Text style={styles.total}>{formatPrice(o.total, o.currency)}</Text>
                     </View>
+                    <PieceThumbs uris={o.thumbs ?? []} size={48} />
                   </View>
                 </Pressable>
               ))

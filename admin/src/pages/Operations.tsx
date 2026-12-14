@@ -11,6 +11,7 @@ import { OpsMap, type MapSelection } from '@/components/OpsMap';
 import { Async, Badge, ErrorAlert, OrderNo, PageHead } from '@/components/ui';
 import { DRIVER_STATUS, ORDER_STATUS, VEHICLE, type Tone } from '@/lib/constants';
 import { formatDateTime, timeAgo } from '@/lib/format';
+import { PieceThumbs } from '@/components/PieceThumbs';
 
 /**
  * «إدارة العمليات» (general manager + operations staff, `operations.view`): the Tripoli map with
@@ -210,6 +211,7 @@ function Board({ data }: { data: Operations }) {
                       <div className="cell-sub">
                         <Money value={o.total} />
                       </div>
+                      <PieceThumbs urls={o.thumbs ?? []} size={28} />
                     </td>
                     <td>
                       <Badge tone={BUCKET_LABEL[o.bucket].tone}>{BUCKET_LABEL[o.bucket].label}</Badge>
@@ -492,6 +494,9 @@ function OrderDetails({ order: o, drivers }: { order: OperationsOrder; drivers: 
         <dd>
           <Money value={o.total} /> · {o.paymentMethod === 'cod' ? 'نقداً عند الاستلام' : 'مدفوع'} ·{' '}
           <Count value={o.itemsCount} /> قطعة
+          <div style={{ marginTop: 6 }}>
+            <PieceThumbs urls={o.thumbs ?? []} size={48} />
+          </div>
         </dd>
         <dt>المندوب</dt>
         <dd>

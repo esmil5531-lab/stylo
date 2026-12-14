@@ -141,6 +141,8 @@ export interface AdminOrder {
   driver: { id: string; name: string; phone: string | null; seenAt: string | null } | null;
   /** Statuses this staff member may move the order to next. */
   allowedNext?: OrderStatus[];
+  /** Photos of the pieces (up to 3). */
+  thumbs?: string[];
 }
 
 export type ReturnReason = 'wrong_size' | 'defective' | 'not_as_described' | 'changed_mind' | 'other';
@@ -616,6 +618,8 @@ export interface OperationsOrder {
   };
   location: MapPoint | null;
   driver: { id: string; name: string; seenAt: string | null; whatsappUrl: string | null } | null;
+  /** Photos of the pieces (up to 3). */
+  thumbs?: string[];
 }
 export interface OperationsDriver {
   id: string;

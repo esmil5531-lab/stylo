@@ -5,6 +5,7 @@ import { Can } from '@/components/Layout';
 import { Async, Badge, OrderNo, PageHead } from '@/components/ui';
 import { DRIVER_STATUS, ORDER_STATUS, ORDER_STATUSES, STORE_STATUS } from '@/lib/constants';
 import { formatLYD, timeAgo } from '@/lib/format';
+import { PieceThumbs } from '@/components/PieceThumbs';
 
 export function DashboardPage() {
   const dash = useDashboard();
@@ -91,6 +92,9 @@ export function DashboardPage() {
                                 <OrderNo n={o.orderNumber} />
                               </Link>
                               <div className="cell-sub">{timeAgo(o.placedAt)}</div>
+                            </td>
+                            <td>
+                              <PieceThumbs urls={o.thumbs ?? []} size={28} />
                             </td>
                             <td>{o.store.name}</td>
                             <td>{o.customer.name}</td>

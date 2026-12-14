@@ -706,3 +706,21 @@ table.table { width: 100%; border-collapse: collapse; }
   table.matrix td .num-input { min-width: 0; width: 100%; }
   table.matrix td.matrix-sku, table.matrix td.matrix-sold { font-size: 12px; }
 }
+
+/* ---------------------------------------------------------------- piece photos in lists */
+.piece-thumbs { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.piece-thumbs img, .piece-thumb-none {
+  display: block; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+/* ---------------------------------------------------------------- orders: status tabs swipe on phones */
+@media (max-width: 700px) {
+  .orders-tabs {
+    flex-wrap: nowrap; overflow-x: auto; width: 100%; max-width: 100%;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+    padding-bottom: 2px;
+  }
+  .orders-tabs::-webkit-scrollbar { display: none; }
+  .orders-tabs .tab { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+}
