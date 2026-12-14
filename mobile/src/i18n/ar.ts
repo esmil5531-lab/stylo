@@ -422,6 +422,10 @@ export const ar = {
   },
   store: {
     products: 'منتجات المتجر',
+    reviewsTitle: 'تقييمات المتجر',
+    reviewsHint: 'من زبائن استلموا طلباتهم من هذا المتجر',
+    reviewsNone: 'لا توجد تقييمات لهذا المتجر بعد',
+    onProduct: (name: string) => `عن: ${name}`,
     prepTime: (h: number) => `يجهّز الطلب خلال ${h} ساعات`,
   },
   orders: {

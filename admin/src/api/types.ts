@@ -328,7 +328,23 @@ export interface Report {
     cancellationRateBps: number;
   };
   ordersByStatus: Partial<Record<OrderStatus, number>>;
-  daily: { day: string; orders: number; sales: number; commission?: number }[];
+  daily: ReportDay[];
+  /** Saturday-to-Friday weeks; the first/last can be partial (`days`). */
+  weekly: (Omit<ReportDay, 'day'> & { week: string; from: string; to: string; days: number; averageOrderValue: number })[];
+  byCategory: { name: string; quantity: number; sales: number }[];
+  cancellations: { reason: string; label: string; count: number }[];
+  /** Stylo staff only; null for a store's team. */
+  byDriver:
+    | {
+        driverId: string;
+        name: string;
+        delivered: number;
+        failed: number;
+        active: number;
+        cashCollected: number;
+        deliveryFees: number;
+      }[]
+    | null;
   byStore: {
     storeId: string;
     storeName: string;
@@ -340,7 +356,18 @@ export interface Report {
     deliveryFees: number;
     payout?: number;
   }[];
-  topProducts: { name: string; storeName: string; quantity: number; sales: number }[];
+  topProducts: { name: string; storeName: string; quantity: number; sales: number; imageUrl: string | null }[];
+}
+
+export interface ReportDay {
+  day: string;
+  orders: number;
+  delivered: number;
+  cancelled: number;
+  sales: number;
+  commission?: number;
+  deliveryFees: number;
+  returned: number;
 }
 
 // ---------------------------------------------------------------- 0006: payouts

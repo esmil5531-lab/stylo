@@ -1,20 +1,24 @@
 import { useMemo, useState } from 'react';
 
 import { useMe, useReport, useStores } from '@/api/hooks';
-import type { Report } from '@/api/types';
+import type { Report, ReportDay } from '@/api/types';
 import { Count, Money, Num, Percent } from '@/components/inputs';
 import { useCan } from '@/components/Layout';
+import { PieceThumbs } from '@/components/PieceThumbs';
+import { PrintButton, PrintHeader } from '@/components/Print';
 import { Async, PageHead } from '@/components/ui';
 import { formatLYD } from '@/lib/format';
 import { formatBps, formatInt } from '@/lib/numbers';
 
-type Preset = '7' | '30' | '90' | 'month' | 'custom';
+type Preset = 'today' | 'week' | '7' | '30' | 'month' | '90' | 'custom';
 
 const PRESETS: { key: Preset; label: string }[] = [
+  { key: 'today', label: 'اليوم' },
+  { key: 'week', label: 'هذا الأسبوع' },
   { key: '7', label: 'آخر 7 أيام' },
   { key: '30', label: 'آخر 30 يوماً' },
-  { key: '90', label: 'آخر 90 يوماً' },
   { key: 'month', label: 'هذا الشهر' },
+  { key: '90', label: 'آخر 90 يوماً' },
   { key: 'custom', label: 'مخصص' },
 ];
 
@@ -30,6 +34,9 @@ function shift(day: string, n: number): string {
 function rangeFor(p: Preset, custom: { from: string; to: string }) {
   const today = libyaToday();
   if (p === 'custom') return custom;
+  if (p === 'today') return { from: today, to: today };
+  // Libyan week: Saturday → Friday.
+  if (p === 'week') return { from: shift(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 1) % 7)), to: today };
   if (p === 'month') return { from: `${today.slice(0, 8)}01`, to: today };
   return { from: shift(today, -(Number(p) - 1)), to: today };
 }
@@ -52,10 +59,18 @@ export function ReportsPage() {
       <PageHead
         title={me?.store ? `تقارير «${me.store.name}»` : 'التقارير والأرباح'}
         subtitle="المبالغ بالدينار الليبي (د.ل) وحسب أيام توقيت ليبيا"
+        actions={<PrintButton disabled={!report.data} fileName={`STYLO-report-${range.from}_${range.to}`} />}
+      />
+      <PrintHeader
+        title={me?.store ? `تقرير متجر «${me.store.name}»` : 'تقرير المبيعات والطلبات'}
+        lines={[
+          `الفترة: ${range.from} → ${range.to}`,
+          storeId ? `المتجر: ${stores.data?.find((x) => x.id === storeId)?.nameAr ?? ''}` : '',
+        ]}
       />
 
-      <div className="card card-pad range-bar">
-        <div className="tabs">
+      <div className="card card-pad range-bar no-print">
+        <div className="tabs report-presets">
           {PRESETS.map((p) => (
             <button key={p.key} className={`tab${preset === p.key ? ' active' : ''}`} onClick={() => setPreset(p.key)}>
               {p.label}
@@ -115,6 +130,8 @@ function ReportBody({ report: r, storeView, finance }: { report: Report; storeVi
   // Store dues: a store sees its own; platform staff only with finance.view.
   const dues = finance || storeView;
   const [asTable, setAsTable] = useState(false);
+  // A day or a week: the daily view; longer periods open on weeks.
+  const [view, setView] = useState<'daily' | 'weekly'>(r.range.days > 31 ? 'weekly' : 'daily');
   return (
     <>
       <div className="muted small">
@@ -169,16 +186,38 @@ function ReportBody({ report: r, storeView, finance }: { report: Report; storeVi
       </div>
 
       <section className="card card-pad">
-        <div className="row" style={{ marginBottom: 8 }}>
+        <div className="row report-period-head" style={{ marginBottom: 8 }}>
           <div className="card-title" style={{ margin: 0 }}>
-            المبيعات اليومية
+            {view === 'weekly' ? 'التقرير الأسبوعي' : 'التقرير اليومي'}
           </div>
           <span className="spacer" />
-          <button className="btn btn-ghost btn-sm" onClick={() => setAsTable((v) => !v)}>
-            {asTable ? 'عرض كرسم' : 'عرض كجدول'}
-          </button>
+          <div className="tabs no-print" role="tablist">
+            <button className={`tab${view === 'daily' ? ' active' : ''}`} onClick={() => setView('daily')}>
+              يومي
+            </button>
+            <button className={`tab${view === 'weekly' ? ' active' : ''}`} onClick={() => setView('weekly')}>
+              أسبوعي
+            </button>
+          </div>
+          {view === 'daily' && (
+            <button className="btn btn-ghost btn-sm no-print" onClick={() => setAsTable((v) => !v)}>
+              {asTable ? 'عرض كرسم' : 'عرض كجدول'}
+            </button>
+          )}
         </div>
-        {asTable ? <DailyTable daily={r.daily} finance={finance} /> : <DailyChart daily={r.daily} finance={finance} />}
+        {view === 'weekly' ? (
+          <WeeklyTable weekly={r.weekly} finance={finance} />
+        ) : asTable ? (
+          <DailyTable daily={r.daily} finance={finance} />
+        ) : (
+          <>
+            <DailyChart daily={r.daily} finance={finance} />
+            {/* On paper the chart is replaced by the full table. */}
+            <div className="print-only">
+              <DailyTable daily={r.daily} finance={finance} />
+            </div>
+          </>
+        )}
       </section>
 
       <section className="card">
@@ -312,7 +351,12 @@ function ReportBody({ report: r, storeView, finance }: { report: Report; storeVi
               {r.topProducts.map((p, i) => (
                 <tr key={`${p.name}-${p.storeName}`}>
                   <td>
-                    <Num>{i + 1}.</Num> {p.name}
+                    <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                      <PieceThumbs urls={[p.imageUrl]} size={32} label={p.name} />
+                      <span>
+                        <Num>{i + 1}.</Num> {p.name}
+                      </span>
+                    </span>
                   </td>
                   {!storeView && <td>{p.storeName}</td>}
                   <td>
@@ -327,6 +371,141 @@ function ReportBody({ report: r, storeView, finance }: { report: Report; storeVi
           </table>
         </div>
       </section>
+
+      <div className="grid-2">
+        <section className="card">
+          <div className="card-pad">
+            <div className="card-title" style={{ margin: 0 }}>
+              المبيعات حسب القسم
+            </div>
+          </div>
+          {r.byCategory.length === 0 ? (
+            <p className="card-pad muted" style={{ margin: 0 }}>
+              لا مبيعات في هذه الفترة.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>القسم</th>
+                    <th>القطع</th>
+                    <th>المبيعات</th>
+                    <th>الحصة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.byCategory.map((c) => (
+                    <tr key={c.name}>
+                      <td className="cell-title">{c.name}</td>
+                      <td>
+                        <Count value={c.quantity} />
+                      </td>
+                      <td className="strong">
+                        <Money value={c.sales} />
+                      </td>
+                      <td>
+                        <Percent bps={share(c.sales, s.sales)} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="card-pad">
+            <div className="card-title" style={{ margin: 0 }}>
+              أسباب الإلغاء
+            </div>
+          </div>
+          {r.cancellations.length === 0 ? (
+            <p className="card-pad muted" style={{ margin: 0 }}>
+              لا طلبات ملغاة في هذه الفترة.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>السبب</th>
+                    <th>الطلبات</th>
+                    <th>من الملغاة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.cancellations.map((c) => (
+                    <tr key={c.reason}>
+                      <td className="cell-title">{c.label}</td>
+                      <td>
+                        <Count value={c.count} />
+                      </td>
+                      <td>
+                        <Percent bps={share(c.count, s.cancelled)} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {r.byDriver && (
+        <section className="card">
+          <div className="card-pad">
+            <div className="card-title" style={{ margin: 0 }}>
+              المناديب
+            </div>
+            <div className="muted small">الطلبات حسب تاريخ الطلب في الفترة المختارة</div>
+          </div>
+          {r.byDriver.length === 0 ? (
+            <p className="card-pad muted" style={{ margin: 0 }}>
+              لا طلبات مُسندة لمناديب في هذه الفترة.
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>المندوب</th>
+                    <th>تم التسليم</th>
+                    <th>تعذّر التسليم</th>
+                    <th>قيد التنفيذ</th>
+                    <th>النقد المحصَّل</th>
+                    <th>رسوم التوصيل</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.byDriver.map((d) => (
+                    <tr key={d.driverId}>
+                      <td className="cell-title">{d.name}</td>
+                      <td>
+                        <Count value={d.delivered} />
+                      </td>
+                      <td>
+                        <Count value={d.failed} />
+                      </td>
+                      <td>
+                        <Count value={d.active} />
+                      </td>
+                      <td className="strong">
+                        <Money value={d.cashCollected} />
+                      </td>
+                      <td>
+                        <Money value={d.deliveryFees} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       <details className="card card-pad">
         <summary className="strong">كيف تُحسب الأرقام؟</summary>
@@ -474,39 +653,136 @@ function roundedTop(x: number, y: number, w: number, h: number, r: number): stri
 
 function DailyTable({ daily, finance }: { daily: Report['daily']; finance: boolean }) {
   return (
-    <div className="table-wrap" style={{ maxHeight: 320, overflow: 'auto' }}>
+    <div className="table-wrap report-scroll">
       <table className="table">
         <thead>
           <tr>
             <th>اليوم</th>
             <th>الطلبات</th>
+            <th>تم التسليم</th>
+            <th>الملغاة</th>
             <th>المبيعات</th>
             {finance && <th>العمولة</th>}
+            <th>رسوم التوصيل</th>
+            <th>المرتجعات</th>
           </tr>
         </thead>
         <tbody>
           {[...daily].reverse().map((d) => (
             <tr key={d.day}>
               <td>
-                <Num>{d.day}</Num>
+                <Num>{d.day}</Num> <span className="muted small">{weekday(d.day)}</span>
               </td>
-              <td>
-                <Count value={d.orders} />
-              </td>
-              <td>
-                <Money value={d.sales} />
-              </td>
-              {finance && (
-                <td>
-                  <Money value={d.commission ?? 0} />
-                </td>
-              )}
+              <PeriodCells row={d} finance={finance} />
             </tr>
           ))}
         </tbody>
+        <TotalsFoot rows={daily} finance={finance} />
       </table>
     </div>
   );
+}
+
+function WeeklyTable({ weekly, finance }: { weekly: Report['weekly']; finance: boolean }) {
+  return (
+    <div className="table-wrap report-scroll">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>الأسبوع (السبت → الجمعة)</th>
+            <th>الطلبات</th>
+            <th>تم التسليم</th>
+            <th>الملغاة</th>
+            <th>المبيعات</th>
+            {finance && <th>العمولة</th>}
+            <th>رسوم التوصيل</th>
+            <th>المرتجعات</th>
+            <th>متوسط الطلب</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...weekly].reverse().map((w) => (
+            <tr key={w.week}>
+              <td>
+                <Num>{shortDay(w.from)}</Num> ← <Num>{shortDay(w.to)}</Num>
+                {w.days < 7 && <span className="muted small"> ({formatInt(w.days)} أيام)</span>}
+              </td>
+              <PeriodCells row={w} finance={finance} />
+              <td>
+                <Money value={w.averageOrderValue} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <TotalsFoot rows={weekly} finance={finance} extra />
+      </table>
+    </div>
+  );
+}
+
+type PeriodRow = Omit<ReportDay, 'day'>;
+
+function PeriodCells({ row, finance }: { row: PeriodRow; finance: boolean }) {
+  return (
+    <>
+      <td>
+        <Count value={row.orders} />
+      </td>
+      <td>
+        <Count value={row.delivered} />
+      </td>
+      <td>
+        <Count value={row.cancelled} />
+      </td>
+      <td className="strong">
+        <Money value={row.sales} />
+      </td>
+      {finance && (
+        <td>
+          <Money value={row.commission ?? 0} />
+        </td>
+      )}
+      <td>
+        <Money value={row.deliveryFees} />
+      </td>
+      <td>
+        <Money value={row.returned} />
+      </td>
+    </>
+  );
+}
+
+function TotalsFoot({ rows, finance, extra }: { rows: PeriodRow[]; finance: boolean; extra?: boolean }) {
+  const t = rows.reduce<Required<PeriodRow>>(
+    (a, x) => ({
+      orders: a.orders + x.orders,
+      delivered: a.delivered + x.delivered,
+      cancelled: a.cancelled + x.cancelled,
+      sales: a.sales + x.sales,
+      commission: a.commission + (x.commission ?? 0),
+      deliveryFees: a.deliveryFees + x.deliveryFees,
+      returned: a.returned + x.returned,
+    }),
+    { orders: 0, delivered: 0, cancelled: 0, sales: 0, commission: 0, deliveryFees: 0, returned: 0 },
+  );
+  return (
+    <tfoot>
+      <tr className="strong">
+        <td>الإجمالي</td>
+        <PeriodCells row={t} finance={finance} />
+        {extra && (
+          <td>
+            <Money value={t.orders > 0 ? Math.round(t.sales / t.orders) : 0} />
+          </td>
+        )}
+      </tr>
+    </tfoot>
+  );
+}
+
+const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+function weekday(day: string): string {
+  return WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]!;
 }
 
 function downloadCsv(r: Report, finance: boolean) {

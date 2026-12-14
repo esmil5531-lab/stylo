@@ -8,6 +8,7 @@ import type { AdminOrderDetail, OrderStatus } from '@/api/types';
 import { CustomerRecordCard } from '@/components/CustomerRecordCard';
 import { useCan } from '@/components/Layout';
 import { OrderPieces } from '@/components/OrderPieces';
+import { PrintButton, PrintHeader } from '@/components/Print';
 import { OrderReturns } from '@/components/OrderReturns';
 import { Money, Phone } from '@/components/inputs';
 import { Async, Badge, ErrorAlert, Field, Icon, Modal, OrderNo, PageHead } from '@/components/ui';
@@ -46,12 +47,21 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
           </span>
         }
         subtitle={`الزبون: ${order.customer.name} · ${order.store.name} · ${formatDateTime(order.placedAt)}`}
+        actions={<PrintButton label="طباعة الفاتورة / PDF" fileName={`STYLO-invoice-${order.orderNumber}`} />}
+      />
+      <PrintHeader
+        title={`فاتورة الطلب رقم ${order.orderNumber}`}
+        lines={[
+          `المتجر: ${order.store.name}`,
+          `تاريخ الطلب: ${formatDateTime(order.placedAt)}`,
+          `الحالة: ${ORDER_STATUS[order.status].label} · الدفع: نقداً عند الاستلام`,
+        ]}
       />
 
-      <div className="grid grid-2">
+      <div className="grid grid-2 print-one-column">
         <div className="stack">
           {canChange && (forward.length > 0 || canCancel) && (
-            <section className="card card-pad stack">
+            <section className="card card-pad stack no-print">
               <div className="card-title" style={{ margin: 0 }}>
                 الخطوة التالية
               </div>
@@ -108,16 +118,18 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
             </div>
           </section>
 
-          <OrderReturns order={order} />
+          <div className="no-print">
+            <OrderReturns order={order} />
+          </div>
         </div>
 
         <div className="stack">
-          <section className="card card-pad">
+          <section className="card card-pad no-print">
             <div className="card-title">مسار الطلب</div>
             <Timeline order={order} />
           </section>
 
-          <section className="card card-pad">
+          <section className="card card-pad no-print">
             <div className="card-title">السائق</div>
             {order.driver ? (
               <dl className="kv">
@@ -185,7 +197,13 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
             </dl>
           </section>
 
-          {order.customerRecord && <CustomerRecordCard order={order} record={order.customerRecord} />}
+          <p className="print-only muted small">شكراً لتسوّقك من ستايلو — كل ستايل في مكان واحد</p>
+
+          {order.customerRecord && (
+            <div className="no-print">
+              <CustomerRecordCard order={order} record={order.customerRecord} />
+            </div>
+          )}
         </div>
       </div>
 

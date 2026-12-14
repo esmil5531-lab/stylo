@@ -20,6 +20,7 @@ import type {
   DriverStatus,
   NotificationItem,
   ProductReviews,
+  StoreReviews,
   Me,
   Address,
   AddressInput,
@@ -131,6 +132,12 @@ export const useCategories = () =>
 
 export const useStore = (slug: string) =>
   useQuery({ queryKey: queryKeys.store(slug), queryFn: () => api.get<StoreDetail>(`/stores/${slug}`) });
+
+export const useStoreReviews = (slug: string) =>
+  useQuery({
+    queryKey: [...queryKeys.store(slug), 'reviews'],
+    queryFn: () => api.get<StoreReviews>(`/stores/${slug}/reviews?limit=5`),
+  });
 
 export const useLook = (id: string) =>
   useQuery({ queryKey: queryKeys.look(id), queryFn: () => api.get<Look>(`/looks/${id}`) });

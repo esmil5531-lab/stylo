@@ -454,9 +454,21 @@ export interface Review {
   edited: boolean;
 }
 
+export interface ReviewSummary {
+  count: number;
+  average: number;
+  distribution: Record<'1' | '2' | '3' | '4' | '5', number>;
+}
+
+/** «تقييمات المتجر»: every visible review of the store's products. */
+export interface StoreReviews {
+  items: (Review & { product: { id: string; name: string } })[];
+  summary: ReviewSummary;
+}
+
 export interface ProductReviews {
   items: Review[];
-  summary: { count: number; average: number; distribution: Record<'1' | '2' | '3' | '4' | '5', number> };
+  summary: ReviewSummary;
   /** Signed-in customer only. */
   mine: { rating: number; body: string | null; hidden: boolean } | null;
   /** She received this product (delivered order) and may rate it. */

@@ -84,7 +84,7 @@ function ProductBody({ product }: { product: ProductDetail }) {
             </Text>
           </Pressable>
           <Text style={styles.name}>{product.name}</Text>
-          <Rating value={product.rating} count={product.ratingCount} size={14} />
+          <Rating value={product.rating} count={product.ratingCount} size={14} variant="full" />
           <View style={styles.priceRow}>
             <Text style={styles.price}>{formatPrice(variant?.price ?? product.price, product.currency)}</Text>
             {product.compareAtPrice ? (

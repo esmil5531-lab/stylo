@@ -2,6 +2,7 @@ import { requireAccount, type Ctx } from '../../lib/context.js';
 import { inTransaction } from '../../db.js';
 import { conflict, forbidden, notFound } from '../../lib/errors.js';
 import { mapAddress } from './addresses.service.js';
+import { refreshProductRating } from '../reviews/reviews.service.js';
 
 /** City used for delivery estimates: the user's default address, else the platform default. */
 export async function getCustomerCity(ctx: Ctx): Promise<string> {
@@ -79,12 +80,7 @@ export async function deleteAccount(ctx: Ctx) {
     );
     const reviewed = await db.query(`DELETE FROM reviews WHERE user_id = $1 RETURNING product_id`, [userId]);
     for (const productId of new Set(reviewed.rows.map((r) => r.product_id as string))) {
-      await db.query(
-        `UPDATE products p SET rating_count = x.n, rating_avg = COALESCE(x.avg, 0)
-           FROM (SELECT count(*)::int AS n, round(avg(rating)::numeric, 2) AS avg FROM reviews WHERE product_id = $1) x
-          WHERE p.id = $1`,
-        [productId],
-      );
+      await refreshProductRating(db, productId);
     }
     await db.query(`DELETE FROM addresses WHERE user_id = $1`, [userId]);
     await db.query(`DELETE FROM push_tokens WHERE user_id = $1`, [userId]);
