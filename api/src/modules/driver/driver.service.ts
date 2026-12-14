@@ -1,3 +1,4 @@
+import { addressPoint } from '../users/addresses.service.js';
 import { inTransaction, type Queryable } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
 import { badRequest, conflict, forbidden, notFound, unauthorized } from '../../lib/errors.js';
@@ -161,6 +162,10 @@ function mapDriverOrder(r: any) {
       street: addr.street ?? null,
       building: addr.building ?? null,
       landmark: addr.landmark ?? null,
+      /** The customer's pin (addresses picked on the map, migration 0031); null for written-only ones. */
+      lat: addressPoint(addr)?.lat ?? null,
+      lng: addressPoint(addr)?.lng ?? null,
+      mapsUrl: (addr.maps_url as string | undefined) ?? null,
     },
     /** Each piece with the photo of the ordered colour (else the main photo): 800 px + full size. */
     items: (r.items as { name: string; size: string | null; color: string | null; quantity: number; image: string | null }[]).map(

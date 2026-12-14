@@ -54,7 +54,7 @@ export function securityHeaders(
     'referrer-policy': 'strict-origin-when-cross-origin',
     'x-frame-options': 'DENY',
     'cross-origin-opener-policy': 'same-origin',
-    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()',
   };
   if (url.startsWith('/v1') || url.startsWith('/admin')) headers['x-robots-tag'] = 'noindex, nofollow';
   if (contentType.includes('text/html')) {

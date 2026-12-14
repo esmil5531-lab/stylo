@@ -480,6 +480,13 @@ function OrderDetails({ order: o, drivers }: { order: OperationsOrder; drivers: 
           {[o.address.district, o.address.street].filter(Boolean).join('، ') || o.address.city || '—'}
           {o.address.landmark && <div className="muted small">أقرب معلم: {o.address.landmark}</div>}
           {o.location?.approx && <div className="muted small">على الخريطة: موقع تقريبي حسب الحي</div>}
+          {o.address.mapsUrl && (
+            <div className="small">
+              <a href={o.address.mapsUrl} target="_blank" rel="noopener noreferrer">
+                فتح موقع التسليم في خرائط قوقل
+              </a>
+            </div>
+          )}
         </dd>
         <dt>المبلغ</dt>
         <dd>

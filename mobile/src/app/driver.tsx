@@ -233,7 +233,7 @@ function open(url: string) {
 
 /**
  * Google Maps (the app when installed, else the browser): the exact pin when Stylo set one on
- * the operations map (stores only — customer addresses have no coordinates), else the address.
+ * the operations map or the customer picked on the map (migration 0031), else the written address.
  */
 function mapsUrl(parts: (string | null | undefined)[], pin?: { lat?: number | null; lng?: number | null }): string {
   const q =
@@ -275,7 +275,7 @@ function OrderCard({ order, isNew }: { order: DriverOrder; isNew: boolean }) {
       landmark={d.landmark}
       phone={d.phone}
       whatsapp
-      map={mapsUrl([d.street, d.district, d.landmark, d.city])}
+      map={d.mapsUrl ?? mapsUrl([d.street, d.district, d.landmark, d.city], d)}
     />
   );
 

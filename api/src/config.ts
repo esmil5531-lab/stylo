@@ -308,6 +308,8 @@ export interface LimitsConfig {
   sharePerUserHour: number;
   reviewsPerUserHour: number;
   uploadsPerUserHour: number;
+  /** «الصق رابط الموقع»: Google Maps links read per account per hour. */
+  mapsLinksPerUserHour: number;
 }
 
 /** «تنبيهات الطلبات»: when an unconfirmed order counts as late, and the optional auto-cancel. */
@@ -478,6 +480,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       sharePerUserHour: 30,
       reviewsPerUserHour: 30,
       uploadsPerUserHour: 300,
+      mapsLinksPerUserHour: 60,
     },
     seo: {
       siteUrl: e.PUBLIC_SITE_URL?.replace(/\/$/, ''),

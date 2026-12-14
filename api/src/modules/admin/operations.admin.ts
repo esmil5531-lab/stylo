@@ -1,3 +1,4 @@
+import { addressPoint } from '../users/addresses.service.js';
 import type { Ctx } from '../../lib/context.js';
 import { notFound } from '../../lib/errors.js';
 import { placeOnMap, type MapPoint } from '../../lib/geo.js';
@@ -159,8 +160,15 @@ export async function getOperations(ctx: Ctx, staff: StaffContext) {
       itemsCount: r.items_count,
       store: { id: r.store_id, name: r.store_name, phone: r.store_phone },
       customer: { name: (a.recipient_name as string) || r.customer_name || 'زبون', phone: (a.phone as string) || r.customer_phone },
-      address: { city: a.city ?? null, district: a.district ?? null, street: a.street ?? null, landmark: a.landmark ?? null },
-      location: placeOnMap({ city: a.city, district: a.district, seed: r.id }),
+      address: {
+        city: a.city ?? null,
+        district: a.district ?? null,
+        street: a.street ?? null,
+        landmark: a.landmark ?? null,
+        mapsUrl: a.maps_url ?? null,
+      },
+      // Exact pin when the customer picked the address on the map (migration 0031), else the district.
+      location: placeOnMap({ exact: addressPoint(a), city: a.city, district: a.district, seed: r.id }),
       driver: r.driver_id
         ? {
             id: r.driver_id,

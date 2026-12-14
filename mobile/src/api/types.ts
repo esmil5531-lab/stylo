@@ -256,7 +256,7 @@ export interface OrderDetail extends OrderSummary {
     recipient_name: string;
     city: string;
     district?: string | null;
-    street: string;
+    street?: string | null;
     building?: string | null;
     landmark?: string | null;
     phone: string;
@@ -304,13 +304,38 @@ export interface Address {
   phone: string;
   city: string;
   district: string | null;
-  street: string;
+  /** Written street (older addresses); null for addresses picked on the map. */
+  street: string | null;
   building: string | null;
   landmark: string | null;
+  /** The pin on the map (migration 0031); null for older written-only addresses. */
+  location: LatLng | null;
+  /** One tap → Google Maps at the pin. */
+  mapsUrl: string | null;
   isDefault: boolean;
 }
 
-export type AddressInput = Omit<Address, 'id' | 'isDefault'> & { isDefault?: boolean };
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+/** «عنوان جديد»: the pin sets the city (Tripoli) and the neighbourhood on the server. */
+export interface AddressInput {
+  label: string | null;
+  recipientName: string;
+  phone: string;
+  location: LatLng;
+  landmark: string | null;
+  isDefault?: boolean;
+}
+
+/** POST /me/addresses/locate: the pin in a pasted Google Maps link. */
+export interface LocatedPin {
+  location: LatLng;
+  inArea: boolean;
+  district: string | null;
+}
 
 export interface Me {
   id: string;
@@ -384,6 +409,10 @@ export interface DriverOrder {
     street: string | null;
     building: string | null;
     landmark: string | null;
+    /** The customer's pin (map-picked addresses) and its Google Maps link; null otherwise. */
+    lat: number | null;
+    lng: number | null;
+    mapsUrl: string | null;
   };
   items: DriverOrderItem[];
   canPickUp: boolean;

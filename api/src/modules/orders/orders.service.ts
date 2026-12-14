@@ -7,7 +7,8 @@ import { buildCartView, loadLines } from '../cart/cart.service.js';
 import { restockOrder } from './restock.js';
 import { DIRECT_DELIVERY, type DeliveryMode } from '../delivery/delivery.js';
 import { deliveryArea, getServiceCities } from '../../lib/coverage.js';
-import { placeOnMap } from '../../lib/geo.js';
+import { googleMapsUrl, placeOnMap } from '../../lib/geo.js';
+import { addressPoint } from '../users/addresses.service.js';
 import { mediaVariant } from '../../lib/media.js';
 import { ORDER_ITEM_IMAGE_SQL } from '../../lib/order-item-image.js';
 
@@ -36,7 +37,8 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
     }
 
     const addr = await client.query(
-      `SELECT id, label, recipient_name, phone, country_code, city, district, street, building, landmark, postal_code
+      `SELECT id, label, recipient_name, phone, country_code, city, district, street, building, landmark, postal_code,
+              lat, lng
          FROM addresses WHERE user_id = $1 AND ($2::uuid IS NULL OR id = $2::uuid)
         ORDER BY is_default DESC, updated_at DESC LIMIT 1`,
       [userId, input.addressId ?? null],
@@ -44,6 +46,16 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
     const address = addr.rows[0];
     if (!address && input.addressId) throw notFound('العنوان');
     if (!address) throw badRequest('address_required', 'أضف عنوان توصيل لإتمام الطلب');
+    // The snapshot keeps the pin and a ready Google Maps link for the driver and the store.
+    const pin = addressPoint(address);
+    if (pin) {
+      address.lat = pin.lat;
+      address.lng = pin.lng;
+      address.maps_url = googleMapsUrl(pin);
+    } else {
+      delete address.lat;
+      delete address.lng;
+    }
 
     const rows = await loadLines(client, { kind: 'cart', userId }, true);
     const area = deliveryArea(address.city as string, await getServiceCities(client));
@@ -214,7 +226,7 @@ export async function getOrder(ctx: Ctx, id: string) {
   ]);
 
   const o = rows[0];
-  const address = (o.shipping_address ?? {}) as { city?: string; district?: string };
+  const address = (o.shipping_address ?? {}) as { city?: string; district?: string; lat?: number; lng?: number };
   return {
     ...mapOrder(o),
     shippingAddress: o.shipping_address,
@@ -257,14 +269,19 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
  * cannot be placed (city outside the gazetteer).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function orderRoute(o: any, address: { city?: string; district?: string }) {
+function orderRoute(o: any, address: { city?: string; district?: string; lat?: number; lng?: number }) {
   const store = placeOnMap({
     exact: o.store_lat != null && o.store_lng != null ? { lat: Number(o.store_lat), lng: Number(o.store_lng) } : null,
     city: o.store_city as string | null,
     district: o.store_district as string | null,
     seed: `store:${o.store_id}`,
   });
-  const home = placeOnMap({ city: address.city ?? null, district: address.district ?? null, seed: `order:${o.id}` });
+  const home = placeOnMap({
+    exact: addressPoint(address),
+    city: address.city ?? null,
+    district: address.district ?? null,
+    seed: `order:${o.id}`,
+  });
   if (!store || !home) return null;
   return {
     store: { lat: round3(store.lat), lng: round3(store.lng), district: (o.store_district as string | null) ?? null },

@@ -168,6 +168,13 @@ function OrderView({ order }: { order: AdminOrderDetail }) {
                     {[order.shippingAddress.building, order.shippingAddress.landmark].filter(Boolean).join(' · ')}
                   </div>
                 )}
+                {order.shippingAddress.maps_url && (
+                  <div>
+                    <a href={order.shippingAddress.maps_url} target="_blank" rel="noopener noreferrer">
+                      فتح موقع التسليم في خرائط قوقل
+                    </a>
+                  </div>
+                )}
               </dd>
               {order.cancelReason && (
                 <>

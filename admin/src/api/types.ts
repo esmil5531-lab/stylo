@@ -604,7 +604,14 @@ export interface OperationsOrder {
   itemsCount: number;
   store: { id: string; name: string; phone: string | null };
   customer: { name: string; phone: string | null };
-  address: { city: string | null; district: string | null; street: string | null; landmark: string | null };
+  address: {
+    city: string | null;
+    district: string | null;
+    street: string | null;
+    landmark: string | null;
+    /** Google Maps link to the customer's pin (map-picked addresses), else null. */
+    mapsUrl: string | null;
+  };
   location: MapPoint | null;
   driver: { id: string; name: string; seenAt: string | null; whatsappUrl: string | null } | null;
 }

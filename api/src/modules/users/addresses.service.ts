@@ -1,6 +1,7 @@
 import { inTransaction, type Queryable } from '../../db.js';
 import { requireAccount, type Ctx } from '../../lib/context.js';
-import { conflict, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, notFound } from '../../lib/errors.js';
+import { googleMapsUrl, inTripoli, nearestDistrict, roundPoint, type LatLng } from '../../lib/geo.js';
 import { normalisePhone } from '../../lib/phone.js';
 
 /**
@@ -16,16 +17,38 @@ export interface AddressInput {
   label?: string | null;
   recipientName: string;
   phone: string;
-  city: string;
+  /** The pin on the map («عنوان جديد» since migration 0031): Tripoli only; sets city + district. */
+  location?: LatLng;
+  /** Written address (older apps): required when there is no pin. */
+  city?: string;
   district?: string | null;
-  street: string;
+  street?: string | null;
   building?: string | null;
   landmark?: string | null;
   isDefault?: boolean;
 }
 
-const SELECT = `SELECT id, label, recipient_name, phone, city, district, street, building, landmark, is_default,
-                       created_at, updated_at FROM addresses`;
+const SELECT = `SELECT id, label, recipient_name, phone, city, district, street, building, landmark, lat, lng,
+                       is_default, created_at, updated_at FROM addresses`;
+
+export const CITY_TRIPOLI = 'طرابلس';
+
+/** A pin must be inside Greater Tripoli (the delivery area at launch). */
+function checkPin(p: LatLng): LatLng {
+  if (!inTripoli(p)) {
+    throw badRequest('outside_delivery_area', 'هذا الموقع خارج منطقة التوصيل. نوصّل حالياً داخل طرابلس فقط');
+  }
+  return roundPoint(p);
+}
+
+/** Pin of an address row (or of an order's address snapshot), null for written-only addresses. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function addressPoint(r: any): LatLng | null {
+  if (r?.lat == null || r?.lng == null) return null;
+  const lat = Number(r.lat);
+  const lng = Number(r.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mapAddress(r: any) {
@@ -36,9 +59,13 @@ export function mapAddress(r: any) {
     phone: r.phone as string,
     city: r.city as string,
     district: r.district as string | null,
-    street: r.street as string,
+    street: r.street as string | null,
     building: r.building as string | null,
     landmark: r.landmark as string | null,
+    /** Exact pin (null = an older written-only address). */
+    location: addressPoint(r),
+    /** One tap → Google Maps at the pin. */
+    mapsUrl: addressPoint(r) ? googleMapsUrl(addressPoint(r)!) : null,
     isDefault: r.is_default as boolean,
   };
 }
@@ -77,6 +104,11 @@ async function makeDefault(db: Queryable, userId: string, id: string) {
 export async function createAddress(ctx: Ctx, input: AddressInput) {
   const userId = requireAccount(ctx);
   const phone = normalisePhone(input.phone);
+  const pin = input.location ? checkPin(input.location) : null;
+  const street = clean(input.street);
+  if (!pin && (!input.city || !street)) {
+    throw badRequest('location_required', 'حدّد موقعك على الخريطة');
+  }
   const id = await inTransaction(ctx.db, async (db) => {
     // Serialise per user so the count and the "first is default" rule hold under double taps.
     await db.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
@@ -86,18 +118,22 @@ export async function createAddress(ctx: Ctx, input: AddressInput) {
       throw conflict('too_many_addresses', `يمكن حفظ ${MAX_ADDRESSES} عناوين كحد أقصى، احذف عنواناً قديماً أولاً`);
     }
     const ins = await db.query(
-      `INSERT INTO addresses (user_id, label, recipient_name, phone, country_code, city, district, street, building, landmark)
-       VALUES ($1, $2, $3, $4, 'LY', $5, $6, $7, $8, $9) RETURNING id`,
+      `INSERT INTO addresses (user_id, label, recipient_name, phone, country_code, city, district, street, building,
+                              landmark, lat, lng)
+       VALUES ($1, $2, $3, $4, 'LY', $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
       [
         userId,
         clean(input.label),
         input.recipientName.trim(),
         phone,
-        input.city,
-        clean(input.district),
-        input.street.trim(),
+        pin ? CITY_TRIPOLI : input.city,
+        // A pin names its neighbourhood itself (the nearest one), unless the customer wrote one.
+        clean(input.district) ?? (pin ? nearestDistrict(pin) : null),
+        street,
         clean(input.building),
         clean(input.landmark),
+        pin?.lat ?? null,
+        pin?.lng ?? null,
       ],
     );
     const newId = ins.rows[0].id as string;
@@ -117,9 +153,18 @@ export async function updateAddress(ctx: Ctx, id: string, input: Partial<Address
     if (input.label !== undefined) set('label', clean(input.label));
     if (input.recipientName !== undefined) set('recipient_name', input.recipientName.trim());
     if (input.phone !== undefined) set('phone', normalisePhone(input.phone));
-    if (input.city !== undefined) set('city', input.city);
-    if (input.district !== undefined) set('district', clean(input.district));
-    if (input.street !== undefined) set('street', input.street.trim());
+    if (input.location) {
+      // A new pin replaces the written place: city, neighbourhood (unless written) and coordinates.
+      const pin = checkPin(input.location);
+      set('lat', pin.lat);
+      set('lng', pin.lng);
+      set('city', CITY_TRIPOLI);
+      set('district', clean(input.district) ?? nearestDistrict(pin));
+    } else {
+      if (input.city !== undefined) set('city', input.city);
+      if (input.district !== undefined) set('district', clean(input.district));
+    }
+    if (input.street !== undefined) set('street', clean(input.street));
     if (input.building !== undefined) set('building', clean(input.building));
     if (input.landmark !== undefined) set('landmark', clean(input.landmark));
     if (sets.length) await db.query(`UPDATE addresses SET ${sets.join(', ')} WHERE id = $1`, params);

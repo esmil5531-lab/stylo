@@ -47,6 +47,8 @@ declare module 'fastify' {
     webPusher: WebPusher;
     /** Where uploaded photos are stored (disk or Supabase Storage). */
     media: MediaStorage;
+    /** Follows Google Maps short links («الصق رابط الموقع»); tests inject `fetch`. */
+    mapsFetch: FetchLike;
   }
   interface FastifyRequest {
     userId: string | null;
@@ -104,6 +106,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   app.decorate('pusher', createPusher(config.push, { db: pool, log: (m) => app.log.warn(m), fetch }));
   app.decorate('webPusher', createWebPusher(config.webPush, { db: pool, log: (m) => app.log.warn(m), send: webPushSend }));
   app.decorate('media', createStorage(config.media, mediaFetch));
+  app.decorate('mapsFetch', fetch ?? ((url: string, init: RequestInit) => globalThis.fetch(url, init)));
 
   // The websites call /v1 on the same origin and the native app sends no Origin, so production
   // needs no CORS at all unless CORS_ORIGINS lists another site.

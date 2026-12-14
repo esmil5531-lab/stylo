@@ -23,6 +23,7 @@ import type {
   Me,
   Address,
   AddressInput,
+  LocatedPin,
   OrderDetail,
   OrderSummary,
   ProductDetail,
@@ -359,6 +360,10 @@ export const useAddresses = () =>
     queryFn: () => api.get<List<Address>>('/me/addresses').then((r) => r.items),
   });
 
+/** «الصق رابط موقعك»: the pin in a Google Maps link (short links are followed by the server). */
+export const useLocatePin = () =>
+  useMutation({ mutationFn: (link: string) => api.post<LocatedPin>('/me/addresses/locate', { link }) });
+
 /** Every address city, and the ones Stylo delivers to now (`served`, Tripoli at launch). */
 export const useCities = () =>
   useQuery({
@@ -384,7 +389,7 @@ function useAddressMutation<V, R>(fn: (v: V) => Promise<R>) {
 }
 
 export const useSaveAddress = () =>
-  useAddressMutation(({ id, ...body }: Partial<AddressInput> & { id?: string }) =>
+  useAddressMutation(({ id, ...body }: AddressInput & { id?: string }) =>
     id ? api.patch<Address>(`/me/addresses/${id}`, body) : api.post<Address>('/me/addresses', body),
   );
 

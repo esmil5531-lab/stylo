@@ -50,9 +50,14 @@ test('a new customer browses as a guest, signs in at checkout, adds her address 
     await expect(see('طلبك من «أزياء لورا»')).toBeVisible();
     await see('أضف عنوان التوصيل').click();
     await expect(page).toHaveURL(/\/addresses\/new/);
-    await page.getByText('طرابلس', { exact: true }).filter({ visible: true }).first().click();
-    await page.getByLabel('الشارع').filter({ visible: true }).fill('شارع عمر المختار');
-    await page.getByLabel('أقرب معلم').filter({ visible: true }).fill('قرب جامع ميزران');
+    // «عنوان جديد» on the map: the map is drawn, then the pin comes from a pasted Google Maps link.
+    await expect(page.locator('.leaflet-container').filter({ visible: true })).toBeVisible();
+    await page.getByLabel('أو الصق رابط موقعك من خرائط قوقل').filter({ visible: true }).fill(
+      'https://www.google.com/maps?q=32.8945,13.1802',
+    );
+    await untilSaved(page, 'POST', /\/v1\/me\/addresses\/locate$/, () => tap('استخدم الرابط').click());
+    await expect(see('تم تحديد الموقع · ميدان الشهداء')).toBeVisible();
+    await page.getByLabel('وصف قصير أو أقرب معلم (اختياري)').filter({ visible: true }).fill('قرب جامع ميزران');
     const recipient = page.getByLabel('اسم المستلم').filter({ visible: true });
     if (!(await recipient.inputValue())) await recipient.fill('نجلاء اختبار');
     const recipientPhone = page.getByLabel('هاتف المستلم').filter({ visible: true });

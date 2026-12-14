@@ -12,6 +12,8 @@ export interface DriverMessage {
   storeAddress: string | null;
   storePhone: string | null;
   customerArea: string | null;
+  /** Google Maps link to the customer's pin (addresses picked on the map), else null. */
+  customerMap?: string | null;
   /** Dirhams to collect in cash (0 = nothing: paid online or already collected). */
   collect: number;
   /** Driver's phone, +2189XXXXXXXX. */
@@ -39,6 +41,7 @@ export function driverMessageText(m: DriverMessage): string {
     m.storeAddress ? `عنوان المتجر: ${m.storeAddress}` : null,
     m.storePhone ? `هاتف المتجر: ${localPhone(m.storePhone)}` : null,
     m.customerArea ? `التوصيل إلى: ${m.customerArea}` : null,
+    m.customerMap ? `موقع التسليم على الخريطة: ${m.customerMap}` : null,
     m.collect > 0 ? `المبلغ المطلوب تحصيله: ${lyd(m.collect)}` : 'لا تحصيل نقدي (مدفوع)',
     `افتح الطلب في التطبيق: ${m.link}`,
   ];
@@ -66,6 +69,7 @@ export async function driverContacts(
   const { rows } = await db.query(
     `SELECT o.id, o.order_number, o.total, o.payment_method, o.cash_collected_at,
             o.shipping_address->>'district' AS district, o.shipping_address->>'city' AS city,
+            o.shipping_address->>'maps_url' AS maps_url,
             s.name_ar AS store_name, s.district AS store_district, s.address_line AS store_address,
             s.city AS store_city, s.phone AS store_phone, du.phone AS driver_phone
        FROM orders o
@@ -81,6 +85,7 @@ export async function driverContacts(
       storeAddress: [r.store_district, r.store_address, r.store_city].filter(Boolean).join('، ') || null,
       storePhone: r.store_phone,
       customerArea: [r.district, r.city].filter(Boolean).join('، ') || null,
+      customerMap: r.maps_url ?? null,
       collect: r.payment_method === 'cod' && !r.cash_collected_at ? Number(r.total) : 0,
       driverPhone: r.driver_phone,
       link: `${siteUrl}/driver?order=${r.id}`,

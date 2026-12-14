@@ -13,49 +13,54 @@ export interface MapPoint extends LatLng {
   approx: boolean;
 }
 
-/** Tripoli neighbourhoods (approximate centres). Keys are normalised with `normaliseArea`. */
-const TRIPOLI: Record<string, LatLng> = {
-  'ميدان الشهداء': { lat: 32.8945, lng: 13.1802 },
-  'المدينه القديمه': { lat: 32.897, lng: 13.177 },
-  'ذات العماد': { lat: 32.897, lng: 13.188 },
-  'الظهره': { lat: 32.892, lng: 13.193 },
-  'شارع الجمهوريه': { lat: 32.883, lng: 13.182 },
-  'المنصوره': { lat: 32.879, lng: 13.19 },
-  'الدريبي': { lat: 32.885, lng: 13.197 },
-  'فشلوم': { lat: 32.88, lng: 13.196 },
-  'بن عاشور': { lat: 32.879, lng: 13.2 },
-  'زاويه الدهماني': { lat: 32.889, lng: 13.205 },
-  'النوفليين': { lat: 32.884, lng: 13.212 },
-  'راس حسن': { lat: 32.888, lng: 13.215 },
-  'سيدي المصري': { lat: 32.878, lng: 13.224 },
-  'الهاني': { lat: 32.882, lng: 13.23 },
-  'سوق الجمعه': { lat: 32.892, lng: 13.24 },
-  'عراده': { lat: 32.887, lng: 13.255 },
-  'تاجوراء': { lat: 32.882, lng: 13.35 },
-  'باب بن غشير': { lat: 32.87, lng: 13.185 },
-  'الفلاح': { lat: 32.858, lng: 13.17 },
-  'ابو سليم': { lat: 32.856, lng: 13.179 },
-  'بوسليم': { lat: 32.856, lng: 13.179 },
-  'الهضبه': { lat: 32.844, lng: 13.199 },
-  'الهضبه الخضراء': { lat: 32.844, lng: 13.199 },
-  'الفرناج': { lat: 32.855, lng: 13.205 },
-  'النجيله': { lat: 32.865, lng: 13.22 },
-  'صلاح الدين': { lat: 32.83, lng: 13.215 },
-  'خله الفرجان': { lat: 32.825, lng: 13.201 },
-  'عين زاره': { lat: 32.818, lng: 13.258 },
-  'السبعه': { lat: 32.805, lng: 13.265 },
-  'طريق المطار': { lat: 32.815, lng: 13.18 },
-  'قرجي': { lat: 32.869, lng: 13.15 },
-  'قرقارش': { lat: 32.864, lng: 13.13 },
-  'الاندلس': { lat: 32.874, lng: 13.116 },
-  'السياحيه': { lat: 32.876, lng: 13.123 },
-  'غوط الشعال': { lat: 32.856, lng: 13.122 },
-  'الحشان': { lat: 32.846, lng: 13.133 },
-  'السراج': { lat: 32.84, lng: 13.105 },
-  'الكريميه': { lat: 32.81, lng: 13.105 },
-  'جنزور': { lat: 32.828, lng: 13.02 },
-  'قصر بن غشير': { lat: 32.69, lng: 13.18 },
-};
+/**
+ * Tripoli neighbourhoods (approximate centres), with their written names. The first of two names
+ * for one place (أبو سليم / بوسليم) is the one shown. Looked up through `normaliseArea`.
+ */
+const TRIPOLI_AREAS: [string, LatLng][] = [
+  ['ميدان الشهداء', { lat: 32.8945, lng: 13.1802 }],
+  ['المدينة القديمة', { lat: 32.897, lng: 13.177 }],
+  ['ذات العماد', { lat: 32.897, lng: 13.188 }],
+  ['الظهرة', { lat: 32.892, lng: 13.193 }],
+  ['شارع الجمهورية', { lat: 32.883, lng: 13.182 }],
+  ['المنصورة', { lat: 32.879, lng: 13.19 }],
+  ['الدريبي', { lat: 32.885, lng: 13.197 }],
+  ['فشلوم', { lat: 32.88, lng: 13.196 }],
+  ['بن عاشور', { lat: 32.879, lng: 13.2 }],
+  ['زاوية الدهماني', { lat: 32.889, lng: 13.205 }],
+  ['النوفليين', { lat: 32.884, lng: 13.212 }],
+  ['راس حسن', { lat: 32.888, lng: 13.215 }],
+  ['سيدي المصري', { lat: 32.878, lng: 13.224 }],
+  ['الهاني', { lat: 32.882, lng: 13.23 }],
+  ['سوق الجمعة', { lat: 32.892, lng: 13.24 }],
+  ['عرادة', { lat: 32.887, lng: 13.255 }],
+  ['تاجوراء', { lat: 32.882, lng: 13.35 }],
+  ['باب بن غشير', { lat: 32.87, lng: 13.185 }],
+  ['الفلاح', { lat: 32.858, lng: 13.17 }],
+  ['أبو سليم', { lat: 32.856, lng: 13.179 }],
+  ['بوسليم', { lat: 32.856, lng: 13.179 }],
+  ['الهضبة', { lat: 32.844, lng: 13.199 }],
+  ['الهضبة الخضراء', { lat: 32.844, lng: 13.199 }],
+  ['الفرناج', { lat: 32.855, lng: 13.205 }],
+  ['النجيلة', { lat: 32.865, lng: 13.22 }],
+  ['صلاح الدين', { lat: 32.83, lng: 13.215 }],
+  ['خلة الفرجان', { lat: 32.825, lng: 13.201 }],
+  ['عين زارة', { lat: 32.818, lng: 13.258 }],
+  ['السبعة', { lat: 32.805, lng: 13.265 }],
+  ['طريق المطار', { lat: 32.815, lng: 13.18 }],
+  ['قرجي', { lat: 32.869, lng: 13.15 }],
+  ['قرقارش', { lat: 32.864, lng: 13.13 }],
+  ['الأندلس', { lat: 32.874, lng: 13.116 }],
+  ['السياحية', { lat: 32.876, lng: 13.123 }],
+  ['غوط الشعال', { lat: 32.856, lng: 13.122 }],
+  ['الحشان', { lat: 32.846, lng: 13.133 }],
+  ['السراج', { lat: 32.84, lng: 13.105 }],
+  ['الكريمية', { lat: 32.81, lng: 13.105 }],
+  ['جنزور', { lat: 32.828, lng: 13.02 }],
+  ['قصر بن غشير', { lat: 32.69, lng: 13.18 }],
+];
+const TRIPOLI: Record<string, LatLng> = {};
+for (const [name, point] of TRIPOLI_AREAS) TRIPOLI[normaliseArea(name)] ??= point;
 
 /** City centres (fallback when the district is unknown). */
 const CITIES: Record<string, LatLng> = {
@@ -125,4 +130,47 @@ export function placeOnMap(input: {
   if (!centre) return null;
   const o = spread(input.seed);
   return { lat: centre.lat + o.lat, lng: centre.lng + o.lng, approx: true };
+}
+
+/**
+ * «منطقة التوصيل» on the map: Greater Tripoli (Janzour → Tajoura, the sea → Qasr Bin Ghashir).
+ * A pin outside this box is refused when an address is saved (Tripoli only at launch).
+ */
+export const TRIPOLI_BOUNDS = { south: 32.62, north: 32.97, west: 12.9, east: 13.48 } as const;
+
+export function inTripoli(p: LatLng): boolean {
+  return (
+    p.lat >= TRIPOLI_BOUNDS.south &&
+    p.lat <= TRIPOLI_BOUNDS.north &&
+    p.lng >= TRIPOLI_BOUNDS.west &&
+    p.lng <= TRIPOLI_BOUNDS.east
+  );
+}
+
+/** The closest named Tripoli neighbourhood to a pin (its written name), for the driver and the store. */
+export function nearestDistrict(p: LatLng): string | null {
+  if (!inTripoli(p)) return null;
+  let best: string | null = null;
+  let bestD = Infinity;
+  const k = Math.cos((p.lat * Math.PI) / 180);
+  for (const [name, c] of TRIPOLI_AREAS) {
+    const d = (c.lat - p.lat) ** 2 + ((c.lng - p.lng) * k) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = name;
+    }
+  }
+  return best;
+}
+
+/** A pin to 6 decimals (~10 cm): what is stored and shared. */
+export const roundPoint = (p: LatLng): LatLng => ({
+  lat: Math.round(p.lat * 1e6) / 1e6,
+  lng: Math.round(p.lng * 1e6) / 1e6,
+});
+
+/** One-tap link that opens Google Maps (app or site) at the pin. */
+export function googleMapsUrl(p: LatLng): string {
+  const r = roundPoint(p);
+  return `https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}`;
 }
