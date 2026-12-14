@@ -393,7 +393,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { link } = z.object({ link: z.string().trim().min(3, 'الصق رابط الموقع').max(2000) }).parse(req.body);
     const found = await resolveMapsLocation(link, app.mapsFetch);
     if (!found) {
-      throw badRequest('location_not_found', 'لم نتمكن من قراءة الموقع من هذا الرابط. انسخ الرابط من زر «مشاركة» في خرائط قوقل');
+      throw badRequest('location_not_found', 'لم نتمكن من قراءة الموقع من هذا الرابط. جرّب نسخه من زر «مشاركة» في خرائط قوقل، أو اضغط مطولاً على المكان في خرائط قوقل وانسخ الإحداثيات (مثل 32.8872, 13.1913) والصقها هنا');
     }
     const point = roundPoint(found);
     if (!LibyaPoint.safeParse(point).success) throw badRequest('outside_libya', 'هذا الموقع خارج ليبيا');

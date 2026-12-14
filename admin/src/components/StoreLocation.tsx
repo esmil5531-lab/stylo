@@ -80,8 +80,8 @@ export function StoreLocationField({ store, storeId }: { store: AdminStore; stor
           className="input"
           dir="ltr"
           inputMode="url"
-          placeholder="https://maps.app.goo.gl/…"
-          aria-label="الصق رابط موقع المتجر من خرائط قوقل"
+          placeholder="https://maps.app.goo.gl/… أو 32.8872, 13.1913"
+          aria-label="الصق رابط موقع المتجر من خرائط قوقل أو إحداثياته"
           value={link}
           onChange={(e) => {
             setLink(e.target.value);
@@ -92,7 +92,7 @@ export function StoreLocationField({ store, storeId }: { store: AdminStore; stor
           {current.location ? 'تحديث من الرابط' : 'حفظ من الرابط'}
         </button>
       </div>
-      <p className="field-hint">في خرائط قوقل: افتح مكان المتجر ← «مشاركة» ← «نسخ الرابط»، ثم الصقه هنا.</p>
+      <p className="field-hint">في خرائط قوقل: افتح مكان المتجر ← «مشاركة» ← «نسخ الرابط»، ثم الصقه هنا. أو اضغط مطولاً على مكان المتجر وانسخ الإحداثيات (مثل 32.8872, 13.1913).</p>
       <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={fromHere}>
         تحديد موقعي الحالي (وأنا داخل المتجر)
       </button>

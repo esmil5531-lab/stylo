@@ -70,6 +70,85 @@ after(async () => {
   await pool?.end();
 });
 
+describe('Google Maps share links (maps.app.goo.gl) of every kind', () => {
+  const PIN = { lat: 32.8872, lng: 13.1913 };
+  const html = (body: string) => new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
+  const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+  /** A fake Google: each URL answers as listed; anything else fails the test. */
+  const google = (routes: Record<string, () => Response>) => {
+    const calls: { url: string; ua: string }[] = [];
+    const f = async (url: string, init: RequestInit) => {
+      calls.push({ url, ua: String((init.headers as Record<string, string>)['user-agent']) });
+      const r = routes[url];
+      if (!r) throw new Error(`unexpected request to ${url}`);
+      return r();
+    };
+    return { f, calls };
+  };
+
+  it('a named place: short link → ?q=<name>&ftid=… → page with the preview image', async () => {
+    const short = 'https://maps.app.goo.gl/2F2E4npqUFabc?g_st=aw';
+    const q = 'https://maps.google.com/maps?q=%D9%85%D8%AA%D8%AC%D8%B1+%D9%84%D9%88%D8%B1%D8%A7&ftid=0x13a8:0x1b2&entry=gps';
+    const www = 'https://www.google.com/maps?q=%D9%85%D8%AA%D8%AC%D8%B1&ftid=0x13a8:0x1b2&entry=gps';
+    const g = google({
+      [short]: () => redirect(q),
+      [q]: () => redirect(www),
+      [www]: () =>
+        html(
+          '<html><head><meta content="https://maps.google.com/maps/api/staticmap?center=32.8872%2C13.1913&amp;zoom=16&amp;size=900x900" itemprop="image"></head></html>',
+        ),
+    });
+    assert.deepEqual(await resolveMapsLocation(short, g.f), PIN);
+    assert.equal(g.calls.length, 3);
+    assert.doesNotMatch(g.calls[0]!.ua, /Android|Mobile/); // a desktop browser gets plain redirects
+  });
+
+  it('a dropped pin (degrees in the address), the consent page and pages with only embedded state', async () => {
+    const short = 'https://maps.app.goo.gl/Pin1';
+    const g = google({
+      [short]: () => redirect("https://www.google.com/maps/place/32%C2%B053'13.9%22N+13%C2%B011'28.7%22E/data=!4m2"),
+    });
+    const p = await resolveMapsLocation(short, g.f);
+    assert.ok(p && Math.abs(p.lat - 32.887194) < 1e-5 && Math.abs(p.lng - 13.191306) < 1e-5, JSON.stringify(p));
+
+    const consent = 'https://maps.app.goo.gl/Consent';
+    const g2 = google({
+      [consent]: () =>
+        redirect('https://consent.google.com/m?continue=https://www.google.com/maps/place/X/@32.8872,13.1913,17z&gl=LY'),
+    });
+    assert.deepEqual(await resolveMapsLocation(consent, g2.f), PIN);
+
+    const state = 'https://maps.app.goo.gl/State';
+    const page = 'https://www.google.com/maps?q=Laura&ftid=0x1:0x2';
+    const g3 = google({
+      [state]: () => redirect(page),
+      [page]: () => html('<script>window.APP_INITIALIZATION_STATE=[[[1234.5,13.1913,32.8872],[0,0,0],[1024,768],13.1]];</script>'),
+    });
+    assert.deepEqual(await resolveMapsLocation(state, g3.f), PIN);
+  });
+
+  it('a short link answering with a page that points on (no redirect), and loops stop', async () => {
+    const short = 'https://maps.app.goo.gl/Page';
+    const full = 'https://www.google.com/maps/place/X/data=!3m1!4b1!4m6!3m5!8m2!3d32.8872!4d13.1913';
+    const g = google({ [short]: () => html(`<meta http-equiv="refresh" content="0; url=${full.replace(/&/g, '&amp;')}">`) });
+    assert.deepEqual(await resolveMapsLocation(short, g.f), PIN);
+
+    const a = 'https://maps.app.goo.gl/LoopA';
+    const b = 'https://www.google.com/maps?q=nothing';
+    const loop = google({ [a]: () => redirect(b), [b]: () => redirect(a) });
+    assert.equal(await resolveMapsLocation(a, loop.f), null);
+    // A redirect that leaves Google is never followed.
+    const evil = google({ 'https://maps.app.goo.gl/Evil': () => redirect('https://evil.example/@32.8,13.1') });
+    assert.equal(await resolveMapsLocation('https://maps.app.goo.gl/Evil', evil.f), null);
+    assert.equal(evil.calls.length, 1);
+  });
+
+  it('degrees typed by hand are understood', () => {
+    const p = parseMapsLocation(`32°53'13.9"N 13°11'28.7"E`);
+    assert.ok(p && Math.abs(p.lat - 32.887194) < 1e-5);
+  });
+});
+
 describe('reading a pin from what the customer pastes', () => {
   it('understands the common Google Maps link forms and plain coordinates', () => {
     const cases = [
