@@ -38,7 +38,7 @@ export interface PageMeta {
 const SITE_NAME = 'ستايلو';
 const TAGLINE = 'كل ستايل في مكان واحد';
 const DEFAULT_DESCRIPTION =
-  'ستايلو — كل ستايل في مكان واحد. تسوّق أزياء النساء والأحذية والحقائب من أفضل المتاجر الليبية في مكان واحد، بالدينار الليبي، مع توصيل سريع في طرابلس وبنغازي والدفع عند الاستلام.';
+  'ستايلو — كل ستايل في مكان واحد. تسوّق الأزياء والأحذية والحقائب والإكسسوارات والجمال من متاجر ليبية في مكان واحد، بالدينار الليبي، مع توصيل مباشر في طرابلس والدفع عند الاستلام.';
 
 /** Pages that belong to one person: never indexed. */
 const PRIVATE = /^(cart|wishlist|account|login|profile|notifications|delete-account|onboarding|addresses(\/.*)?|orders(\/.*)?|driver|shared-cart\/.+)$/;
@@ -108,7 +108,7 @@ export async function pageMeta(db: Queryable, path: string, query: URLSearchPara
           ...base,
           path: `/products?category=${encodeURIComponent(category)}`,
           title: `${rows[0].name_ar} | ${SITE_NAME}`,
-          description: clip(`${rows[0].name_ar} من أفضل المتاجر الليبية على ستايلو، بالدينار الليبي مع توصيل سريع.`),
+          description: clip(`${rows[0].name_ar} من أفضل المتاجر الليبية على ستايلو، بالدينار الليبي مع توصيل مباشر في طرابلس.`),
         };
       }
     }
@@ -132,7 +132,7 @@ export async function pageMeta(db: Queryable, path: string, query: URLSearchPara
     const onSale = p.compare_at_price && Number(p.compare_at_price) > price;
     const description = clip(
       `${p.name_ar} من «${p.store_name}» بسعر ${lyd(price)}${onSale ? ` بدل ${lyd(Number(p.compare_at_price))}` : ''}. ` +
-        `${p.description_ar ?? ''} توصيل سريع في ليبيا والدفع عند الاستلام.`,
+        `${p.description_ar ?? ''} توصيل مباشر في طرابلس والدفع عند الاستلام.`,
     );
     const ld: Record<string, unknown> = {
       '@context': 'https://schema.org',
@@ -186,7 +186,7 @@ export async function pageMeta(db: Queryable, path: string, query: URLSearchPara
     );
     return {
       title: `${s.name_ar} — ${s.city} | ${SITE_NAME}`,
-      description: clip(`${s.description_ar ?? `تسوّق من ${s.name_ar} في ${s.city}`} — على ستايلو مع توصيل سريع والدفع عند الاستلام.`),
+      description: clip(`${s.description_ar ?? `تسوّق من ${s.name_ar} في ${s.city}`} — على ستايلو مع توصيل مباشر والدفع عند الاستلام.`),
       path: `/store/${encodeURIComponent(s.slug)}`,
       image: s.cover_url ?? s.logo_url,
       type: 'profile',
