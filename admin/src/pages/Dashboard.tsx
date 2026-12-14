@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 
 import { useDashboard, useOrders } from '@/api/hooks';
-import { Can } from '@/components/Layout';
+import { Can, useCan } from '@/components/Layout';
+import { StorageCheckCard } from '@/components/StorageCheckCard';
 import { Async, Badge, OrderNo, PageHead } from '@/components/ui';
 import { DRIVER_STATUS, ORDER_STATUS, ORDER_STATUSES, STORE_STATUS } from '@/lib/constants';
 import { formatLYD, timeAgo } from '@/lib/format';
@@ -10,6 +11,7 @@ import { PieceThumbs } from '@/components/PieceThumbs';
 export function DashboardPage() {
   const dash = useDashboard();
   const latest = useOrders({});
+  const canCheckStorage = useCan('launch.reset');
 
   return (
     <Async query={dash}>
@@ -38,6 +40,8 @@ export function DashboardPage() {
                 </>
               }
             />
+
+            {canCheckStorage && <StorageCheckCard />}
 
             <div className="grid grid-4">
               <Kpi label="مبيعات اليوم" value={formatLYD(d.today.sales)} hint={`${d.today.orders} طلب اليوم`} />

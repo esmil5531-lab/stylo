@@ -805,3 +805,11 @@ table.table { width: 100%; border-collapse: collapse; }
   .modal-body { overflow: visible !important; max-height: none !important; }
   .payout-orders { max-height: none; overflow: visible; }
 }
+
+/* «فحص تخزين الصور» */
+.storage-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.storage-steps li { display: flex; gap: 8px; align-items: flex-start; }
+.storage-steps li > span:first-child { font-weight: 700; min-width: 14px; }
+.storage-steps li.ok > span:first-child { color: var(--green); }
+.storage-steps li.bad > span:first-child { color: var(--red); }
+.storage-detail { display: block; overflow-wrap: anywhere; }

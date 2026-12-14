@@ -569,3 +569,20 @@ export const useSetStoreLocation = () => {
 /** «تصفير الإطلاق»: the plan only (general manager). The reset itself is a command-line tool. */
 export const useLaunchResetPlan = (enabled: boolean) =>
   useQuery({ enabled, queryKey: ['launch-reset'], queryFn: () => get<LaunchResetPlan>('/admin/launch-reset') });
+
+// ---------------------------------------------------------------- «فحص تخزين الصور» (general manager)
+export interface StorageCheckStep {
+  key: 'bucket' | 'public' | 'mime' | 'upload' | 'read' | 'cleanup';
+  ok: boolean;
+  label: string;
+  detail?: string;
+}
+export interface StorageCheck {
+  ok: boolean;
+  driver: 'local' | 'supabase';
+  bucket: string | null;
+  fixed: string[];
+  steps: StorageCheckStep[];
+}
+export const useStorageCheck = () =>
+  useMutation({ mutationFn: (fix: boolean) => request<StorageCheck>('POST', '/admin/media/check', { fix }) });

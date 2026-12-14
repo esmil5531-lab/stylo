@@ -88,6 +88,7 @@ import {
 } from './permissions.js';
 import { getServiceCities } from '../../lib/coverage.js';
 import { LAUNCH_RESET_PHRASE, planLaunchReset } from '../../lib/launch-reset.js';
+import { checkMediaStorage } from '../../lib/media-check.js';
 import { getOperations, setStoreLocation } from './operations.admin.js';
 
 declare module 'fastify' {
@@ -773,6 +774,16 @@ export async function adminRoutes(app: FastifyInstance) {
       command: `npm run launch:reset -- --execute --confirm ${LAUNCH_RESET_PHRASE}`,
       executed: false,
     };
+  });
+
+  /**
+   * «فحص تخزين الصور» (general manager): bucket exists, public, accepts WebP, a test photo uploads
+   * and opens from its public link, then is deleted. `fix` creates the bucket / makes it public.
+   */
+  app.post('/media/check', async (req) => {
+    can(req, 'launch.reset');
+    const { fix } = z.object({ fix: z.boolean().optional() }).parse(req.body ?? {});
+    return checkMediaStorage(app.config.media, app.mediaFetch, { fix: fix === true });
   });
 
   /** «تنبيهات الطلبات»: new / late pending orders (+ orders without a driver for dispatch). */
