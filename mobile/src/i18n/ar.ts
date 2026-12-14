@@ -151,7 +151,7 @@ export const ar = {
   },
   cart: {
     guestTitle: 'أكّد رقم هاتفك لإتمام الطلب',
-    guestHint: 'نرسل لك رمزاً عبر واتساب مرة واحدة فقط، وتبقى سلتك كما هي',
+    guestHint: 'نرسل لك رمزاً في رسالة نصية مرة واحدة فقط، وتبقى سلتك كما هي',
     title: 'السلة',
     empty: 'سلتك فارغة',
     emptyHint: 'اكتشف إطلالات جديدة من متاجرك المفضلة',
@@ -227,18 +227,18 @@ export const ar = {
   },
   auth: {
     title: 'تسجيل الدخول',
-    subtitle: 'ادخل برقم هاتفك، وسنرسل لك رمزاً من 6 أرقام على واتساب',
+    subtitle: 'ادخل برقم هاتفك، وسنرسل لك رمزاً من 6 أرقام في رسالة نصية',
     phone: 'رقم الهاتف',
     phoneHint: 'مثال: 0912345678',
     phoneInvalid: 'رقم ليبي غير صحيح، مثال: 0912345678',
     sendCode: 'إرسال رمز الدخول',
-    codeSentTo: 'أرسلنا رمزاً من 6 أرقام عبر واتساب إلى',
+    codeSentTo: 'أرسلنا رمزاً من 6 أرقام إلى',
     codeSentToSms: 'أرسلنا رسالة نصية برمز من 6 أرقام إلى',
     /** Store review account (fixed code given to the reviewers). */
     codeForReview: 'حساب المراجعة: اكتب الرمز المرفق مع طلب المراجعة للرقم',
     code: 'رمز الدخول',
-    devCode: (code: string, whatsappLive: boolean) =>
-      `وضع التطوير — ${whatsappLive ? 'الرمز يظهر هنا أيضاً' : 'واتساب غير مربوط بعد'}. الرمز: ${code}`,
+    /** Local development only (the server never returns the code in production). */
+    devCode: (code: string) => `نسخة التطوير المحلية — الرمز: ${code}`,
     verify: 'دخول',
     changePhone: 'تغيير الرقم',
     resend: 'إعادة إرسال الرمز',

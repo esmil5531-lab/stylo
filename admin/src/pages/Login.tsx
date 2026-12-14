@@ -111,12 +111,12 @@ export function LoginPage({ notice }: { notice?: string | null }) {
             }}
           >
             <p style={{ margin: 0 }}>
-              {sent?.channel === 'sms' ? 'أرسلنا رسالة نصية برمز من 6 أرقام إلى' : 'أرسلنا رمزاً من 6 أرقام عبر واتساب إلى'}{' '}
+              {sent?.channel === 'sms' ? 'أرسلنا رسالة نصية برمز من 6 أرقام إلى' : 'أرسلنا رمزاً من 6 أرقام إلى'}{' '}
               <Num>{formatPhone(sent?.phone)}</Num>
             </p>
             {sent?.devCode && (
               <div className="alert dev-note">
-                وضع التطوير — {sent.channel === 'console' ? 'واتساب غير مربوط بعد' : 'الرمز يظهر هنا أيضاً'}. الرمز:{' '}
+                نسخة التطوير المحلية — الرمز:{' '}
                 <Num>{sent.devCode}</Num>
               </div>
             )}

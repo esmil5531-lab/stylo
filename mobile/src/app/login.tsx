@@ -153,7 +153,7 @@ export default function LoginScreen() {
             </Text>
             {sent?.devCode && (
               <View style={styles.dev}>
-                <Text style={styles.devText}>{ar.auth.devCode(sent.devCode, sent.channel === 'whatsapp')}</Text>
+                <Text style={styles.devText}>{ar.auth.devCode(sent.devCode)}</Text>
               </View>
             )}
             <Text style={styles.label}>{ar.auth.code}</Text>

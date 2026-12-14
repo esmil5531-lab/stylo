@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
@@ -353,11 +354,16 @@ function normaliseReviewPhone(raw: string): string {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Empty values in .env (e.g. `WHATSAPP_TOKEN=`) mean "not set".
   const e = EnvSchema.parse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== '')));
-  const production = e.NODE_ENV === 'production';
+  // A Vercel production deployment is production even when NODE_ENV was not set there (owner's
+  // Vercel project, Dec 2026: the sign-in code was echoed on stylo.ly because NODE_ENV was unset).
+  const vercelProduction = e.NODE_ENV !== 'test' && e.VERCEL_ENV === 'production';
+  const production = e.NODE_ENV === 'production' || vercelProduction;
 
   if (production) {
-    // Fail fast instead of running an insecure production server.
-    if (!e.OTP_PEPPER) throw new Error('OTP_PEPPER is required in production');
+    // Fail fast instead of running an insecure production server. A Vercel production found only
+    // through VERCEL_ENV keeps running without OTP_PEPPER (taking the site down would be worse):
+    // its pepper is then derived from the secret database address, never the public default.
+    if (!e.OTP_PEPPER && !vercelProduction) throw new Error('OTP_PEPPER is required in production');
     if (!e.PUBLIC_SITE_URL?.startsWith('https://')) {
       throw new Error('PUBLIC_SITE_URL must be the https:// address of the site in production');
     }
@@ -386,7 +392,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   return {
-    env: e.NODE_ENV,
+    env: production ? 'production' : e.NODE_ENV,
     databaseUrl: e.DATABASE_URL,
     database: loadDatabaseConfig(env),
     serverless: Boolean(e.VERCEL),
@@ -397,9 +403,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     auth: {
       devHeader: !production && (e.AUTH_DEV_HEADER ?? false),
       devUserId: production ? undefined : e.DEV_USER_ID,
-      otpPepper: e.OTP_PEPPER ?? 'stylo-dev-pepper-not-for-production',
-      // Development: the code is also shown on screen (even when WhatsApp is configured).
-      otpDevEcho: !production && (e.OTP_DEV_ECHO ?? true),
+      otpPepper:
+        e.OTP_PEPPER ??
+        (production
+          ? createHash('sha256').update(`stylo-otp-pepper:${e.DATABASE_URL}`).digest('hex')
+          : 'stylo-dev-pepper-not-for-production'),
+      // Development only: the code is also shown on screen. Never in production, and never on any
+      // Vercel deployment that sends real messages (a preview with SMS/WhatsApp configured).
+      otpDevEcho:
+        !production && !(e.VERCEL && e.MESSAGING_PROVIDER !== 'console') && (e.OTP_DEV_ECHO ?? true),
       reviewLogin:
         e.REVIEW_LOGIN_PHONE && e.REVIEW_LOGIN_CODE
           ? { phone: normaliseReviewPhone(e.REVIEW_LOGIN_PHONE), code: e.REVIEW_LOGIN_CODE }

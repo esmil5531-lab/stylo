@@ -87,3 +87,53 @@ describe('production before WhatsApp is ready', () => {
     assert.equal(body.devCode, undefined);
   });
 });
+
+// stylo.ly (Dec 2026): Vercel production ran without NODE_ENV, so the server thought it was in
+// development and returned the sign-in code to the browser. VERCEL_ENV=production is production now.
+describe('Vercel production without NODE_ENV never shows the sign-in code', () => {
+  const VERCEL_PROD = {
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    DATABASE_URL: TEST_DB,
+    PUBLIC_SITE_URL: 'https://stylo.ly',
+    MEDIA_STORAGE: 'supabase',
+    SUPABASE_URL: 'https://x.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'k'.repeat(40),
+    MESSAGING_PROVIDER: 'sms_http',
+    SMS_HTTP_URL: 'https://dev.resala.ly/api/v1/pins',
+    SMS_HTTP_TOKEN: 'secret',
+    RATE_LIMITS: 'false',
+  };
+
+  it('is production: no echoed code, no dev header, secure defaults — and it still starts without OTP_PEPPER', () => {
+    const c = loadConfig(VERCEL_PROD);
+    assert.equal(c.env, 'production');
+    assert.equal(c.auth.otpDevEcho, false);
+    assert.equal(c.auth.devHeader, false);
+    assert.notEqual(c.auth.otpPepper, 'stylo-dev-pepper-not-for-production');
+    assert.equal(c.trustProxy, true);
+  });
+
+  it('a Vercel preview sending real SMS never echoes the code either', () => {
+    const c = loadConfig({ ...VERCEL_PROD, VERCEL_ENV: 'preview' });
+    assert.equal(c.auth.otpDevEcho, false);
+  });
+
+  it('the code request answers without devCode', async () => {
+    const vapp = await buildApp({
+      pool,
+      config: loadConfig(VERCEL_PROD),
+      logger: false,
+      fetch: async () => new Response(JSON.stringify({ id: 'p', pin: '246810' }), { status: 201 }),
+    });
+    try {
+      const res = await vapp.inject({ method: 'POST', url: '/v1/auth/otp/request', payload: { phone: '0915550001' } });
+      assert.equal(res.statusCode, 200, res.body);
+      assert.equal(res.json().channel, 'sms');
+      assert.ok(!('devCode' in res.json()), res.body);
+      assert.ok(!res.body.includes('246810'));
+    } finally {
+      await vapp.close();
+    }
+  });
+});
