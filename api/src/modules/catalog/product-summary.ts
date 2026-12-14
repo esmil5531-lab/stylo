@@ -2,6 +2,7 @@ import type { Ctx } from '../../lib/context.js';
 import { mediaVariant } from '../../lib/media.js';
 import { dayOffset, estimateArrival } from '../delivery/delivery.js';
 import { storeServed, type DeliveryArea } from '../../lib/coverage.js';
+import { deliveryDeal, deliveryPricingSql, readDeliveryPricing, type DeliveryDeal } from '../delivery/pricing.js';
 
 /**
  * Shared SELECT for product cards. $1 must be the current user id (or NULL).
@@ -14,7 +15,8 @@ export const PRODUCT_SUMMARY_SELECT = `
          (SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order LIMIT 1) AS image_url,
          (SELECT color_hex FROM product_variants v WHERE v.product_id = p.id ORDER BY v.position, v.sku LIMIT 1) AS color_hex,
          (SELECT COALESCE(SUM(stock_qty), 0) FROM product_variants v WHERE v.product_id = p.id) AS stock_total,
-         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.city AS store_city, s.prep_hours,
+         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.city AS store_city, s.prep_hours, s.delivery_fee,
+         ${deliveryPricingSql('s')},
          COALESCE(pc.slug, c.slug) AS category_slug, COALESCE(c.icon, pc.icon) AS category_icon,
          EXISTS (SELECT 1 FROM wishlist_items w WHERE w.user_id = $1::uuid AND w.product_id = p.id) AS is_wishlisted
     FROM products p
@@ -44,7 +46,12 @@ export interface ProductSummary {
   isWishlisted: boolean;
   store: { id: string; slug: string; name: string; city: string };
   /** «يصلك اليوم/غداً» to the customer's city; null when it cannot be delivered there (coverage). */
-  delivery: { arrivesAt: string; dayOffset: number } | null;
+  delivery: {
+    arrivesAt: string;
+    dayOffset: number;
+    /** «توصيل مجاني» / «توصيل بـ X» while a cap or live delivery offer lowers the fee (0037). */
+    deal: DeliveryDeal | null;
+  } | null;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -72,6 +79,12 @@ export function mapProductSummary(r: any, ctx: Ctx, area: DeliveryArea): Product
     inStock: r.stock_total > 0,
     isWishlisted: r.is_wishlisted,
     store: { id: r.store_id, slug: r.store_slug, name: r.store_name, city: r.store_city },
-    delivery: deliverable ? { arrivesAt: at.toISOString(), dayOffset: dayOffset(ctx.now, at) } : null,
+    delivery: deliverable
+      ? {
+          arrivesAt: at.toISOString(),
+          dayOffset: dayOffset(ctx.now, at),
+          deal: deliveryDeal(Number(r.delivery_fee), readDeliveryPricing(r)),
+        }
+      : null,
   };
 }

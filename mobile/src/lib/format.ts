@@ -62,3 +62,9 @@ export function formatLibyanPhone(phone: string): string {
   const m = /^\+218(\d{2})(\d{3})(\d{4})$/.exec(phone);
   return m ? `0${m[1]} ${m[2]} ${m[3]}` : phone;
 }
+
+/** «توصيل مجاني» · «توصيل بـ 5 د.ل» · «توصيل مجاني فوق 300 د.ل» for a delivery deal (0037). */
+export function deliveryDealLabel(deal: { fee: number; minSubtotal: number | null }): string {
+  const label = deal.fee === 0 ? ar.delivery.freeDelivery : ar.delivery.dealFee(formatPrice(deal.fee));
+  return deal.minSubtotal ? ar.delivery.above(label, formatPrice(deal.minSubtotal)) : label;
+}

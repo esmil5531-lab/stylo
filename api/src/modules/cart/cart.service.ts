@@ -4,7 +4,8 @@ import { randomBytes } from 'node:crypto';
 import { inTransaction, type Queryable } from '../../db.js';
 import { requireUser, type Ctx } from '../../lib/context.js';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors.js';
-import { quoteDelivery, type DeliveryQuote } from '../delivery/delivery.js';
+import { NO_PRICING, priceDelivery, quoteDelivery, type DeliveryPrice, type DeliveryPricing, type DeliveryQuote } from '../delivery/delivery.js';
+import { loadDeliveryPricing } from '../delivery/pricing.js';
 import { fitsAudienceSql, LOOK_AUDIENCE_SQL } from '../../lib/audience.js';
 import { coverageIssue, getDeliveryArea, storeServed, type CoverageIssue, type DeliveryArea } from '../../lib/coverage.js';
 
@@ -89,8 +90,11 @@ export interface CartView {
   itemsCount: number;
   subtotal: number;
   currency: string;
-  /** «توصيل مباشر» for this store (fee = the store's delivery fee); null when empty. */
-  delivery: DeliveryQuote | null;
+  /**
+   * «توصيل مباشر» for this store; null when empty. `fee` = what the customer pays after the city's
+   * «سقف رسوم التوصيل» and the best live «عرض توصيل» (migration 0037); `baseFee` = the store's fee.
+   */
+  delivery: CartDelivery | null;
   /** subtotal + delivery fee; null when empty. */
   total: number | null;
   hasIssues: boolean;
@@ -101,7 +105,15 @@ export interface CartView {
   coverage: CoverageIssue | null;
 }
 
-export function buildCartView(rows: LineRow[], area: DeliveryArea, ctx: Ctx): CartView {
+export type CartDelivery = DeliveryQuote & Omit<DeliveryPrice, 'fee'>;
+
+/** Cap + live offers for the cart's store (none for an empty cart). */
+export async function cartPricing(db: Queryable, rows: LineRow[], now: Date): Promise<DeliveryPricing> {
+  const storeId = rows[0]?.store_id as string | undefined;
+  return storeId ? loadDeliveryPricing(db, storeId, now) : NO_PRICING;
+}
+
+export function buildCartView(rows: LineRow[], area: DeliveryArea, ctx: Ctx, pricing: DeliveryPricing = NO_PRICING): CartView {
   const customerCity = area.city;
   const first = rows[0];
   if (!first) {
@@ -136,12 +148,14 @@ export function buildCartView(rows: LineRow[], area: DeliveryArea, ctx: Ctx): Ca
     issue: lineIssue(r),
   }));
   const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
-  const delivery = quoteDelivery(
+  const quote = quoteDelivery(
     { city: first.store_city, prepHours: first.prep_hours, deliveryFee: first.delivery_fee },
     customerCity,
     ctx.now,
     ctx.config.delivery,
   );
+  const price = priceDelivery(Number(first.delivery_fee), subtotal, pricing);
+  const delivery: CartDelivery = { ...quote, ...price };
 
   return {
     store: {
@@ -166,7 +180,7 @@ export function buildCartView(rows: LineRow[], area: DeliveryArea, ctx: Ctx): Ca
 export async function getCart(ctx: Ctx): Promise<CartView> {
   const userId = requireUser(ctx);
   const [rows, area] = await Promise.all([loadLines(ctx.db, { kind: 'cart', userId }), getDeliveryArea(ctx)]);
-  return buildCartView(rows, area, ctx);
+  return buildCartView(rows, area, ctx, await cartPricing(ctx.db, rows, ctx.now));
 }
 
 // ---------------------------------------------------------------- single-store guard
@@ -449,7 +463,7 @@ export async function getSharedCart(ctx: Ctx, token: string) {
     sharedBy: String(sc.full_name).split(' ')[0],
     createdAt: (sc.created_at as Date).toISOString(),
     expiresAt: (sc.expires_at as Date).toISOString(),
-    cart: buildCartView(rows, area, ctx),
+    cart: buildCartView(rows, area, ctx, await cartPricing(ctx.db, rows, ctx.now)),
   };
 }
 

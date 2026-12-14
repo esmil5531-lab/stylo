@@ -34,7 +34,8 @@ export type Permission =
   | 'customers.block'
   | 'stores.bank'
   | 'operations.view'
-  | 'launch.reset';
+  | 'launch.reset'
+  | 'delivery.pricing';
 
 export interface Me {
   id: string;
@@ -45,6 +46,8 @@ export interface Me {
   /** «تكليف المهام» given to this person, e.g. ['products'] = the focused «مهمة المنتجات» screen. */
   tasks: StaffTask[];
   serviceCities: string[];
+  /** «سقف رسوم التوصيل» per served city (null = none), migration 0037. */
+  deliveryCaps?: { city: string; maxFee: number | null }[];
 }
 
 export type StaffTask = 'products';
@@ -328,6 +331,8 @@ export interface Report {
     sales: number;
     commission?: number;
     deliveryFees: number;
+    /** «خصم التوصيل» from the cap and delivery offers (migration 0037). */
+    deliveryDiscount?: number;
     /** Absent for platform staff without finance.view. */
     storePayout?: number;
     styloRevenue?: number;
@@ -727,3 +732,60 @@ export interface LaunchResetPlan {
 
 /** «كمّل اللوك» audience (migration 0024): pieces are never mixed across نسائي / رجالي / أطفال. */
 export type Audience = 'women' | 'men' | 'kids' | 'unisex';
+
+// ---------------------------------------------------------------- «التوصيل والعروض» (migration 0037)
+
+export type DeliveryOfferKind = 'fixed' | 'percent' | 'free';
+export type DeliveryOfferState = 'live' | 'scheduled' | 'expired' | 'stopped';
+
+export interface DeliveryOffer {
+  id: string;
+  /** null = every store. */
+  store: { id: string; name: string } | null;
+  title: string;
+  kind: DeliveryOfferKind;
+  /** fixed: the fee in dirhams; percent: % off; free: 0. */
+  value: number;
+  minSubtotal: number | null;
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
+  state: DeliveryOfferState;
+  exampleFee: number | null;
+  ordersCount: number;
+  discountTotal: number;
+  createdBy: string | null;
+  updatedAt: string;
+}
+
+export interface DeliveryOfferInput {
+  storeId: string | null;
+  title: string;
+  kind: DeliveryOfferKind;
+  value: number;
+  minSubtotal: number | null;
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
+}
+
+export interface DeliveryPricingData {
+  cities: { city: string; maxFee: number | null }[];
+  offers: DeliveryOffer[];
+  stores: { id: string; name: string; city: string; deliveryFee: number; inServiceArea: boolean }[];
+}
+
+export interface MyDeliveryPricing {
+  cap: number | null;
+  offers: {
+    id: string;
+    title: string;
+    kind: DeliveryOfferKind;
+    value: number;
+    minSubtotal: number | null;
+    startsAt: string;
+    endsAt: string;
+    state: DeliveryOfferState;
+    allStores: boolean;
+  }[];
+}

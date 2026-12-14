@@ -35,6 +35,7 @@ export const PERMISSIONS = {
   'stores.bank': 'رؤية وتعديل وتوثيق الحسابات البنكية للمتاجر',
   'operations.view': 'إدارة العمليات: الخريطة والطلبات الحية والمناديب',
   'launch.reset': 'الاطلاع على أداة تصفير البيانات قبل الإطلاق (المدير العام)',
+  'delivery.pricing': 'سقف رسوم التوصيل وعروض التوصيل',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;

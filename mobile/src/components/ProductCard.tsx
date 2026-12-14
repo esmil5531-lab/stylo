@@ -52,7 +52,7 @@ export function ProductCard({ product, width }: { product: ProductSummary; width
             <Text style={styles.compare}>{formatPrice(product.compareAtPrice, product.currency)}</Text>
           ) : null}
         </View>
-        {product.delivery && <DeliveryBadge compact />}
+        {product.delivery && <DeliveryBadge compact deal={product.delivery.deal} />}
       </View>
     </Pressable>
   );

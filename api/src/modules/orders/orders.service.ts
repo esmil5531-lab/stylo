@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { inTransaction, withTransaction, type Pool } from '../../db.js';
 import { requireAccount, type Ctx } from '../../lib/context.js';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors.js';
-import { buildCartView, loadLines } from '../cart/cart.service.js';
+import { buildCartView, cartPricing, loadLines } from '../cart/cart.service.js';
 import { restockOrder } from './restock.js';
 import { DIRECT_DELIVERY, type DeliveryMode } from '../delivery/delivery.js';
 import { deliveryArea, getServiceCities } from '../../lib/coverage.js';
@@ -59,7 +59,7 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
 
     const rows = await loadLines(client, { kind: 'cart', userId }, true);
     const area = deliveryArea(address.city as string, await getServiceCities(client));
-    const cart = buildCartView(rows, area, ctx);
+    const cart = buildCartView(rows, area, ctx, await cartPricing(client, rows, ctx.now));
     if (!cart.store || !cart.delivery) throw badRequest('cart_empty', 'السلة فارغة');
     // Delivery area first (Tripoli only at launch): the clearest reason when it applies.
     if (cart.coverage) {
@@ -86,9 +86,11 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
     }
     const { rows: created } = await client.query(
       `INSERT INTO orders (checkout_id, customer_id, store_id, currency, subtotal, shipping_fee,
-                           shipping_address, delivery_mode, estimated_delivery_at, commission_bps)
+                           shipping_address, delivery_mode, estimated_delivery_at, commission_bps,
+                           base_shipping_fee, delivery_offer_id, delivery_offer_title)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-               (SELECT commission_bps FROM stores WHERE id = $3)) -- rate snapshot for reports
+               (SELECT commission_bps FROM stores WHERE id = $3), -- rate snapshot for reports
+               $10, $11, $12)
        RETURNING id, order_number, total, estimated_delivery_at`,
       [
         randomUUID(),
@@ -100,6 +102,10 @@ export async function checkout(pool: Pool, baseCtx: Ctx, input: CheckoutInput) {
         address,
         DIRECT_DELIVERY,
         option.arrivesAt,
+        // «عروض التوصيل» snapshot (migration 0037): the store's own fee and the offer applied.
+        option.baseFee,
+        option.offer?.id ?? null,
+        option.offer?.title ?? null,
       ],
     );
     const order = created[0];

@@ -136,7 +136,8 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
   const update = useUpdateStore();
   const mutation = store ? update : create;
   const canCommission = useCan('stores.commission');
-  const serviceCities = useMe().data?.serviceCities ?? [];
+  const me = useMe().data;
+  const serviceCities = me?.serviceCities ?? [];
 
   const [f, setF] = useState({
     nameAr: store?.nameAr ?? '',
@@ -271,7 +272,13 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
           label="رسوم التوصيل المباشر"
           required
           error={show(errors.fee)}
-          hint={fee !== null ? `${formatLYD(fee)} — رسوم «توصيل مباشر» التي يدفعها الزبون مع كل طلب من هذا المتجر` : undefined}
+          hint={
+            fee !== null
+              ? capOf(me?.deliveryCaps, f.city) !== null && fee > capOf(me?.deliveryCaps, f.city)!
+                ? `أعلى من سقف رسوم التوصيل في ${f.city} (${formatLYD(capOf(me?.deliveryCaps, f.city)!)}): سيدفع الزبون السقف فقط`
+                : `${formatLYD(fee)} — رسوم «توصيل مباشر» التي يدفعها الزبون مع كل طلب من هذا المتجر`
+              : undefined
+          }
         >
           <MoneyInput value={f.fee} onChange={(v) => set('fee', v)} />
         </Field>
@@ -331,4 +338,9 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
       <ErrorAlert error={mutation.error} />
     </Modal>
   );
+}
+
+/** «سقف رسوم التوصيل» of a city (migration 0037), null when none. */
+function capOf(caps: { city: string; maxFee: number | null }[] | undefined, city: string): number | null {
+  return caps?.find((c) => c.city === city)?.maxFee ?? null;
 }

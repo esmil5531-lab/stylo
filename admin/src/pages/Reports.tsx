@@ -182,7 +182,21 @@ function ReportBody({ report: r, storeView, finance }: { report: Report; storeVi
             </>
           }
         />
-        {!storeView && <Kpi label="رسوم التوصيل" value={<Money value={s.deliveryFees} />} hint="التوصيل المباشر بسائقي ستايلو" />}
+        {!storeView && (
+          <Kpi
+            label="رسوم التوصيل"
+            value={<Money value={s.deliveryFees} />}
+            hint={
+              s.deliveryDiscount ? (
+                <>
+                  بعد خصم التوصيل <Money value={s.deliveryDiscount} /> (السقف والعروض)
+                </>
+              ) : (
+                'التوصيل المباشر بسائقي ستايلو'
+              )
+            }
+          />
+        )}
       </div>
 
       <section className="card card-pad">

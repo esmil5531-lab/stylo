@@ -32,7 +32,17 @@ export interface ProductSummary {
   isWishlisted: boolean;
   store: StoreRef;
   /** null when the customer's address is outside the delivery area (Tripoli only at launch). */
-  delivery: { arrivesAt: string; dayOffset: number } | null;
+  delivery: { arrivesAt: string; dayOffset: number; deal?: DeliveryDeal | null } | null;
+}
+
+/** «توصيل مجاني» / «توصيل بـ X» while Stylo's cap or a delivery offer lowers the fee (0037). */
+export interface DeliveryDeal {
+  fee: number;
+  baseFee: number;
+  title: string | null;
+  /** The offer needs a cart of at least this (dirhams): «فوق X». */
+  minSubtotal: number | null;
+  endsAt: string | null;
 }
 
 export interface Variant {
@@ -67,6 +77,8 @@ export interface Store {
   city: string;
   prepHours: number;
   deliveryFee: number;
+  /** Best delivery price while a cap / delivery offer lowers the fee, else null (older servers: absent). */
+  deliveryDeal?: DeliveryDeal | null;
   rating: number;
   ratingCount: number;
   isFeatured: boolean;
@@ -155,9 +167,16 @@ export interface Category {
 
 export interface DeliveryOption {
   mode: DeliveryMode;
+  /** What the customer pays (after the cap and the best delivery offer). */
   fee: number;
   arrivesAt: string;
   dayOffset: number;
+  /** The store's own fee (shown struck through when `fee` is lower). Absent on older servers. */
+  baseFee?: number;
+  capped?: boolean;
+  offer?: { id: string; title: string; endsAt: string; minSubtotal: number | null } | null;
+  /** A cheaper offer still out of reach: «أضف X لتحصل على …». */
+  nextOffer?: { title: string; remaining: number; fee: number } | null;
 }
 
 export interface CartStore {

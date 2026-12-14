@@ -46,6 +46,10 @@ import type {
   StoreBank,
   Vehicle,
   Audience,
+  DeliveryOffer,
+  DeliveryOfferInput,
+  DeliveryPricingData,
+  MyDeliveryPricing,
 } from './types';
 
 const get = <T>(path: string) => request<T>('GET', path);
@@ -651,3 +655,27 @@ export const useSetProductStatus = () =>
       request<AdminProduct>('PATCH', `/admin/products/${id}/status`, { status }),
     [['products'], ['product']],
   );
+
+// ---------------------------------------------------------------- «التوصيل والعروض» (migration 0037)
+
+export const useDeliveryPricing = () =>
+  useQuery({ queryKey: ['delivery-pricing'], queryFn: () => get<DeliveryPricingData>('/admin/delivery-pricing') });
+
+export const useSetCityCap = () =>
+  useInvalidating(
+    ({ city, maxFee }: { city: string; maxFee: number | null }) =>
+      request<{ cities: DeliveryPricingData['cities'] }>('PUT', `/admin/delivery-pricing/cities/${encodeURIComponent(city)}`, { maxFee }),
+    [['delivery-pricing'], ['me']],
+  );
+
+export const useSaveDeliveryOffer = () =>
+  useInvalidating(
+    ({ id, ...body }: Partial<DeliveryOfferInput> & { id?: string }) =>
+      id
+        ? request<DeliveryOffer>('PATCH', `/admin/delivery-offers/${id}`, body)
+        : request<DeliveryOffer>('POST', '/admin/delivery-offers', body),
+    [['delivery-pricing']],
+  );
+
+export const useMyDeliveryPricing = () =>
+  useQuery({ queryKey: ['delivery-pricing', 'mine'], queryFn: () => get<MyDeliveryPricing>('/admin/my-store/delivery-pricing') });

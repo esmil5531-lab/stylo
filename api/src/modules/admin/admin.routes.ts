@@ -91,6 +91,14 @@ import {
   type StaffContext,
 } from './permissions.js';
 import { getServiceCities } from '../../lib/coverage.js';
+import {
+  createOffer,
+  getDeliveryPricing,
+  listCityCaps,
+  setCityCap,
+  storeDeliveryPricing,
+  updateOffer,
+} from './delivery-pricing.admin.js';
 import { LAUNCH_RESET_PHRASE, planLaunchReset } from '../../lib/launch-reset.js';
 import { checkMediaStorage } from '../../lib/media-check.js';
 import { getOperations, setStoreLocation } from './operations.admin.js';
@@ -310,7 +318,51 @@ export async function adminRoutes(app: FastifyInstance) {
       tasks: s.tasks,
       /** Cities Stylo delivers to now (stores elsewhere are hidden from customers). */
       serviceCities: await getServiceCities(app.db),
+      /** «سقف رسوم التوصيل» per served city (null = none), so the stores form can warn. */
+      deliveryCaps: await listCityCaps(app.db),
     };
+  });
+
+  // ------------------------------------------------------------ «التوصيل والعروض» (migration 0037)
+  const OfferFields = {
+    storeId: Id.nullable(),
+    title: z.string().trim().min(2).max(60),
+    kind: z.enum(['fixed', 'percent', 'free']),
+    value: Dirhams,
+    minSubtotal: z.number().int().positive().max(100_000_000).nullable(),
+    startsAt: IsoDate,
+    endsAt: IsoDate,
+    isActive: z.boolean(),
+  };
+  // PATCH: every field optional, no defaults (they would reset what the client did not send).
+  const OfferCreate = z.object(OfferFields);
+  const OfferUpdate = z.object(OfferFields).partial();
+  app.get('/delivery-pricing', async (req) => {
+    can(req, 'delivery.pricing');
+    return getDeliveryPricing(app.ctx(req));
+  });
+  app.put('/delivery-pricing/cities/:city', async (req) => {
+    can(req, 'delivery.pricing');
+    const { city } = z.object({ city: z.string().trim().min(2).max(40) }).parse(req.params);
+    const { maxFee } = z.object({ maxFee: Dirhams.nullable() }).parse(req.body);
+    return setCityCap(app.ctx(req), city, maxFee);
+  });
+  app.post('/delivery-offers', async (req, reply) => {
+    const staff = can(req, 'delivery.pricing');
+    const body = OfferCreate.parse(req.body);
+    reply.status(201);
+    return createOffer(app.ctx(req), staff, body);
+  });
+  app.patch('/delivery-offers/:id', async (req) => {
+    can(req, 'delivery.pricing');
+    const { id } = IdParams.parse(req.params);
+    return updateOffer(app.ctx(req), id, OfferUpdate.parse(req.body));
+  });
+  /** The store's own view (read-only): its city's cap and the offers that cover it. */
+  app.get('/my-store/delivery-pricing', async (req) => {
+    const staff = can(req, 'store.profile');
+    if (!staff.storeId) return { cap: null, offers: [] };
+    return storeDeliveryPricing(app.ctx(req), staff.storeId);
   });
 
   app.get('/dashboard', async (req) => getDashboard(app.ctx(req), can(req, 'dashboard.view')));

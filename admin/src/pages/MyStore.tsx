@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { useMyStore, useMyStoreBank, useSaveMyStoreBank, useUpdateMyStore } from '@/api/hooks';
+import { useMyDeliveryPricing, useMyStore, useMyStoreBank, useSaveMyStoreBank, useUpdateMyStore } from '@/api/hooks';
 import type { AdminStore, StoreBank } from '@/api/types';
 import { IntInput, Money, PhoneInput, phoneToInput } from '@/components/inputs';
 import { StoreLocationField } from '@/components/StoreLocation';
@@ -143,6 +143,7 @@ function MyStoreForm({ store }: { store: AdminStore }) {
               <Money value={store.deliveryFee} />
             </dd>
           </dl>
+          <MyDeliveryOffers fee={store.deliveryFee} />
         </aside>
       </div>
     </div>
@@ -210,5 +211,31 @@ function BankForm({ bank }: { bank: StoreBank }) {
       </div>
       <ErrorAlert error={save.error} />
     </section>
+  );
+}
+
+/** The store's delivery cap and offers (read-only; set by Stylo in «التوصيل والعروض», migration 0037). */
+function MyDeliveryOffers({ fee }: { fee: number }) {
+  const q = useMyDeliveryPricing();
+  const data = q.data;
+  if (!data) return null;
+  const capped = data.cap !== null && data.cap < fee;
+  if (!capped && data.offers.length === 0) return null;
+  return (
+    <div style={{ marginTop: 12 }}>
+      <h3 className="small" style={{ fontWeight: 700 }}>عروض التوصيل لزبائنك</h3>
+      {capped && (
+        <p className="small muted">
+          يدفع زبائنك <Money value={data.cap!} /> فقط (سقف رسوم التوصيل في المدينة).
+        </p>
+      )}
+      {data.offers.map((o) => (
+        <p key={o.id} className="small">
+          <Badge tone={o.state === 'live' ? 'green' : 'amber'}>{o.state === 'live' ? 'ساري' : 'قادم'}</Badge> {o.title}
+          {o.allStores ? ' (لكل المتاجر)' : ''} — حتى {new Date(o.endsAt).toLocaleDateString('ar-LY')}
+        </p>
+      ))}
+      <p className="small muted">الخصم على حساب ستايلو ولا يغيّر مستحقاتك.</p>
+    </div>
   );
 }

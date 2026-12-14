@@ -106,6 +106,14 @@ export const ar = {
     unified: 'توصيل موحد',
     fee: 'رسوم التوصيل',
     free: 'مجاني',
+    /** «عروض التوصيل» (migration 0037). */
+    freeDelivery: 'توصيل مجاني',
+    dealFee: (price: string) => `توصيل بـ ${price}`,
+    above: (label: string, min: string) => `${label} فوق ${min}`,
+    offerUntil: (title: string, date: string) => `${title} · حتى ${date}`,
+    capped: 'سعر مخفّض من ستايلو',
+    nextOffer: (remaining: string, what: string) => `أضف منتجات بـ ${remaining} لتحصل على ${what}`,
+    wasFee: (price: string) => `بدلاً من ${price}`,
   },
   product: {
     discount: (n: number) => `-${n}%`,

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useStore, useStoreReviews } from '@/api/hooks';
+import { DeliveryBadge } from '@/components/DeliveryBadge';
 import { ProductGrid } from '@/components/ProductGrid';
 import { RatingSummary, ReviewItem } from '@/components/product/ReviewsSection';
 import { QueryState } from '@/components/QueryState';
@@ -31,6 +32,11 @@ export default function StoreScreen() {
               <Text style={styles.meta}>
                 {ar.delivery.fee}: {formatPrice(s.deliveryFee)}
               </Text>
+              {s.deliveryDeal && (
+                <View style={styles.deal}>
+                  <DeliveryBadge deal={s.deliveryDeal} />
+                </View>
+              )}
             </View>
             <Text style={styles.section}>{ar.store.products}</Text>
             <ProductGrid products={s.products} />
@@ -72,6 +78,7 @@ function StoreReviewsSection({ slug }: { slug: string }) {
 }
 
 const styles = StyleSheet.create({
+  deal: { alignItems: 'center' },
   reviews: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.md },
   sectionTitle: { fontFamily: fonts.semiBold, fontSize: 17, lineHeight: 26, color: colors.ink },
   onProduct: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.secondary },

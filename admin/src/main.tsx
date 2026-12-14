@@ -23,6 +23,7 @@ const OperationsPage = lazy(() => import('./pages/Operations').then((m) => ({ de
 import { DashboardPage } from './pages/Dashboard';
 import { CatalogPage } from './pages/Catalog';
 import { BannersPage } from './pages/Banners';
+import { DeliveryPricingPage } from './pages/DeliveryPricing';
 import { CategoriesPage } from './pages/Categories';
 import { LooksPage } from './pages/Looks';
 import { ReviewsPage } from './pages/Reviews';
@@ -75,6 +76,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="looks" element={<LooksPage />} />
             <Route path="reviews" element={<ReviewsPage />} />
             <Route path="banners" element={<BannersPage />} />
+            <Route path="delivery-pricing" element={<DeliveryPricingPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="payouts" element={<PayoutsPage />} />
             <Route path="custody" element={<CustodyPage />} />

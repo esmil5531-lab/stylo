@@ -69,6 +69,7 @@ export async function getReport(ctx: Ctx, staff: StaffContext, q: ReportQuery) {
               COALESCE(SUM(o.subtotal) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint AS sales,
               COALESCE(SUM(o.commission_amount) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint AS commission,
               COALESCE(SUM(o.shipping_fee) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint AS delivery_fees,
+              COALESCE(SUM(o.base_shipping_fee - o.shipping_fee) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint AS delivery_discount,
               COALESCE(SUM(o.subtotal) FILTER (WHERE o.status = 'delivered'), 0)::bigint AS realised_sales,
               COALESCE(SUM(o.commission_amount) FILTER (WHERE o.status = 'delivered'), 0)::bigint AS realised_commission,
               COALESCE(SUM(o.subtotal) FILTER (WHERE o.status = 'cancelled'), 0)::bigint AS cancelled_sales
@@ -195,6 +196,8 @@ export async function getReport(ctx: Ctx, staff: StaffContext, q: ReportQuery) {
       sales: s.sales as number,
       commission: s.commission as number,
       deliveryFees: s.delivery_fees as number,
+      /** «خصم التوصيل»: Σ (store fee − fee paid) from the cap and delivery offers (0037), Stylo's cost. */
+      deliveryDiscount: Number(s.delivery_discount),
       /** Returns recorded in the period: refunded merchandise and the commission given back. */
       returnsCount: ret.n as number,
       returnedSales,

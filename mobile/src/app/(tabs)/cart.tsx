@@ -197,7 +197,7 @@ function CartContent({
         {!cart.coverage && (
           <>
             <Text style={styles.section}>{ar.delivery.title}</Text>
-            <DirectDeliveryCard fee={option.fee} currency={cart.currency} />
+            <DirectDeliveryCard fee={option.fee} currency={cart.currency} option={option} />
           </>
         )}
 

@@ -90,3 +90,75 @@ export function quoteDelivery(
   const at = arrival(now, store.prepHours + transitHours(store.city, customerCity, cfg), cfg);
   return { mode: DIRECT_DELIVERY, fee: store.deliveryFee, arrivesAt: at.toISOString(), dayOffset: dayOffset(now, at) };
 }
+
+// ================================================================ price: cap + delivery offers
+
+/** «عرض توصيل» (migration 0037): a lower delivery price for one store or every store, for a period. */
+export interface DeliveryOffer {
+  id: string;
+  title: string;
+  /** fixed = this fee; percent = this % off; free = 0. */
+  kind: 'fixed' | 'percent' | 'free';
+  value: number;
+  /** Only when the cart's subtotal reaches this (dirhams); null = any cart. */
+  minSubtotal: number | null;
+  endsAt: string;
+}
+
+export interface DeliveryPricing {
+  /** The city's «سقف رسوم التوصيل» (null = none). */
+  cap: number | null;
+  /** Live offers for the store (its own + every-store ones). */
+  offers: DeliveryOffer[];
+}
+
+export const NO_PRICING: DeliveryPricing = { cap: null, offers: [] };
+
+export interface DeliveryPrice {
+  /** What the customer pays. */
+  fee: number;
+  /** The store's own fee, before cap and offer. */
+  baseFee: number;
+  /** true when the city's cap lowered the store's fee. */
+  capped: boolean;
+  /** The offer applied (the cheapest one that applies), else null. */
+  offer: { id: string; title: string; endsAt: string; minSubtotal: number | null } | null;
+  /** A cheaper offer still out of reach: «أضف X د.ل لتحصل على …». */
+  nextOffer: { title: string; remaining: number; fee: number } | null;
+}
+
+/** The fee an offer gives for a given (already capped) fee — never more than that fee. */
+export function offerFee(offer: Pick<DeliveryOffer, 'kind' | 'value'>, fee: number): number {
+  if (offer.kind === 'free') return 0;
+  if (offer.kind === 'fixed') return Math.min(offer.value, fee);
+  // percent off, rounded half-up to the dirham
+  return Math.max(0, fee - Math.round((fee * Math.min(100, offer.value)) / 100));
+}
+
+/**
+ * Delivery price for a cart of `subtotal` from a store whose fee is `baseFee`: the city cap first,
+ * then the cheapest live offer that applies. Never above the store's fee nor the cap, never below 0.
+ * subtotal = null (product cards, store page) = the best price any cart could get (its minimum shown).
+ */
+export function priceDelivery(baseFee: number, subtotal: number | null, pricing: DeliveryPricing): DeliveryPrice {
+  const capped = pricing.cap !== null && pricing.cap < baseFee;
+  const start = capped ? pricing.cap! : baseFee;
+  let fee = start;
+  let offer: DeliveryPrice['offer'] = null;
+  let next: DeliveryPrice['nextOffer'] = null;
+  for (const o of pricing.offers) {
+    const f = offerFee(o, start);
+    if (f >= start) continue;
+    const reached = o.minSubtotal === null || subtotal === null || subtotal >= o.minSubtotal;
+    if (reached) {
+      if (f < fee) {
+        fee = f;
+        offer = { id: o.id, title: o.title, endsAt: o.endsAt, minSubtotal: o.minSubtotal };
+      }
+    } else if (subtotal !== null && (!next || f < next.fee)) {
+      next = { title: o.title, remaining: o.minSubtotal! - subtotal, fee: f };
+    }
+  }
+  if (next && next.fee >= fee) next = null;
+  return { fee, baseFee, capped, offer, nextOffer: next };
+}
