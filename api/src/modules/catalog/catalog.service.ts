@@ -214,7 +214,7 @@ export async function getProduct(ctx: Ctx, id: string) {
         WHERE v.product_id = $1 ORDER BY v.position, v.sku`,
       [id],
     ),
-    ctx.db.query(`SELECT url, alt_ar FROM product_images WHERE product_id = $1 ORDER BY sort_order`, [id]),
+    ctx.db.query(`SELECT url, alt_ar, color_name_ar FROM product_images WHERE product_id = $1 ORDER BY sort_order`, [id]),
   ]);
 
   return {
@@ -222,7 +222,12 @@ export async function getProduct(ctx: Ctx, id: string) {
     description: (details.rows[0]?.description_ar as string | undefined) ?? null,
     /** Shown instead of «يصلك…» when the customer's address is outside the delivery area. */
     coverageNote: coverageNote(area),
-    images: images.rows.map((r) => ({ url: r.url as string, alt: r.alt_ar as string | null })),
+    /** Every photo in the store's order; `colorName` = the colour it shows (tagged in the back office). */
+    images: images.rows.map((r) => ({
+      url: r.url as string,
+      alt: r.alt_ar as string | null,
+      colorName: (r.color_name_ar ?? null) as string | null,
+    })),
     variants: variants.rows.map((r) => ({
       id: r.id as string,
       sku: r.sku as string,

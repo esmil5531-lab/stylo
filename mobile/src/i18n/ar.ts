@@ -121,6 +121,11 @@ export const ar = {
     color: 'اللون',
     soldBy: 'يباع من',
     completeTheLook: 'كمّل اللوك مع هذه القطعة',
+    /** Product photo gallery. */
+    photo: (n: number, of: number) => `الصورة ${n} من ${of}`,
+    photoCount: (n: number, of: number) => `\u2066${n} / ${of}\u2069`,
+    nextPhoto: 'الصورة التالية',
+    prevPhoto: 'الصورة السابقة',
     reviews: (n: number) => `(${n})`,
   },
   look: {
@@ -137,6 +142,8 @@ export const ar = {
     mixed: 'من لوك المتجر وقطع أخرى تناسبها',
     viewLook: 'عرض اللوك كاملاً',
     thisPiece: 'هذه القطعة',
+    /** The piece on screen: its size/colour is the one picked above. */
+    pickedAbove: 'اختيارك من الأعلى',
     addOne: 'أضف',
     inCart: 'في السلة',
     chooseSize: 'اختر المقاس',

@@ -49,7 +49,8 @@ export interface ProductDetail extends ProductSummary {
   description: string | null;
   /** Why it cannot be delivered to her address (outside the delivery area); null when it can. */
   coverageNote: string | null;
-  images: { url: string; alt: string | null }[];
+  /** Every photo (store order); `colorName` = the colour a photo shows, when tagged. */
+  images: { url: string; alt: string | null; colorName?: string | null }[];
   variants: Variant[];
 }
 

@@ -11,11 +11,11 @@ import { Button } from '@/components/Button';
 import { storeConflictOf, useStoreConflictGuard } from '@/components/cart/StoreConflictDialog';
 import { DeliveryBadge } from '@/components/DeliveryBadge';
 import { LookPieces } from '@/components/look/LookPieces';
-import { ProductImage } from '@/components/ProductImage';
 import { QueryState } from '@/components/QueryState';
 import { Rating } from '@/components/Rating';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeader } from '@/components/SectionHeader';
+import { ProductGallery } from '@/components/product/ProductGallery';
 import { ReviewsSection } from '@/components/product/ReviewsSection';
 import { VariantPicker } from '@/components/product/VariantPicker';
 import { WishlistButton } from '@/components/WishlistButton';
@@ -66,16 +66,15 @@ function ProductBody({ product }: { product: ProductDetail }) {
   return (
     <>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
-        <View style={styles.hero}>
-          <ProductImage
-            uri={product.images[0]?.url ?? product.imageUrl}
-            colorHex={variant?.colorHex ?? product.colorHex}
-            category={product.category}
-            icon={product.categoryIcon}
-            name={product.name}
-            iconSize={110}
-          />
-        </View>
+        <ProductGallery
+          photos={product.images}
+          fallbackUrl={product.imageUrl}
+          colorName={variant?.colorName}
+          colorHex={variant?.colorHex ?? product.colorHex}
+          category={product.category}
+          icon={product.categoryIcon}
+          name={product.name}
+        />
 
         <View style={styles.info}>
           <Pressable onPress={() => router.push({ pathname: '/store/[slug]', params: { slug: product.store.slug } })}>
@@ -209,7 +208,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     textDecorationLine: 'underline',
   },
-  hero: { height: 360, marginHorizontal: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
   info: { padding: spacing.md, gap: spacing.sm },
   store: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.primary },
   name: { fontFamily: fonts.extraBold, fontSize: 22, color: colors.ink },

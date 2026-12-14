@@ -22,6 +22,7 @@ export const isRTL = true;
 export const directionalIcons = {
   back: isRTL ? 'arrow-forward' : 'arrow-back',
   next: isRTL ? 'chevron-back' : 'chevron-forward',
+  prev: isRTL ? 'chevron-forward' : 'chevron-back',
   /** «تسوق ←» call-to-action arrow (points the way the reader goes). */
   forward: isRTL ? 'arrow-back' : 'arrow-forward',
 } as const;

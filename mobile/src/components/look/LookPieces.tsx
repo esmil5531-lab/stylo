@@ -139,25 +139,27 @@ export function LookPieces({
               <Text style={styles.price}>{formatPrice(priceOf(p), p.currency)}</Text>
               {soldOut ? (
                 <Text style={styles.soldOut}>{ar.product.outOfStock}</Text>
+              ) : isAnchor && picked[p.id] ? (
+                <Text style={styles.pickedAbove}>
+                  {ar.look.pickedAbove}:{' '}
+                  <Text style={styles.pickedValue}>
+                    {optionLabel(p.options.find((o) => o.variantId === picked[p.id]) ?? p.options[0]!, p.options)}
+                  </Text>
+                </Text>
               ) : p.options.length > 1 ? (
-                <View style={styles.chips}>
-                  {p.options.map((o) => (
-                    <SizeChip
-                      key={o.variantId}
-                      option={o}
-                      many={p.options}
-                      active={picked[p.id] === o.variantId}
-                      onPress={() => {
-                        setPicked((m) => ({ ...m, [p.id]: o.variantId }));
-                        setMissing((s) => {
-                          const n = new Set(s);
-                          n.delete(p.id);
-                          return n;
-                        });
-                      }}
-                    />
-                  ))}
-                </View>
+                <OptionPicker
+                  options={p.options}
+                  value={picked[p.id]}
+                  onChange={(variantId) => {
+                    setPicked((m) => ({ ...m, [p.id]: variantId }));
+                    if (variantId)
+                      setMissing((s) => {
+                        const n = new Set(s);
+                        n.delete(p.id);
+                        return n;
+                      });
+                  }}
+                />
               ) : null}
               {missing.has(p.id) && <Text style={styles.missing}>{ar.look.chooseSize}</Text>}
             </View>
@@ -218,26 +220,100 @@ function optionLabel(o: PieceOption, many: PieceOption[]): string {
   return [sizes ? o.size : null, colorsVary || !o.size ? o.colorName : null].filter(Boolean).join(' · ') || '—';
 }
 
-function SizeChip({
-  option,
-  many,
-  active,
-  onPress,
+const unique = <T,>(xs: T[]) => [...new Set(xs)];
+
+/**
+ * Compact size & colour choice inside a look card: one row of colour swatches, then only the
+ * sizes in stock in that colour — never every size × colour combination at once.
+ * `options` = the piece's variants in stock.
+ */
+function OptionPicker({
+  options,
+  value,
+  onChange,
 }: {
-  option: PieceOption;
-  many: PieceOption[];
-  active: boolean;
-  onPress: () => void;
+  options: PieceOption[];
+  value: string | undefined;
+  onChange: (variantId: string | undefined) => void;
 }) {
+  const current = options.find((o) => o.variantId === value);
+  const colorList = unique(options.map((o) => o.colorName).filter((c): c is string => !!c));
+  const [colorPick, setColorPick] = useState<string | null>(current?.colorName ?? colorList[0] ?? null);
+  const color = current?.colorName ?? colorPick;
+  const byColor = colorList.length > 1 ? options.filter((o) => o.colorName === color) : options;
+  const sized = byColor.some((o) => o.size);
+
+  const pickColor = (c: string) => {
+    setColorPick(c);
+    const inColor = options.filter((o) => o.colorName === c);
+    // Keep the size when it exists in the new colour; a single choice is picked for the customer.
+    const keep = inColor.find((o) => current?.size && o.size === current.size) ?? (inColor.length === 1 ? inColor[0] : undefined);
+    onChange(keep?.variantId);
+  };
+
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={[styles.chip, active && styles.chipOn]}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextOn]}>{optionLabel(option, many)}</Text>
-    </Pressable>
+    <View style={styles.picker}>
+      {colorList.length > 1 && (
+        <View style={styles.pickRow}>
+          <Text style={styles.pickLabel} numberOfLines={1}>
+            {ar.product.color}: <Text style={styles.pickValue}>{color}</Text>
+          </Text>
+          <View style={styles.swatches}>
+            {colorList.map((c) => {
+              const active = c === color;
+              const hex = options.find((o) => o.colorName === c)?.colorHex ?? colors.inkFaint;
+              return (
+                <Pressable
+                  key={c}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={c}
+                  hitSlop={4}
+                  onPress={() => pickColor(c)}
+                  style={[styles.swatchRing, active && styles.swatchRingOn]}
+                >
+                  <View style={[styles.swatch, { backgroundColor: hex }]} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+      {sized && (byColor.length > 1 || colorList.length > 1) && (
+        <View style={styles.chips}>
+          {byColor.map((o) => {
+            const active = o.variantId === value;
+            return (
+              <Pressable
+                key={o.variantId}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${ar.product.size} ${o.size ?? ''}`}
+                onPress={() => onChange(o.variantId)}
+                style={[styles.chip, active && styles.chipOn]}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextOn]}>{o.size ?? o.colorName ?? '—'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {!sized && colorList.length <= 1 && (
+        <View style={styles.chips}>
+          {options.map((o) => (
+            <Pressable
+              key={o.variantId}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: o.variantId === value }}
+              onPress={() => onChange(o.variantId)}
+              style={[styles.chip, o.variantId === value && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, o.variantId === value && styles.chipTextOn]}>{optionLabel(o, options)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -261,7 +337,17 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 20, color: colors.ink },
   price: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 20, color: colors.ink },
   soldOut: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 18, color: colors.inkMuted },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  picker: { gap: 6, marginTop: 4 },
+  pickRow: { gap: 4 },
+  pickLabel: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 18, color: colors.inkMuted },
+  pickValue: { fontFamily: fonts.semiBold, color: colors.ink },
+  pickedAbove: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 18, color: colors.inkMuted, marginTop: 2 },
+  pickedValue: { fontFamily: fonts.semiBold, color: colors.ink, writingDirection: 'rtl' },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  swatchRing: { width: 26, height: 26, borderRadius: 13, padding: 2, borderWidth: 1.5, borderColor: 'transparent' },
+  swatchRingOn: { borderColor: colors.primary },
+  swatch: { flex: 1, borderRadius: 11, borderWidth: 1, borderColor: colors.border },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     minWidth: 36,
     paddingHorizontal: 8,
