@@ -5,9 +5,10 @@ import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router';
 import { useMe } from '@/api/hooks';
 import type { Me, Permission, StaffTask } from '@/api/types';
 import { request, ApiError, errorMessage } from '@/api/client';
-import { clearToken, getToken } from '@/lib/session';
+import { clearToken, getToken, markPasswordReset, passwordResetPending } from '@/lib/session';
 import { disableWebPush } from '@/lib/webPush';
 import { LoginPage } from '@/pages/Login';
+import { ChangePasswordModal, PasswordSetupPage } from '@/pages/SetPassword';
 
 import { DriverPromptHost } from './DriverContact';
 import { OrderAlertsBar } from './OrderAlerts';
@@ -75,6 +76,9 @@ function SignedIn() {
   const me = useMe();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  // «نسيت كلمة المرور؟»: signed in with a code to choose a new password first.
+  const [resetting, setResetting] = useState(passwordResetPending);
+  const [changingPassword, setChangingPassword] = useState(false);
   const contentRef = useRef<HTMLElement>(null);
   // Phones: the menu is a drawer; it closes on navigation and with Escape.
   useEffect(() => setMenuOpen(false), [location.pathname]);
@@ -94,6 +98,19 @@ function SignedIn() {
     }
   }
   const m = me.data;
+  // «كلمة مرور الطاقم»: no back office until the person has a password (first sign-in, or reset).
+  if (m && (m.passwordSet === false || resetting)) {
+    return (
+      <PasswordSetupPage
+        reset={resetting && m.passwordSet !== false}
+        onDone={() => setResetting(false)}
+        onSignOut={() => {
+          markPasswordReset(false);
+          void signOut();
+        }}
+      />
+    );
+  }
   if (m && location.pathname === '/' && !m.permissions.includes('dashboard.view') && m.tasks?.includes('products')) {
     return <Navigate to="/catalog" replace />;
   }
@@ -111,10 +128,16 @@ function SignedIn() {
               اللوحة الكاملة
             </Link>
           )}
+          {m?.passwordSet && (
+            <button className="focus-link" onClick={() => setChangingPassword(true)}>
+              كلمة المرور
+            </button>
+          )}
           <button className="focus-link" onClick={() => void signOut()}>
             تسجيل الخروج
           </button>
         </header>
+        {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
         <main className="content focus-content" ref={contentRef}>
           <Async query={me}>
             {(mm) =>
@@ -166,9 +189,16 @@ function SignedIn() {
             <Icon name={menuOpen ? 'x' : 'menu'} size={22} />
           </button>
           {me.data ? <Who me={me.data} /> : <span />}
-          <button className="btn btn-ghost btn-sm" onClick={() => void signOut()}>
-            تسجيل الخروج
-          </button>
+          <div className="row">
+            {me.data?.passwordSet && (
+              <button className="btn btn-ghost btn-sm" onClick={() => setChangingPassword(true)}>
+                كلمة المرور
+              </button>
+            )}
+            <button className="btn btn-ghost btn-sm" onClick={() => void signOut()}>
+              تسجيل الخروج
+            </button>
+          </div>
         </header>
         <main className="content" ref={contentRef}>
           <Async query={me}>
@@ -178,6 +208,7 @@ function SignedIn() {
                   <OrderAlertsBar me={m} />
                   <Outlet />
                   <DriverPromptHost />
+                  {changingPassword && <ChangePasswordModal onClose={() => setChangingPassword(false)} />}
                 </>
               ) : (
                 <Empty title="ليست لديك صلاحية لهذه الصفحة" hint="اطلب الصلاحية من مدير ستايلو إن كنت تحتاجها." />

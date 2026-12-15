@@ -412,6 +412,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .login-wrap { min-height: 100vh; display: grid; place-content: center; gap: 14px; padding: 24px; background: var(--primary) url('/admin/brand/navy-fabric-wide.jpg') center / cover; }
 .login-logo { display: block; width: 150px; height: auto; margin: 0 auto 4px; }
 .login-card { width: min(420px, calc(100vw - 32px)); padding: 28px 24px; display: flex; flex-direction: column; gap: 16px; }
+.login-first { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); text-align: center; }
 .login-brand .brand-word { font-size: 34px; }
 .otp-input { text-align: center; letter-spacing: 10px; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .dev-note { background: #fff7e0; color: #6b4e00; border: 1px dashed #d9b44a; }

@@ -144,9 +144,20 @@ export async function adminLogin(page: Page, phone: string) {
   await page.getByRole('button', { name: 'إرسال رمز الدخول' }).click();
   const code = await codeOnScreen(page);
   await page.locator('input.otp-input').fill(code);
+  const me = page.waitForResponse((r) => /\/v1\/admin\/me$/.test(r.url()) && r.request().method() === 'GET');
   await page.getByRole('button', { name: 'دخول', exact: true }).click();
+  // «كلمة مرور الطاقم»: the first code sign-in asks for a password before the back office opens.
+  if ((await (await me).json()).passwordSet === false) {
+    await page.getByLabel('كلمة المرور الجديدة').fill(E2E_STAFF_PASSWORD);
+    await page.getByLabel('تأكيد كلمة المرور').fill(E2E_STAFF_PASSWORD);
+    await untilSaved(page, 'PUT', /\/v1\/auth\/password$/, () => page.getByRole('button', { name: 'حفظ كلمة المرور' }).click());
+  }
   await expect(page.getByRole('button', { name: 'تسجيل الخروج' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'حفظ كلمة المرور' })).toHaveCount(0);
 }
+
+/** The password the journeys give staff and drivers the first time they sign in with a code. */
+export const E2E_STAFF_PASSWORD = 'E2e-Staff-Pass-1';
 
 /** A fresh Libyan mobile number for a new customer (different every run). */
 export function newCustomerPhone(): string {

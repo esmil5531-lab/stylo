@@ -48,6 +48,8 @@ export interface Me {
   serviceCities: string[];
   /** «سقف رسوم التوصيل» per served city (null = none), migration 0037. */
   deliveryCaps?: { city: string; maxFee: number | null }[];
+  /** «كلمة مرور الطاقم» (0038): false = ask for one before anything else. Absent on older servers. */
+  passwordSet?: boolean;
 }
 
 export type StaffTask = 'products';

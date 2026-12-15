@@ -19,7 +19,9 @@ import type { Messenger } from '../../lib/messaging.js';
  * use, kept in the phone's secure storage) — the code is asked once per device. A refresh token
  * that was already rotated and is replayed later revokes the whole session (stolen token).
  * Guests (POST /auth/guest) browse and fill a cart without a phone; at sign-in their cart and
- * favourites move to the account and the guest row is deleted. Back office: 12 h, no refresh.
+ * favourites move to the account and the guest row is deleted. Back office: 30 days from the last use, no refresh token
+ * (the general manager: at most 30 days after the last code). Staff, store owners and drivers may
+ * sign in with a password instead of a code — see password.service.ts.
  *
  * Only hashes are stored: sha256(pepper:phone:code) for codes, sha256(token) for sessions.
  * Limits: 5 wrong attempts per code, 5 codes per phone per hour, 30 s between codes.
@@ -250,6 +252,12 @@ export async function verifyOtp(ctx: Ctx, input: VerifyInput) {
     const u = user!;
 
     await db.query(`UPDATE otp_codes SET consumed_at = $2 WHERE id = $1`, [otp.id, ctx.now]);
+    // «كلمة مرور الطاقم»: a code proves the phone — it unlocks the password lock, allows a new
+    // password for 15 minutes («نسيت كلمة المرور؟») and renews the general manager's 30 days.
+    await db.query(
+      `UPDATE users SET otp_verified_at = $2, password_failed = 0, password_locked_until = NULL WHERE id = $1`,
+      [u.id, ctx.now],
+    );
 
     // Signing in from a guest session: the guest's cart and favourites become the account's.
     let merged = false;
@@ -258,15 +266,18 @@ export async function verifyOtp(ctx: Ctx, input: VerifyInput) {
     }
 
     const session = await createSession(db, ctx, u.id as string, input.app, input.userAgent);
+    const team = await teamAccount(db, u.id as string);
     return {
       ...session,
       mergedGuestCart: merged,
+      /** Staff, store owners and drivers without a password yet: the app asks for one now. */
+      passwordSetupRequired: !!team && !team.hasPassword,
       user: { id: u.id as string, fullName: u.full_name as string, phone: u.phone as string, role: u.role as string },
     };
   });
 }
 
-async function findUserByPhone(db: Queryable, phone: string) {
+export async function findUserByPhone(db: Queryable, phone: string) {
   const { rows } = await db.query(`SELECT id, full_name, phone, role FROM users WHERE phone = $1`, [phone]);
   return rows[0];
 }
@@ -276,17 +287,23 @@ export async function resolveSession(
   db: Queryable,
   token: string,
   now: Date,
+  adminSessionHours = 720,
 ): Promise<{ userId: string; guest: boolean } | null> {
   const { rows } = await db.query(
     `WITH s AS (
        UPDATE sessions SET last_seen_at = CASE WHEN last_seen_at < $2::timestamptz - interval '5 minutes'
-                                               THEN $2 ELSE last_seen_at END
+                                               THEN $2 ELSE last_seen_at END,
+              -- Back office: 30 days from the last use (never past absolute_expires_at).
+              expires_at = CASE WHEN app = 'admin' AND absolute_expires_at IS NOT NULL
+                                     AND last_seen_at < $2::timestamptz - interval '5 minutes'
+                                THEN GREATEST(expires_at, LEAST($3::timestamptz, absolute_expires_at))
+                                ELSE expires_at END
         WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2
         RETURNING user_id)
      SELECT s.user_id, u.role::text = 'guest' AS guest
        FROM s JOIN users u ON u.id = s.user_id
       WHERE u.deleted_at IS NULL`,
-    [hashToken(token), now],
+    [hashToken(token), now, new Date(now.getTime() + adminSessionHours * 3_600_000)],
   );
   const r = rows[0];
   return r ? { userId: r.user_id as string, guest: r.guest as boolean } : null;
@@ -297,14 +314,14 @@ export async function resolveSession(
 export interface IssuedSession {
   token: string;
   expiresAt: string;
-  /** Customers and guests only (the back office signs in again after 12 h). */
+  /** Customers and guests only (back-office sessions last 30 days from their last use instead). */
   refreshToken?: string;
   refreshExpiresAt?: string;
 }
 
 const newSecret = () => randomBytes(32).toString('base64url');
 
-async function createSession(
+export async function createSession(
   db: Queryable,
   ctx: Ctx,
   userId: string,
@@ -314,11 +331,21 @@ async function createSession(
   const cfg = ctx.config.auth;
   const token = newSecret();
   if (app === 'admin') {
-    const expiresAt = new Date(ctx.now.getTime() + cfg.adminSessionHours * 3_600_000);
+    // 30 days, renewed by use (resolveSession). The general manager's session never outlives the
+    // 30 days after the last one-time code (the extra check, owner decision Dec 2026).
+    const team = await teamAccount(db, userId);
+    // Every new admin session gets a hard limit (sessions from before migration 0038 have none and
+    // simply expire after their 12 hours): a year, or 30 days after the general manager's last code.
+    const absolute =
+      team?.generalManager && team.otpVerifiedAt
+        ? new Date(team.otpVerifiedAt.getTime() + cfg.generalManagerOtpDays * 86_400_000)
+        : new Date(ctx.now.getTime() + 365 * 86_400_000);
+    let expiresAt = new Date(ctx.now.getTime() + cfg.adminSessionHours * 3_600_000);
+    if (absolute < expiresAt) expiresAt = absolute;
     await db.query(
-      `INSERT INTO sessions (user_id, token_hash, app, user_agent, created_at, last_seen_at, expires_at)
-       VALUES ($1, $2, 'admin', $3, $4, $4, $5)`,
-      [userId, hashToken(token), userAgent?.slice(0, 200) ?? null, ctx.now, expiresAt],
+      `INSERT INTO sessions (user_id, token_hash, app, user_agent, created_at, last_seen_at, expires_at, absolute_expires_at)
+       VALUES ($1, $2, 'admin', $3, $4, $4, $5, $6)`,
+      [userId, hashToken(token), userAgent?.slice(0, 200) ?? null, ctx.now, expiresAt, absolute],
     );
     return { token, expiresAt: expiresAt.toISOString() };
   }
@@ -453,4 +480,28 @@ export async function revokeSession(db: Queryable, token: string, now: Date) {
     hashToken(token),
     now,
   ]);
+}
+
+/**
+ * Staff, store owners and drivers («الطاقم»): who may have a password. Customers never do.
+ * `generalManager` = an active super admin (a code every 30 days on top of the password).
+ */
+export async function teamAccount(db: Queryable, userId: string) {
+  const { rows } = await db.query(
+    `SELECT u.password_hash, u.otp_verified_at, u.role::text AS role,
+            sm.is_active AS staff_active, sm.role_key,
+            EXISTS (SELECT 1 FROM drivers d WHERE d.user_id = u.id AND d.is_active) AS driver_active
+       FROM users u LEFT JOIN staff_members sm ON sm.user_id = u.id
+      WHERE u.id = $1 AND u.deleted_at IS NULL`,
+    [userId],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  const team = r.staff_active === true || r.driver_active === true || r.role === 'vendor';
+  if (!team) return null;
+  return {
+    hasPassword: typeof r.password_hash === 'string' && r.password_hash.startsWith('scrypt$'),
+    otpVerifiedAt: (r.otp_verified_at as Date | null) ?? null,
+    generalManager: r.staff_active === true && r.role_key === 'super_admin',
+  };
 }

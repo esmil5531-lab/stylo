@@ -1,3 +1,4 @@
+import { passwordState } from '../auth/password.service.js';
 import { requireAccount, type Ctx } from '../../lib/context.js';
 import { inTransaction } from '../../db.js';
 import { conflict, forbidden, notFound } from '../../lib/errors.js';
@@ -36,6 +37,8 @@ export async function getMe(ctx: Ctx) {
     role: r.role as string,
     defaultAddress: r.address ? mapAddress(r.address) : null,
     addressesCount: r.addresses_count as number,
+    /** Staff / store owners / drivers with no password yet (migration 0038); false for customers. */
+    passwordSetupRequired: (await passwordState(ctx.db, userId))?.passwordSet === false,
   };
 }
 

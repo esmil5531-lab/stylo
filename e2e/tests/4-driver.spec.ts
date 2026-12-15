@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { api, codeOnScreen, expect, expectOrder, localPhone, PHONES, test, untilSaved } from '../helpers';
+import { api, codeOnScreen, E2E_STAFF_PASSWORD, expect, expectOrder, localPhone, PHONES, test, untilSaved } from '../helpers';
 import { readState, tokens } from '../state';
 
 /**
@@ -22,6 +22,13 @@ test('the driver gets the new order, picks it up and delivers it with the cash',
   await tap('إرسال رمز الدخول').click();
   await page.getByLabel('رمز الدخول').filter({ visible: true }).fill(await codeOnScreen(page));
   await page.getByRole('button', { name: 'دخول', exact: true }).filter({ visible: true }).click();
+  // «كلمة مرور الطاقم»: the first code sign-in asks the driver for a password.
+  await expect(page).toHaveURL(/\/(driver|staff-password)/);
+  if (page.url().includes('staff-password')) {
+    await page.getByLabel('كلمة المرور الجديدة').filter({ visible: true }).fill(E2E_STAFF_PASSWORD);
+    await page.getByLabel('تأكيد كلمة المرور').filter({ visible: true }).fill(E2E_STAFF_PASSWORD);
+    await untilSaved(page, 'PUT', /\/v1\/auth\/password$/, () => tap('حفظ كلمة المرور').click());
+  }
 
   // Drivers land on their panel; the new assignment is announced.
   await expect(page).toHaveURL(/\/driver/);

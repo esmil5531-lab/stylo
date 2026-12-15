@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { request } from '@/api/client';
+import { ApiError, request } from '@/api/client';
 import { Num, PhoneInput } from '@/components/inputs';
 import { ErrorAlert, Field } from '@/components/ui';
 import { formatPhone, normaliseLibyanPhone, toWesternDigits } from '@/lib/numbers';
-import { setToken } from '@/lib/session';
+import { markPasswordReset, setToken } from '@/lib/session';
 
 interface RequestResult {
   phone: string;
@@ -15,13 +15,17 @@ interface RequestResult {
 }
 
 /**
- * Back-office sign-in: Libyan mobile number → 6-digit code on WhatsApp.
- * Only numbers registered as active Stylo staff or store owners get in.
+ * Back-office sign-in: Libyan mobile number + password (no message sent). The first time, or after
+ * «نسيت كلمة المرور؟», a 6-digit code by SMS instead — then the back office asks for a password.
+ * The general manager also needs a code every 30 days. Only active Stylo staff and store teams get in.
  */
 export function LoginPage({ notice }: { notice?: string | null }) {
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [phoneInput, setPhoneInput] = useState('');
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<'password' | 'code'>('password');
+  const [info, setInfo] = useState<string | null>(null);
   const [sent, setSent] = useState<RequestResult | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -37,11 +41,15 @@ export function LoginPage({ notice }: { notice?: string | null }) {
 
   const phone = normaliseLibyanPhone(phoneInput);
 
-  const requestCode = async () => {
+  const requestCode = async (opts: { reset?: boolean; note?: string | null } = {}) => {
     setSubmitted(true);
+    setMode('code');
     if (!phone) return;
     setBusy(true);
     setError(null);
+    setInfo(opts.note ?? null);
+    // «نسيت كلمة المرور؟»: after the code, choose a new password before anything else.
+    if (opts.reset !== undefined) markPasswordReset(opts.reset);
     try {
       const r = await request<RequestResult>('POST', '/auth/otp/request', { phone });
       setSent(r);
@@ -50,6 +58,30 @@ export function LoginPage({ notice }: { notice?: string | null }) {
       setWait(r.resendInSeconds);
       setTimeout(() => codeRef.current?.focus(), 50);
     } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const passwordLogin = async () => {
+    setSubmitted(true);
+    setMode('password');
+    if (!phone || !password) return;
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const r = await request<{ token: string }>('POST', '/auth/password/login', { phone, password, app: 'admin' });
+      markPasswordReset(false);
+      setToken(r.token);
+    } catch (e) {
+      setBusy(false);
+      if (e instanceof ApiError && e.code === 'second_factor_required') {
+        // General manager: a code every 30 days — send it straight away.
+        await requestCode({ reset: false, note: e.message });
+        return;
+      }
       setError(e);
     } finally {
       setBusy(false);
@@ -87,20 +119,44 @@ export function LoginPage({ notice }: { notice?: string | null }) {
             className="stack"
             onSubmit={(e) => {
               e.preventDefault();
-              void requestCode();
+              void passwordLogin();
             }}
           >
             <Field
               label="رقم الهاتف"
               required
               error={submitted && !phone ? 'رقم ليبي غير صحيح، مثال: 0912345678' : null}
-              hint="الرقم المسجّل لدى ستايلو للموظفين وأصحاب المتاجر"
+              hint="الرقم المسجّل لدى ستايلو للموظفين وأصحاب المتاجر والمناديب"
             >
               <PhoneInput value={phoneInput} onChange={setPhoneInput} autoFocus />
             </Field>
+            <Field label="كلمة المرور" error={submitted && mode === 'password' && !password ? 'اكتب كلمة المرور' : null}>
+              <input
+                className="input"
+                type="password"
+                dir="ltr"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
             <button className="btn btn-primary" disabled={busy}>
-              إرسال رمز الدخول
+              دخول بكلمة المرور
             </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={busy}
+              onClick={() => void requestCode({ reset: true })}
+            >
+              نسيت كلمة المرور؟
+            </button>
+            <div className="login-first">
+              <span className="muted small">أول دخول لك؟ ادخل برمز يصلك برسالة، ثم عيّن كلمة مرورك.</span>
+              <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void requestCode({ reset: false })}>
+                إرسال رمز الدخول
+              </button>
+            </div>
           </form>
         ) : (
           <form
@@ -110,6 +166,7 @@ export function LoginPage({ notice }: { notice?: string | null }) {
               void verify();
             }}
           >
+            {info && <div className="alert alert-info">{info}</div>}
             <p style={{ margin: 0 }}>
               {sent?.channel === 'sms' ? 'أرسلنا رسالة نصية برمز من 6 أرقام إلى' : 'أرسلنا رمزاً من 6 أرقام إلى'}{' '}
               <Num>{formatPhone(sent?.phone)}</Num>

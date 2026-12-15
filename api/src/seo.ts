@@ -41,7 +41,7 @@ const DEFAULT_DESCRIPTION =
   'ستايلو — كل ستايل في مكان واحد. تسوّق الأزياء والأحذية والحقائب والإكسسوارات والجمال من متاجر ليبية في مكان واحد، بالدينار الليبي، مع توصيل مباشر في طرابلس والدفع عند الاستلام.';
 
 /** Pages that belong to one person: never indexed. */
-const PRIVATE = /^(cart|wishlist|account|login|profile|notifications|delete-account|onboarding|addresses(\/.*)?|orders(\/.*)?|driver|shared-cart\/.+)$/;
+const PRIVATE = /^(cart|wishlist|account|login|profile|notifications|delete-account|onboarding|addresses(\/.*)?|orders(\/.*)?|driver|staff-password|shared-cart\/.+)$/;
 
 export const DISALLOWED_PATHS = ['/admin/', '/v1/', '/cart', '/wishlist', '/account', '/login', '/orders', '/driver', '/addresses', '/profile', '/notifications', '/delete-account', '/shared-cart/'];
 

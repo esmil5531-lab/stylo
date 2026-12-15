@@ -188,8 +188,14 @@ export interface AuthConfig {
   customerAccessHours: number;
   /** Refresh token lifetime, renewed on every use: the code is asked once per device. */
   customerRefreshDays: number;
-  /** Back-office sessions: no refresh, sign in again after this. */
+  /** Back-office sessions: this long after their last use (30 days). */
   adminSessionHours: number;
+  /** The general manager signs in with a one-time code at least this often (password or not). */
+  generalManagerOtpDays: number;
+  /** Wrong staff passwords in a row before the account is locked for a while. */
+  passwordMaxAttempts: number;
+  /** First lock length; it doubles with every further series of wrong passwords (max 24 h). */
+  passwordLockMinutes: number;
   /** Guests (cart without an account) idle longer than this are deleted. */
   guestRetentionDays: number;
   /** Guest sessions created per IP address per hour. */
@@ -433,7 +439,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       otpResendSeconds: 30,
       customerAccessHours: 24,
       customerRefreshDays: 180,
-      adminSessionHours: 12,
+      adminSessionHours: 720,
+      generalManagerOtpDays: 30,
+      passwordMaxAttempts: 5,
+      passwordLockMinutes: 15,
       guestRetentionDays: 30,
       guestMaxPerIpHour: e.GUEST_MAX_PER_IP_HOUR ?? (production ? 60 : 1000),
     },

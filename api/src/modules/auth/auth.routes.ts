@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AppError, unauthorized } from '../../lib/errors.js';
 import { createRateLimiter, enforceLimit, optionalLimiter } from '../../lib/rate-limit.js';
 import { createGuest, refreshSession, requestOtp, revokeSession, verifyOtp } from './auth.service.js';
+import { passwordLogin, setPassword } from './password.service.js';
 
 const Phone = z.string().trim().min(9).max(20);
 
@@ -46,6 +47,39 @@ export async function authRoutes(app: FastifyInstance) {
     const ctx = app.ctx(req);
     // Signing in from a guest session (its bearer token): the guest's cart moves to the account.
     return verifyOtp(ctx, { ...body, userAgent: req.headers['user-agent'], guestUserId: ctx.guest ? ctx.userId : null });
+  });
+
+  /** «كلمة مرور الطاقم»: staff, store owners and drivers sign in without a code (customers: never). */
+  const passwordsPerIp = optionalLimiter(limits.enabled, limits.otpVerifyPerIpHour, 3_600_000);
+  app.post('/auth/password/login', async (req, reply) => {
+    enforceLimit(passwordsPerIp, req.ip, reply, 'password_ip_limit', 'محاولات كثيرة من هذا الاتصال، حاول بعد قليل');
+    const body = z
+      .object({
+        phone: Phone,
+        password: z.string().min(1).max(200),
+        app: z.enum(['customer', 'admin']).default('admin'),
+      })
+      .parse(req.body);
+    const ctx = app.ctx(req);
+    try {
+      return await passwordLogin(ctx, {
+        ...body,
+        userAgent: req.headers['user-agent'],
+        guestUserId: ctx.guest ? ctx.userId : null,
+      });
+    } catch (err) {
+      const retry = (err as AppError).details as { retryAfter?: number } | undefined;
+      if (err instanceof AppError && retry?.retryAfter) reply.header('retry-after', String(retry.retryAfter));
+      throw err;
+    }
+  });
+
+  /** Sets or changes the signed-in team member's password (signs out their other devices). */
+  app.put('/auth/password', async (req) => {
+    const body = z
+      .object({ password: z.string().max(200), currentPassword: z.string().max(200).optional() })
+      .parse(req.body);
+    return setPassword(app.ctx(req), body, bearerToken(req.headers.authorization));
   });
 
   /** New access + refresh pair from a refresh token (rotation). No code, no bearer needed. */

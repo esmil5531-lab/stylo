@@ -367,6 +367,8 @@ export interface Me {
   role: string;
   defaultAddress: Address | null;
   addressesCount: number;
+  /** Staff, store team or driver without a password yet («عيّن كلمة المرور»). */
+  passwordSetupRequired?: boolean;
 }
 
 export interface List<T> {

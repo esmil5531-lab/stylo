@@ -1,7 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { api, ApiError, errorMessage, startCustomerSession } from '@/api/client';
 import { Button } from '@/components/Button';
@@ -33,10 +34,18 @@ function prettyPhone(p: string) {
   return m ? `+218 ${m[1]} ${m[2]} ${m[3]}` : p;
 }
 
-/** Sign in with a Libyan mobile number + 6-digit code. New numbers add their name once. */
+type Session = { token: string; refreshToken?: string; expiresAt?: string; passwordSetupRequired?: boolean; user: { role: string } };
+
+/**
+ * Sign in with a Libyan mobile number + 6-digit code. New numbers add their name once.
+ * Staff, store teams and drivers can use «دخول الطاقم والمناديب بكلمة المرور» instead (no message);
+ * after their first code sign-in, or «نسيت كلمة المرور؟», they choose a password (/staff-password).
+ */
 export default function LoginScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
+  const [step, setStep] = useState<'phone' | 'password' | 'code'>('phone');
+  const [password, setPassword] = useState('');
+  const [reset, setReset] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -55,8 +64,43 @@ export default function LoginScreen() {
 
   const phone = libyanPhone(phoneInput);
 
-  const requestCode = async () => {
+  const goOn = (r: Session, forceReset = false) => {
+    // Drivers land on their own panel («لوحة المندوب»).
+    const home = r.user.role === 'driver' ? '/driver' : '/';
+    const target = next && next.startsWith('/') && next !== '/login' ? next : home;
+    if (r.passwordSetupRequired || forceReset) {
+      router.replace({ pathname: '/staff-password', params: { next: target, reset: forceReset ? '1' : undefined } });
+    } else {
+      router.replace(target as Href);
+    }
+  };
+
+  const passwordLogin = async () => {
     setTouched(true);
+    if (!phone || !password) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.post<Session>('/auth/password/login', { phone, password, app: 'customer' });
+      await startCustomerSession(r);
+      goOn(r);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'second_factor_required') {
+        setError(null);
+        setBusy(false);
+        await requestCode(false);
+        setError(e.message);
+        return;
+      }
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const requestCode = async (forReset?: boolean) => {
+    setTouched(true);
+    if (forReset !== undefined) setReset(forReset);
     if (!phone) return;
     setBusy(true);
     setError(null);
@@ -81,7 +125,7 @@ export default function LoginScreen() {
     try {
       // A guest's bearer token goes with this request: the server moves the guest cart and ♡ into
       // the account.
-      const r = await api.post<{ token: string; refreshToken?: string; expiresAt?: string; user: { role: string } }>(
+      const r = await api.post<Session>(
         '/auth/otp/verify',
         {
           phone: sent.phone,
@@ -91,9 +135,7 @@ export default function LoginScreen() {
         },
       );
       await startCustomerSession(r);
-      // Drivers land on their own panel («لوحة المندوب»).
-      const home = r.user.role === 'driver' ? '/driver' : '/';
-      router.replace((next && next.startsWith('/') && next !== '/login' ? next : home) as Href);
+      goOn(r, reset);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'name_required') {
         setNeedsName(true);
@@ -130,7 +172,7 @@ export default function LoginScreen() {
               <TextInput
                 value={phoneInput}
                 onChangeText={(t) => setPhoneInput(toWestern(t))}
-                onSubmitEditing={() => void requestCode()}
+                onSubmitEditing={() => void requestCode(false)}
                 placeholder="091 234 5678"
                 placeholderTextColor={colors.inkMuted}
                 keyboardType="phone-pad"
@@ -144,7 +186,60 @@ export default function LoginScreen() {
             <Text style={touched && !phone ? styles.error : styles.hint}>
               {touched && !phone ? ar.auth.phoneInvalid : ar.auth.phoneHint}
             </Text>
-            <Button title={ar.auth.sendCode} loading={busy} onPress={() => void requestCode()} />
+            <Button title={ar.auth.sendCode} loading={busy} onPress={() => void requestCode(false)} />
+            <Pressable
+              onPress={() => {
+                setError(null);
+                setTouched(false);
+                setStep('password');
+              }}
+              accessibilityRole="button"
+              style={styles.link}
+            >
+              <Ionicons name="key-outline" size={16} color={colors.primary} />
+              <Text style={styles.linkText}>{ar.auth.staffLink}</Text>
+            </Pressable>
+          </View>
+        ) : step === 'password' ? (
+          <View style={styles.form}>
+            <Text style={styles.staffTitle}>{ar.auth.staffTitle}</Text>
+            <Text style={styles.sub}>{ar.auth.staffSubtitle}</Text>
+            <Text style={styles.label}>{ar.auth.phone}</Text>
+            <View style={styles.phoneBox}>
+              <Text style={styles.prefix}>+218</Text>
+              <TextInput
+                value={phoneInput}
+                onChangeText={(t) => setPhoneInput(toWestern(t))}
+                placeholder="091 234 5678"
+                placeholderTextColor={colors.inkMuted}
+                keyboardType="phone-pad"
+                autoComplete="tel"
+                textContentType="telephoneNumber"
+                style={styles.phoneInput}
+                accessibilityLabel={ar.auth.phone}
+              />
+            </View>
+            {touched && !phone && <Text style={styles.error}>{ar.auth.phoneInvalid}</Text>}
+            <Text style={styles.label}>{ar.auth.password}</Text>
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={() => void passwordLogin()}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              textContentType="password"
+              style={[styles.input, styles.ltrInput]}
+              accessibilityLabel={ar.auth.password}
+            />
+            {touched && !password && <Text style={styles.error}>{ar.auth.passwordRequired}</Text>}
+            <Button title={ar.auth.passwordLogin} loading={busy} onPress={() => void passwordLogin()} />
+            <View style={styles.row}>
+              <Button title={ar.auth.forgotPassword} variant="outline" disabled={busy} onPress={() => void requestCode(true)} style={styles.small} />
+              <Button title={ar.auth.backToCode} variant="outline" onPress={() => setStep('phone')} style={styles.small} />
+            </View>
+            <Text style={styles.hint}>{ar.auth.firstTimeHint}</Text>
           </View>
         ) : (
           <View style={styles.form}>
@@ -283,6 +378,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.ink,
   },
+  ltrInput: { writingDirection: 'ltr' },
+  staffTitle: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 26, color: colors.ink },
+  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10 },
+  linkText: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 22, color: colors.primary, textDecorationLine: 'underline' },
   welcome: { fontFamily: fonts.bold, fontSize: 15, color: colors.primary, marginTop: spacing.sm },
   dev: { backgroundColor: colors.warningSoft, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.warning, borderRadius: radius.sm, padding: 10 },
   devText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.warning },

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -90,6 +90,18 @@ export default function DriverScreen() {
                 <Text style={styles.newBannerOkText}>{t.newAssignedOk}</Text>
               </Pressable>
             </View>
+          )}
+
+          {me.data?.passwordSetupRequired && (
+            <Pressable
+              onPress={() => router.push({ pathname: '/staff-password', params: { next: '/driver' } })}
+              accessibilityRole="button"
+              style={styles.pwBanner}
+            >
+              <Ionicons name="key-outline" size={18} color={colors.primary} />
+              <Text style={styles.pwBannerText}>{ar.auth.setupBanner}</Text>
+              <Text style={styles.pwBannerAction}>{ar.auth.setupBannerAction}</Text>
+            </Pressable>
           )}
 
           <QueryState query={home}>{(h) => <Summary home={h} />}</QueryState>
@@ -587,6 +599,18 @@ function Action({
 }
 
 const styles = StyleSheet.create({
+  pwBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+  },
+  pwBannerText: { flex: 1, fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 22, color: colors.ink },
+  pwBannerAction: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 22, color: colors.primary },
   screen: { flex: 1, backgroundColor: colors.surfaceMuted },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   notice: { padding: spacing.lg, fontFamily: fonts.semiBold, fontSize: 15, color: colors.inkSecondary },

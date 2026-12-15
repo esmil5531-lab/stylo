@@ -91,6 +91,7 @@ import {
   type StaffContext,
 } from './permissions.js';
 import { getServiceCities } from '../../lib/coverage.js';
+import { passwordState } from '../auth/password.service.js';
 import {
   createOffer,
   getDeliveryPricing,
@@ -318,6 +319,8 @@ export async function adminRoutes(app: FastifyInstance) {
       tasks: s.tasks,
       /** Cities Stylo delivers to now (stores elsewhere are hidden from customers). */
       serviceCities: await getServiceCities(app.db),
+      /** «كلمة مرور الطاقم»: false = the back office asks for one before anything else (0038). */
+      passwordSet: (await passwordState(app.db, s.userId))?.passwordSet ?? true,
       /** «سقف رسوم التوصيل» per served city (null = none), so the stores form can warn. */
       deliveryCaps: await listCityCaps(app.db),
     };

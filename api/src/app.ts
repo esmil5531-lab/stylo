@@ -132,7 +132,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   app.addHook('onRequest', async (req) => {
     const token = bearerToken(req.headers.authorization);
     if (token) {
-      const session = await resolveSession(pool, token, now());
+      const session = await resolveSession(pool, token, now(), config.auth.adminSessionHours);
       req.userId = session?.userId ?? null;
       req.userGuest = session?.guest ?? false;
       return;
