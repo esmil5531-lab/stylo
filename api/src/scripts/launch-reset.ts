@@ -22,6 +22,7 @@ function show(p: LaunchResetPlan) {
   console.log(`  orders ${p.orders} · returns ${p.returns} · payouts ${p.payouts} · custody settlements ${p.settlements}`);
   console.log(`  reviews ${p.reviews} · carts ${p.carts} · shared carts ${p.sharedCarts}`);
   console.log(`  customers ${p.customers} · guests ${p.guests} · sessions ${p.sessions} · message log ${p.messages}`);
+  console.log(`  visitor events ${p.visitorEvents} · visitor days ${p.visitorDays}`);
   console.log(
     `  demo stores ${p.demoStores} (${p.demoProducts} products) · demo banners ${p.demoBanners} · demo accounts ${p.demoPeople}` +
       `  ${opts.demoCatalog || opts.demoPeople ? '' : '(only with --demo-catalog / --demo-people)'}`,

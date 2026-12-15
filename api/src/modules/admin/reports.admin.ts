@@ -25,11 +25,11 @@ export interface ReportQuery {
   storeId?: string;
 }
 
-function libyaToday(now: Date): string {
+export function libyaToday(now: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now); // YYYY-MM-DD
 }
 
-function addDays(day: string, n: number): string {
+export function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);

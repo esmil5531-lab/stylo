@@ -29,6 +29,7 @@ import {
   confirmPayoutReceived,
 } from './payouts.admin.js';
 import { getReport } from './reports.admin.js';
+import { getStoreVisitorReport, getVisitorReport } from '../analytics/analytics.service.js';
 import {
   createCategory,
   deleteCategory,
@@ -775,6 +776,17 @@ export async function adminRoutes(app: FastifyInstance) {
     const staff = can(req, 'reports.view');
     const q = z.object({ from: Day.optional(), to: Day.optional(), storeId: Id.optional() }).parse(req.query);
     return getReport(app.ctx(req), staff, q);
+  });
+
+  // «الزوار والضغطات»: the full report (Stylo) and one store's numbers (its owner, or Stylo).
+  app.get('/analytics', async (req) => {
+    can(req, 'analytics.view');
+    const q = z.object({ from: Day.optional(), to: Day.optional() }).parse(req.query);
+    return getVisitorReport(app.ctx(req), q);
+  });
+  app.get('/analytics/store', async (req) => {
+    const q = z.object({ from: Day.optional(), to: Day.optional(), storeId: Id.optional() }).parse(req.query);
+    return getStoreVisitorReport(app.ctx(req), req.staff!, q);
   });
 
   // ------------------------------------------------------------ staff & roles

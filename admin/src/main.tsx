@@ -36,6 +36,7 @@ import { PayoutsPage } from './pages/Payouts';
 import { ProductFormPage } from './pages/ProductForm';
 import { ProductsPage } from './pages/Products';
 import { ReportsPage } from './pages/Reports';
+import { VisitorsPage } from './pages/Visitors';
 import { StaffPage } from './pages/Staff';
 import { StoresPage } from './pages/Stores';
 
@@ -64,6 +65,7 @@ createRoot(document.getElementById('root')!).render(
                 </Suspense>
               }
             />
+            <Route path="visitors" element={<VisitorsPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderPage />} />
             <Route path="catalog" element={<CatalogPage />} />

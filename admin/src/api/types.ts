@@ -35,7 +35,9 @@ export type Permission =
   | 'stores.bank'
   | 'operations.view'
   | 'launch.reset'
-  | 'delivery.pricing';
+  | 'delivery.pricing'
+  | 'analytics.view'
+  | 'analytics.store';
 
 export interface Me {
   id: string;
@@ -727,6 +729,8 @@ export interface LaunchResetPlan {
     guests: number;
     sessions: number;
     messages: number;
+    visitorEvents?: number;
+    visitorDays?: number;
     demoStores: number;
     demoProducts: number;
     demoBanners: number;
@@ -795,4 +799,63 @@ export interface MyDeliveryPricing {
     state: DeliveryOfferState;
     allStores: boolean;
   }[];
+}
+
+// ---------------------------------------------------------------- «الزوار والضغطات» (migration 0040)
+export interface VisitorDay {
+  day: string;
+  visitors: number;
+  newVisitors: number;
+  sessions: number;
+  pageViews: number;
+  webVisitors: number;
+  appVisitors: number;
+  signedInVisitors: number;
+  productViewers: number;
+  productViews: number;
+  storeViews: number;
+  bannerViews: number;
+  bannerClicks: number;
+  cartAdders: number;
+  addToCart: number;
+  checkoutStarters: number;
+  orders: number;
+  peakHour: number | null;
+}
+
+export interface VisitorReport {
+  range: { from: string; to: string; days: number };
+  retentionDays: number;
+  /** First day the lists cover (raw events are kept retentionDays); null = none. */
+  listsFrom: string | null;
+  summary: Omit<VisitorDay, 'day' | 'peakHour'> & {
+    returningVisitors: number;
+    uniqueVisitors: number | null;
+    pagesPerSession: number | null;
+    conversionRate: number | null;
+    bannerCtr: number | null;
+    peakHour: number | null;
+  };
+  funnel: { key: 'visited' | 'viewedProduct' | 'addedToCart' | 'startedCheckout' | 'ordered'; count: number; ofVisitors: number | null; ofPrevious: number | null }[];
+  daily: VisitorDay[];
+  hourly: number[];
+  topProducts: { id: string; name: string; storeName: string; imageUrl: string | null; views: number; viewers: number; addToCart: number; sold: number; addRate: number | null }[];
+  topStores: { id: string; name: string; visitors: number; storeViews: number; productViews: number; addToCart: number }[];
+  topLooks: { id: string; title: string; views: number; visitors: number }[];
+  topCategories: { slug: string; name: string; views: number }[];
+  topSearches: { query: string; times: number; visitors: number }[];
+  banners: { id: string; title: string; imageUrl: string | null; views: number; clicks: number; ctr: number | null }[];
+  screens: { screen: string; views: number }[];
+  sources: { source: string; visits: number }[];
+  platforms: { platform: 'web' | 'ios' | 'android'; visitors: number }[];
+}
+
+export interface StoreVisitorReport {
+  range: { from: string; to: string; days: number };
+  store: { id: string; name: string };
+  retentionDays: number;
+  listsFrom: string | null;
+  summary: { visitors: number; storeViews: number; productViews: number; addToCart: number; addRate: number | null };
+  daily: { day: string; visitors: number; storeViews: number; productViews: number; addToCart: number }[];
+  topProducts: { id: string; name: string; imageUrl: string | null; views: number; viewers: number; addToCart: number; sold: number }[];
 }

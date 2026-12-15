@@ -8,7 +8,7 @@ import {
 } from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { PlayfairDisplay_400Regular } from '@expo-google-fonts/playfair-display';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -16,6 +16,7 @@ import { AppState, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { ApiError } from '@/api/client';
 import { PromoSplash } from '@/components/home/PromoSplash';
 import { ensureRTL } from '@/i18n/rtl';
+import { trackPath } from '@/lib/analytics';
 import { loadOnboarding, useOnboardingSeen } from '@/lib/onboarding';
 import { markPromoShown, promoAlreadyShown } from '@/lib/promoSplash';
 import { registerForPush, usePushNavigation } from '@/lib/push';
@@ -91,9 +92,21 @@ export default function RootLayout() {
         stack
       )}
       <PromoGate onboarded={onboarded} />
+      <VisitTracker />
       <PushGate signedIn={session.signedIn} />
     </QueryClientProvider>
   );
+}
+
+/** «الزوار والضغطات»: one anonymous page view per screen opened (lib/analytics.ts). */
+function VisitTracker() {
+  const pathname = usePathname();
+  const params = useGlobalSearchParams<{ category?: string; q?: string }>();
+  const { category, q } = params;
+  useEffect(() => {
+    trackPath(pathname, { category, q });
+  }, [pathname, category, q]);
+  return null;
 }
 
 /**

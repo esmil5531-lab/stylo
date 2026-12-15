@@ -696,6 +696,9 @@ function LaunchResetCard() {
                   الزبائن: <Count value={p.customers} /> · الزوار: <Count value={p.guests} /> · التقييمات:{' '}
                   <Count value={p.reviews} /> · السلال: <Count value={p.carts} />
                 </li>
+                <li>
+                  إحصاءات الزوار التجريبية: <Count value={p.visitorEvents ?? 0} /> حدث · <Count value={p.visitorDays ?? 0} /> يوم
+                </li>
                 <li>تعود أرقام الطلبات من #100001، وتُصفَّر المبيعات والتقييمات وعُهد المناديب.</li>
                 <li>
                   اختياري: المتاجر التجريبية <Count value={p.demoStores} /> (<Count value={p.demoProducts} /> منتج) ·

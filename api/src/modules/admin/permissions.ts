@@ -36,6 +36,8 @@ export const PERMISSIONS = {
   'operations.view': 'إدارة العمليات: الخريطة والطلبات الحية والمناديب',
   'launch.reset': 'الاطلاع على أداة تصفير البيانات قبل الإطلاق (المدير العام)',
   'delivery.pricing': 'سقف رسوم التوصيل وعروض التوصيل',
+  'analytics.view': 'عرض تقارير الزوار والضغطات ومسار الطلب',
+  'analytics.store': 'أرقام زوار متجره (متجره فقط)',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -882,3 +882,17 @@ table.table { width: 100%; border-collapse: collapse; }
 .store-location-paste { display: flex; gap: 8px; flex-wrap: wrap; }
 .store-location-paste .input { flex: 1 1 200px; min-width: 0; }
 .store-location > .btn-sm { align-self: flex-start; }
+
+/* «الزوار والضغطات»: order funnel (one series, brand colour) */
+.funnel { display: grid; gap: 10px; }
+.grid-2.visitors-lists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 900px) { .grid-2.visitors-lists { grid-template-columns: 1fr; } }
+.funnel-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(0, 260px); align-items: center; gap: 12px; }
+.funnel-label { font-weight: 600; }
+.funnel-track { height: 14px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.funnel-track span { display: block; height: 100%; background: var(--primary); border-radius: 0 4px 4px 0; }
+[dir='rtl'] .funnel-track span { margin-inline-start: 0; border-radius: 4px 0 0 4px; }
+@media (max-width: 700px) {
+  .funnel-row { grid-template-columns: 1fr; gap: 4px; }
+}
+@media print { .funnel-track span { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

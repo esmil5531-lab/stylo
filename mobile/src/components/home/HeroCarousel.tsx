@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { mediaUrl } from '@/api/client';
 import type { Banner } from '@/api/types';
+import { track, trackBannerView } from '@/lib/analytics';
 import { directionalIcons } from '@/i18n/rtl';
 import { colors, fonts, radius, spacing } from '@/theme';
 
@@ -28,6 +29,10 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
   }, [banners.length, index]);
 
   const b = banners[index % Math.max(banners.length, 1)];
+  // «الزوار والضغطات»: each banner counted once when it is shown, and every tap.
+  useEffect(() => {
+    if (b) trackBannerView(b.id);
+  }, [b]);
   if (!b) return null;
   // Made with «مولّد البنرات»: the title and button are inside the picture — show it whole, nothing on top.
   const designed = !!(b.designed && b.imageUrl);
@@ -37,7 +42,10 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
       <Pressable
         // A designed banner keeps its own 2:1 shape so its title and button are never cut off.
         style={[styles.card, designed && styles.designedCard]}
-        onPress={() => b.link && router.push(b.link as Href)}
+        onPress={() => {
+          track({ kind: 'banner_click', bannerId: b.id });
+          if (b.link) router.push(b.link as Href);
+        }}
         accessibilityRole="link"
         accessibilityLabel={[b.title, b.subtitle].filter(Boolean).join('. ')}
       >

@@ -25,6 +25,8 @@ import type {
   CategoryInput,
   ProductStatus,
   Report,
+  StoreVisitorReport,
+  VisitorReport,
   AdminOrderDetail,
   AdminStore,
   Dashboard,
@@ -419,6 +421,22 @@ export const useReport = (f: { from?: string; to?: string; storeId?: string }) =
     queryKey: ['report', f],
     queryFn: () => get<Report>(`/admin/reports${qs(f)}`),
     placeholderData: (prev) => prev,
+  });
+
+// ---------------------------------------------------------------- «الزوار والضغطات»
+export const useVisitorReport = (f: { from: string; to: string }, enabled = true) =>
+  useQuery({
+    queryKey: ['visitors', f],
+    queryFn: () => get<VisitorReport>(`/admin/analytics${qs(f)}`),
+    placeholderData: (prev) => prev,
+    enabled,
+  });
+export const useStoreVisitorReport = (f: { from: string; to: string; storeId?: string }, enabled = true) =>
+  useQuery({
+    queryKey: ['store-visitors', f],
+    queryFn: () => get<StoreVisitorReport>(`/admin/analytics/store${qs(f)}`),
+    placeholderData: (prev) => prev,
+    enabled,
   });
 
 // ---------------------------------------------------------------- payouts (تسوية المستحقات)

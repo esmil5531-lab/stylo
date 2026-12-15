@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { track } from '@/lib/analytics';
 import { useSession } from '@/lib/session';
 
 import { api, ApiError, ensureSession, query } from './client';
@@ -188,7 +189,7 @@ export const useMe = () =>
 // ---------------------------------------------------------------- mutations
 // Cart mutations return the full cart, so we write it straight into the cache.
 
-function useCartMutation<V>(fn: (v: V) => Promise<Cart>) {
+function useCartMutation<V>(fn: (v: V) => Promise<Cart>, added?: (v: V, cart: Cart) => (string | undefined)[]) {
   const qc = useQueryClient();
   return useMutation({
     // No account needed: a guest session is created on first use.
@@ -196,14 +197,19 @@ function useCartMutation<V>(fn: (v: V) => Promise<Cart>) {
       await ensureSession();
       return fn(v);
     },
-    onSuccess: (cart) => qc.setQueryData(queryKeys.cart, cart),
+    onSuccess: (cart, v) => {
+      qc.setQueryData(queryKeys.cart, cart);
+      // «الزوار والضغطات»: which products were added (anonymous count, lib/analytics.ts).
+      for (const productId of new Set(added?.(v, cart) ?? [])) if (productId) track({ kind: 'add_to_cart', productId });
+    },
   });
 }
 
 /** `replaceCart: true` empties a cart from another store and starts a new one (after asking). */
 export const useAddToCart = () =>
-  useCartMutation((v: { variantId: string; quantity?: number; replaceCart?: boolean }) =>
-    api.post<Cart>('/cart/items', v),
+  useCartMutation(
+    (v: { variantId: string; quantity?: number; replaceCart?: boolean }) => api.post<Cart>('/cart/items', v),
+    (v, cart) => [cart.items.find((i) => i.variantId === v.variantId)?.productId],
   );
 
 export const useSetCartQuantity = () =>
@@ -221,6 +227,7 @@ export const useAddLookToCart = () =>
     api
       .post<{ cart: Cart }>(`/looks/${v.lookId}/add-to-cart`, { replaceCart: v.replaceCart ?? false })
       .then((r) => r.cart),
+    (_v, cart) => cart.items.map((i) => i.productId),
   );
 
 /** «كمّل اللوك»: one piece, the pieces picked, or the whole look — each with its size (one store). */
@@ -232,6 +239,7 @@ export const useAddPiecesToCart = () =>
         replaceCart: v.replaceCart ?? false,
       })
       .then((r) => r.cart),
+    (v, cart) => v.items.map((i) => i.productId).filter((id) => cart.items.some((c) => c.productId === id)),
   );
 
 export const useShareCart = () =>

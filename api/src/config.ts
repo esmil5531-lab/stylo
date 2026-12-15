@@ -139,6 +139,10 @@ const EnvSchema = z.object({
   REFUSAL_WARN_AT: z.coerce.number().int().min(1).max(20).default(2),
   /** Days the WhatsApp/SMS send log is kept (daily clean-up). */
   MESSAGE_LOG_DAYS: z.coerce.number().int().min(7).max(3650).default(180),
+  /** «الزوار والضغطات»: anonymous visit counting (default on, off in tests unless a test turns it on). */
+  ANALYTICS: bool,
+  /** Days the raw visit events are kept before only the daily summaries remain. */
+  ANALYTICS_RETENTION_DAYS: z.coerce.number().int().min(7).max(400).default(90),
   /** Extra request limits (see LimitsConfig). Default: on, except in tests. */
   RATE_LIMITS: bool,
   /** Requests per IP address per minute on /v1 (carrier NAT: many customers share one IP). */
@@ -291,6 +295,8 @@ export interface Config {
   limits: LimitsConfig;
   orderAlerts: OrderAlertsConfig;
   maintenance: { messageLogDays: number };
+  /** «الزوار والضغطات» (modules/analytics). */
+  analytics: { enabled: boolean; retentionDays: number };
   returns: { windowDays: number; refusalWarnAt: number };
   seo: SeoConfig;
   push: PushConfig;
@@ -323,6 +329,8 @@ export interface LimitsConfig {
   uploadsPerUserHour: number;
   /** «الصق رابط الموقع»: Google Maps links read per account per hour. */
   mapsLinksPerUserHour: number;
+  /** Visit-event batches (POST /v1/events) per IP per minute. */
+  eventsPerIpMinute: number;
 }
 
 /** «تنبيهات الطلبات»: when an unconfirmed order counts as late, and the optional auto-cancel. */
@@ -480,6 +488,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           : undefined,
     },
     maintenance: { messageLogDays: e.MESSAGE_LOG_DAYS },
+    analytics: { enabled: e.ANALYTICS ?? e.NODE_ENV !== 'test', retentionDays: e.ANALYTICS_RETENTION_DAYS },
     returns: { windowDays: e.RETURN_WINDOW_DAYS, refusalWarnAt: e.REFUSAL_WARN_AT },
     orderAlerts: {
       pendingAlertMinutes: e.PENDING_ALERT_MINUTES,
@@ -498,6 +507,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       reviewsPerUserHour: 30,
       uploadsPerUserHour: 300,
       mapsLinksPerUserHour: 60,
+      eventsPerIpMinute: 300,
     },
     seo: {
       siteUrl: e.PUBLIC_SITE_URL?.replace(/\/$/, ''),

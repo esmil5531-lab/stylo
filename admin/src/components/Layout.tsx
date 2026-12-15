@@ -19,6 +19,8 @@ const NAV: {
   label: string;
   icon: Parameters<typeof Icon>[0]['name'];
   permission: Permission;
+  /** Also shown with this permission instead (e.g. a store owner's own numbers). */
+  orPermission?: Permission;
   /** Only for staff tied to one store (e.g. «إعدادات متجري»). */
   storeOnly?: boolean;
   /** Only for staff given this task in «الموظفون والصلاحيات» (focused task screen). */
@@ -35,6 +37,7 @@ const NAV: {
   { to: '/delivery-pricing', label: 'التوصيل والعروض', icon: 'drivers', permission: 'delivery.pricing' },
   { to: '/reviews', label: 'التقييمات', icon: 'star', permission: 'reviews.manage' },
   { to: '/reports', label: 'التقارير والأرباح', icon: 'reports', permission: 'reports.view' },
+  { to: '/visitors', label: 'الزوار والضغطات', icon: 'reports', permission: 'analytics.view', orPermission: 'analytics.store' },
   { to: '/payouts', label: 'مستحقات المتاجر', icon: 'payouts', permission: 'payouts.read' },
   { to: '/custody', label: 'عُهدة المناديب', icon: 'custody', permission: 'custody.read' },
   { to: '/my-store', label: 'إعدادات متجري', icon: 'settings', permission: 'store.profile', storeOnly: true },
@@ -284,7 +287,7 @@ function Who({ me }: { me: Me }) {
 
 function navAllowed(me: Me, n: (typeof NAV)[number]): boolean {
   return (
-    me.permissions.includes(n.permission) &&
+    (me.permissions.includes(n.permission) || (!!n.orPermission && me.permissions.includes(n.orPermission))) &&
     (!n.storeOnly || !!me.store) &&
     (!n.task || (me.tasks ?? []).includes(n.task))
   );

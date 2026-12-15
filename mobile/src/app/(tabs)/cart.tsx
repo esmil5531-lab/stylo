@@ -15,6 +15,7 @@ import { addressLine } from '@/components/address/AddressCard';
 import { DirectDeliveryCard } from '@/components/DirectDeliveryCard';
 import { EmptyState, QueryState } from '@/components/QueryState';
 import { ar } from '@/i18n/ar';
+import { track } from '@/lib/analytics';
 import { deliveryModeLabel, formatPrice } from '@/lib/format';
 import { colors, fonts, radius, spacing } from '@/theme';
 
@@ -229,6 +230,7 @@ function CartContent({
           loading={checkout.isPending}
           disabled={cart.hasIssues || !!cart.coverage || (signedIn && !address)}
           onPress={() => {
+            track({ kind: 'checkout_start' });
             if (!signedIn) return signIn();
             if (address) {
               // The total she saw: the server refuses if a price changed meanwhile (price_changed).

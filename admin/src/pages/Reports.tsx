@@ -10,9 +10,9 @@ import { Async, PageHead } from '@/components/ui';
 import { formatLYD } from '@/lib/format';
 import { formatBps, formatInt } from '@/lib/numbers';
 
-type Preset = 'today' | 'week' | '7' | '30' | 'month' | '90' | 'custom';
+export type Preset = 'today' | 'week' | '7' | '30' | 'month' | '90' | 'custom';
 
-const PRESETS: { key: Preset; label: string }[] = [
+export const PRESETS: { key: Preset; label: string }[] = [
   { key: 'today', label: 'اليوم' },
   { key: 'week', label: 'هذا الأسبوع' },
   { key: '7', label: 'آخر 7 أيام' },
@@ -23,15 +23,15 @@ const PRESETS: { key: Preset; label: string }[] = [
 ];
 
 /** Today in Libya as YYYY-MM-DD. */
-function libyaToday(): string {
+export function libyaToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli' }).format(new Date());
 }
-function shift(day: string, n: number): string {
+export function shift(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
-function rangeFor(p: Preset, custom: { from: string; to: string }) {
+export function rangeFor(p: Preset, custom: { from: string; to: string }) {
   const today = libyaToday();
   if (p === 'custom') return custom;
   if (p === 'today') return { from: today, to: today };
@@ -545,7 +545,7 @@ function share(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 10_000) : 0;
 }
 
-function Kpi({
+export function Kpi({
   label,
   value,
   hint,
@@ -573,14 +573,14 @@ const W = 820;
 const H = 240;
 const PAD = { top: 12, right: 8, bottom: 26, left: 64 };
 
-function niceMax(v: number): number {
+export function niceMax(v: number): number {
   if (v <= 0) return 1000;
   const p = 10 ** Math.floor(Math.log10(v));
   const n = v / p;
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 }
 
-function shortDay(day: string): string {
+export function shortDay(day: string): string {
   const [, m, d] = day.split('-');
   return `${Number(d)}/${Number(m)}`;
 }
@@ -660,7 +660,7 @@ function DailyChart({ daily, finance }: { daily: Report['daily']; finance: boole
 }
 
 /** Bar with rounded top corners and a square base on the axis. */
-function roundedTop(x: number, y: number, w: number, h: number, r: number): string {
+export function roundedTop(x: number, y: number, w: number, h: number, r: number): string {
   const rr = Math.min(r, h);
   return `M${x},${y + h} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h} Z`;
 }
@@ -795,7 +795,7 @@ function TotalsFoot({ rows, finance, extra }: { rows: PeriodRow[]; finance: bool
 }
 
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-function weekday(day: string): string {
+export function weekday(day: string): string {
   return WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]!;
 }
 

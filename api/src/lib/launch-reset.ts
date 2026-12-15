@@ -9,7 +9,8 @@ import type { Queryable } from '../db.js';
  *
  * Always (activity): orders and everything hanging off them (items, history, returns, payouts,
  * custody settlements), reviews, carts, shared carts, ♡, sign-in codes, sessions, message log,
- * customers and guests (their addresses go with them). Order / payout / settlement / return numbers
+ * customers and guests (their addresses go with them), visitor statistics of the test period
+ * (events, devices, daily summaries). Order / payout / settlement / return numbers
  * start again (100001, 1, 7001, 9001); products' sold count and ratings and stores' ratings go back to
  * zero; drivers go offline with no position.
  * Optional:
@@ -42,6 +43,9 @@ export interface LaunchResetPlan {
   guests: number;
   sessions: number;
   messages: number;
+  /** «الزوار والضغطات» of the test period: raw events + summed days. */
+  visitorEvents: number;
+  visitorDays: number;
   demoStores: number;
   demoProducts: number;
   demoBanners: number;
@@ -64,6 +68,8 @@ export async function planLaunchReset(db: Queryable): Promise<LaunchResetPlan> {
        (SELECT count(*) FROM users WHERE role = 'guest')::int AS guests,
        (SELECT count(*) FROM sessions)::int AS sessions,
        (SELECT count(*) FROM message_log)::int AS messages,
+       (SELECT count(*) FROM analytics_events)::int AS visitor_events,
+       (SELECT count(*) FROM analytics_daily)::int AS visitor_days,
        (SELECT count(*) FROM stores WHERE ${DEMO_STORES})::int AS demo_stores,
        (SELECT count(*) FROM products p JOIN stores s ON s.id = p.store_id WHERE s.${DEMO_STORES})::int AS demo_products,
        (SELECT count(*) FROM banners WHERE created_by IS NULL)::int AS demo_banners,
@@ -85,6 +91,8 @@ export async function planLaunchReset(db: Queryable): Promise<LaunchResetPlan> {
     guests: r.guests,
     sessions: r.sessions,
     messages: r.messages,
+    visitorEvents: r.visitor_events,
+    visitorDays: r.visitor_days,
     demoStores: r.demo_stores,
     demoProducts: r.demo_products,
     demoBanners: r.demo_banners,
@@ -122,6 +130,10 @@ export async function runLaunchReset(
     await client.query(`DELETE FROM otp_codes`);
     await client.query(`DELETE FROM sessions`);
     await client.query(`DELETE FROM message_log`);
+    await client.query(`DELETE FROM analytics_events`);
+    await client.query(`DELETE FROM analytics_visitors`);
+    await client.query(`DELETE FROM analytics_store_daily`);
+    await client.query(`DELETE FROM analytics_daily`);
     await client.query(`DELETE FROM users WHERE role IN ('customer', 'guest')`);
     await client.query(`UPDATE products SET sold_count = 0, rating_avg = 0, rating_count = 0`);
     await client.query(`UPDATE stores SET rating_avg = 0, rating_count = 0`);
