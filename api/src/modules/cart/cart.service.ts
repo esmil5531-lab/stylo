@@ -25,7 +25,7 @@ const LINE_SELECT = `
          p.id AS product_id, p.name_ar, p.status AS product_status,
          COALESCE(pc.slug, c.slug) AS category_slug, COALESCE(c.icon, pc.icon) AS category_icon,
          (SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order LIMIT 1) AS image_url,
-         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.brand_color,
+         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.logo_url, s.brand_color,
          s.city AS store_city, s.prep_hours, s.delivery_fee, s.status AS store_status,
          (${storeServed()}) AS store_served`;
 
@@ -62,6 +62,8 @@ export interface CartStore {
   slug: string;
   name: string;
   logoText: string;
+  /** «شعار المتجر» (320 px), shown whole; null = the written name. */
+  logoUrl: string | null;
   brandColor: string | null;
   city: string;
 }
@@ -163,6 +165,7 @@ export function buildCartView(rows: LineRow[], area: DeliveryArea, ctx: Ctx, pri
       slug: first.store_slug,
       name: first.store_name,
       logoText: first.logo_text ?? first.store_name,
+      logoUrl: mediaVariant((first.logo_url ?? null) as string | null, 320),
       brandColor: first.brand_color,
       city: first.store_city,
     },

@@ -34,7 +34,7 @@ export function CartGroupCard({
         style={styles.head}
         onPress={() => router.push({ pathname: '/store/[slug]', params: { slug: store.slug } })}
       >
-        <StoreAvatar logoText={store.logoText} brandColor={store.brandColor} size={40} />
+        <StoreAvatar logoUrl={store.logoUrl} logoText={store.logoText} brandColor={store.brandColor} size={40} />
         <View style={{ flex: 1 }}>
           <Text style={styles.storeName}>{ar.cart.orderFrom(store.name)}</Text>
           <Text style={styles.storeMeta}>

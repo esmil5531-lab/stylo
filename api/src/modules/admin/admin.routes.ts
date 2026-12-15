@@ -129,10 +129,14 @@ const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 // Update schemas must NOT carry defaults: zod's .partial() still applies them, which would
 // silently reset fields the client did not send. Defaults live only on the create schemas.
+/** «شعار المتجر»: an uploaded logo (/uploads/…webp) or an http(s) link; null = the written name. */
+const LogoUrl = z.string().trim().max(500).refine(isMediaUrl, 'رابط الشعار غير صالح');
+
 const StoreFields = z.object({
   nameAr: Name,
   nameEn: z.string().trim().max(80).nullish(),
   logoText: z.string().trim().max(12).nullish(),
+  logoUrl: LogoUrl.nullish(),
   city: City,
   district: z.string().trim().max(60).nullish(),
   addressLine: z.string().trim().max(160).nullish(),
@@ -156,6 +160,7 @@ const StoreProfile = StoreFields.pick({
   nameAr: true,
   nameEn: true,
   logoText: true,
+  logoUrl: true,
   district: true,
   addressLine: true,
   phone: true,
@@ -195,6 +200,7 @@ const BannerFields = z.object({
   subtitle: z.string().trim().max(90).nullish(),
   cta: z.string().trim().max(24).nullish(),
   imageUrl: MediaUrl.nullish().or(z.literal('')),
+  designed: z.boolean(),
   link: z
     .string()
     .trim()
@@ -205,7 +211,7 @@ const BannerFields = z.object({
   startsAt: IsoDate.nullish(),
   endsAt: IsoDate.nullish(),
 });
-const BannerCreate = BannerFields.extend({ isActive: z.boolean().default(true) });
+const BannerCreate = BannerFields.extend({ isActive: z.boolean().default(true), designed: z.boolean().default(false) });
 const BannerUpdate = BannerFields.partial();
 
 const LookFields = z.object({
@@ -482,11 +488,14 @@ export async function adminRoutes(app: FastifyInstance) {
     banner: 'banners.manage',
     look: 'looks.manage',
     category: 'categories.manage',
+    logo: 'stores.write', // or a store's own team with store.profile (below)
   };
   const uploads = optionalLimiter(app.config.limits.enabled, app.config.limits.uploadsPerUserHour, 3_600_000);
   app.post('/uploads', async (req, reply) => {
-    const { purpose } = z.object({ purpose: z.enum(['product', 'banner', 'look', 'category']) }).parse(req.query);
-    const staff = can(req, UPLOAD_PERMISSION[purpose]);
+    const { purpose } = z.object({ purpose: z.enum(['product', 'banner', 'look', 'category', 'logo']) }).parse(req.query);
+    // «شعار المتجر»: Stylo staff who edit stores, or a store's own team for its logo.
+    const own = req.staff?.storeId && req.staff.permissions.has('store.profile');
+    const staff = purpose === 'logo' && own ? req.staff! : can(req, UPLOAD_PERMISSION[purpose]);
     enforceLimit(uploads, staff.userId, reply, 'upload_limit', 'صور كثيرة خلال ساعة، حاول بعد قليل');
     if (!Buffer.isBuffer(req.body)) {
       throw badRequest('image_required', 'أرسل الصورة نفسها (JPG أو PNG أو WebP)');

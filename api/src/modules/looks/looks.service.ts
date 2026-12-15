@@ -15,7 +15,7 @@ export interface Look {
   /** From its pieces: نسائي / رجالي / أطفال / للجميع (migration 0024). */
   audience: Audience;
   audienceLabel: string;
-  store: { id: string; slug: string; name: string; logoText: string; brandColor: string | null };
+  store: { id: string; slug: string; name: string; logoText: string; logoUrl: string | null; brandColor: string | null };
   /** Only the pieces on sale that fit the look's audience, each with its sizes in stock. */
   items: LookPiece[];
   /** Sum of item prices (dirhams). */
@@ -24,7 +24,7 @@ export interface Look {
 
 const LOOK_SELECT = `
   SELECT l.id, l.slug, l.title_ar, l.subtitle_ar, l.cover_url, la.audience,
-         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.brand_color,
+         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.logo_url, s.brand_color,
          array_agg(li.product_id ORDER BY li.position) AS product_ids
     FROM looks l
     CROSS JOIN LATERAL (SELECT ${LOOK_AUDIENCE_SQL} AS audience) la
@@ -52,6 +52,7 @@ async function toLook(ctx: Ctx, r: any, area: DeliveryArea): Promise<Look> {
       slug: r.store_slug,
       name: r.store_name,
       logoText: r.logo_text ?? r.store_name,
+      logoUrl: mediaVariant(r.logo_url ?? null, 320),
       brandColor: r.brand_color,
     },
     items,

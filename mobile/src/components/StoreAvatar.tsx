@@ -1,5 +1,6 @@
 import { mediaUrl } from '@/api/client';
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { darken, lighten } from '@/lib/color';
@@ -10,10 +11,16 @@ function wordSize(text: string, size: number): number {
   return Math.min(size * 0.22, (size * 0.72) / (text.length * 0.9));
 }
 
+/** The largest square inside the circle (√½ ≈ 0.707), so a square or wide logo is never cut by the edge. */
+const INNER = 0.7;
+
 /** Below this size a full wordmark is unreadable, so show its first letter as a monogram. */
 const MONOGRAM_BELOW = 52;
 
-/** Round store logo; stores without an uploaded logo get their serif wordmark (LUNA, NOVA…). */
+/**
+ * Round store badge: the uploaded logo shown whole on white (never cropped or stretched; a broken
+ * link falls back to the name), else the serif wordmark (LUNA, NOVA…).
+ */
 export function StoreAvatar({
   logoUrl,
   logoText,
@@ -26,15 +33,25 @@ export function StoreAvatar({
   size?: number;
 }) {
   const tone = brandColor ?? colors.primary;
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const resolved = logoUrl ? mediaUrl(logoUrl) : null;
+  const uri = resolved && resolved !== failedUri ? resolved : null;
   return (
     <View
       style={[
         styles.circle,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: lighten(tone, 0.82) },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: uri ? colors.white : lighten(tone, 0.82) },
       ]}
     >
-      {logoUrl ? (
-        <Image source={{ uri: mediaUrl(logoUrl) ?? undefined }} style={{ width: size, height: size }} contentFit="cover" />
+      {uri ? (
+        // «شعار المتجر»: always whole — fitted inside the circle's inner square on white, never cropped.
+        <Image
+          source={{ uri }}
+          style={{ width: size * INNER, height: size * INNER }}
+          contentFit="contain"
+          onError={() => setFailedUri(uri)}
+          accessibilityIgnoresInvertColors
+        />
       ) : (
         <Text
           style={[

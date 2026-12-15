@@ -29,16 +29,21 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
 
   const b = banners[index % Math.max(banners.length, 1)];
   if (!b) return null;
+  // Made with «مولّد البنرات»: the title and button are inside the picture — show it whole, nothing on top.
+  const designed = !!(b.designed && b.imageUrl);
 
   return (
     <View>
       <Pressable
-        style={styles.card}
+        // A designed banner keeps its own 2:1 shape so its title and button are never cut off.
+        style={[styles.card, designed && styles.designedCard]}
         onPress={() => b.link && router.push(b.link as Href)}
         accessibilityRole="link"
         accessibilityLabel={[b.title, b.subtitle].filter(Boolean).join('. ')}
       >
-        {b.imageUrl ? (
+        {designed ? (
+          <Image source={{ uri: mediaUrl(b.imageUrl) ?? undefined }} style={StyleSheet.absoluteFill} contentFit="contain" />
+        ) : b.imageUrl ? (
           <>
             <Image source={{ uri: mediaUrl(b.imageUrl) ?? undefined }} style={StyleSheet.absoluteFill} contentFit="cover" />
             <View style={[StyleSheet.absoluteFill, styles.veil]} />
@@ -49,7 +54,8 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
             <Image source={MARK} style={styles.mark} contentFit="contain" />
           </>
         )}
-        <View style={styles.text}>
+        {!designed && (
+          <View style={styles.text}>
           <Text style={styles.title} numberOfLines={2}>
             {b.title}
           </Text>
@@ -64,7 +70,8 @@ export function HeroCarousel({ banners }: { banners: Banner[] }) {
               <Ionicons name={directionalIcons.forward} size={14} color={colors.primary} />
             </View>
           )}
-        </View>
+          </View>
+        )}
       </Pressable>
       {banners.length > 1 && (
         <View style={styles.dots}>
@@ -92,6 +99,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'center',
   },
+  /** «مولّد البنرات» designs are 1600×800: same shape here, so nothing is cropped. */
+  designedCard: { height: undefined, aspectRatio: 2, backgroundColor: colors.surface },
   veil: { backgroundColor: colors.overlay },
   mark: { position: 'absolute', width: 120, height: 120, end: -14, bottom: -10, opacity: 0.55 },
   text: { width: '68%', paddingHorizontal: spacing.lg, gap: 6 },

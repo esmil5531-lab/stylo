@@ -54,7 +54,7 @@ export function qs(params: Record<string, string | number | undefined>): string 
   return p.length ? `?${p.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')}` : '';
 }
 
-export type UploadPurpose = 'product' | 'banner' | 'look' | 'category';
+export type UploadPurpose = 'product' | 'banner' | 'look' | 'category' | 'logo';
 export interface UploadedImage {
   id: string;
   url: string;
@@ -73,7 +73,7 @@ const UPLOAD_SHRINK_ABOVE = 2.5 * 1_048_576;
  * (Vercel). The server still resizes to 320/800/1600. Anything the browser cannot draw (HEIC on
  * some browsers) is sent unchanged.
  */
-export async function shrinkPhoto(file: File): Promise<Blob> {
+export async function shrinkPhoto(file: File, keepTransparency = false): Promise<Blob> {
   if (typeof createImageBitmap !== 'function' || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -87,11 +87,17 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
     canvas.height = Math.round(bitmap.height * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return file;
-    ctx.fillStyle = '#ffffff'; // transparent PNGs become JPEG
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // A logo keeps its transparency (WebP with alpha); photos become JPEG on white.
+    if (!keepTransparency) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.9));
+    const blob = await new Promise<Blob | null>((ok) =>
+      keepTransparency ? canvas.toBlob(ok, 'image/webp', 0.95) : canvas.toBlob(ok, 'image/jpeg', 0.9),
+    );
+    if (keepTransparency && blob && blob.type !== 'image/webp') return file; // no WebP encoder: send as is
     return blob && blob.size < file.size ? blob : file;
   } catch {
     return file;
@@ -99,8 +105,8 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
 }
 
 /** Sends one photo (raw body, its own content type); the API checks, resizes and stores it. */
-export async function uploadImage(file: File, purpose: UploadPurpose): Promise<UploadedImage> {
-  const body = await shrinkPhoto(file);
+export async function uploadImage(file: Blob, purpose: UploadPurpose): Promise<UploadedImage> {
+  const body = file instanceof File ? await shrinkPhoto(file, purpose === 'logo') : file;
   const headers: Record<string, string> = { accept: 'application/json', 'content-type': body.type || 'application/octet-stream' };
   const token = getToken();
   if (token) headers.authorization = `Bearer ${token}`;

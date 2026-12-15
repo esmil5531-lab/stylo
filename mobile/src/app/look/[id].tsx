@@ -35,7 +35,7 @@ export default function LookScreen() {
                   style={styles.storeRow}
                   onPress={() => router.push({ pathname: '/store/[slug]', params: { slug: l.store.slug } })}
                 >
-                  <StoreAvatar logoText={l.store.logoText} brandColor={l.store.brandColor} size={32} />
+                  <StoreAvatar logoUrl={l.store.logoUrl} logoText={l.store.logoText} brandColor={l.store.brandColor} size={32} />
                   <Text style={styles.storeName}>{l.store.name}</Text>
                   <View style={styles.audience}>
                     <Text style={styles.audienceText}>{ar.look.audience[l.audience]}</Text>

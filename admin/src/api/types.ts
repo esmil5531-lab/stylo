@@ -73,6 +73,8 @@ export interface AdminStore {
   nameAr: string;
   nameEn: string | null;
   logoText: string | null;
+  /** «شعار المتجر» (largest size); null = the written name. */
+  logoUrl?: string | null;
   brandColor: string | null;
   city: string;
   /** false = outside the delivery area: hidden from customers. */
@@ -565,6 +567,8 @@ export interface Banner {
   subtitle: string | null;
   cta: string | null;
   imageUrl: string | null;
+  /** Made with «مولّد البنرات»: the text is inside the picture, the app shows it whole (2:1). */
+  designed?: boolean;
   /** In-app route, e.g. /products?feed=offers, /store/laura, /look/…, /product/<id>. */
   link: string | null;
   sortOrder: number;
@@ -583,6 +587,7 @@ export interface BannerInput {
   subtitle?: string | null;
   cta?: string | null;
   imageUrl?: string | null;
+  designed?: boolean;
   link?: string | null;
   isActive?: boolean;
   startsAt?: string | null;

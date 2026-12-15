@@ -147,7 +147,7 @@ const ORDER_LIST_SELECT = `
          o.shipping_fee, o.discount, o.total, o.delivery_mode, o.estimated_delivery_at, o.placed_at,
          o.tracking_number, o.cancel_reason, o.shipping_address,
          o.driver_id, du.full_name AS driver_name, du.phone AS driver_phone,
-         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.brand_color,
+         s.id AS store_id, s.slug AS store_slug, s.name_ar AS store_name, s.logo_text, s.logo_url, s.brand_color,
          s.city AS store_city, s.district AS store_district, s.lat AS store_lat, s.lng AS store_lng,
          (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items oi WHERE oi.order_id = o.id) AS items_count,
          ${orderThumbsSql(4)} AS thumbs
@@ -191,6 +191,7 @@ function mapOrder(r: any) {
       slug: r.store_slug as string,
       name: r.store_name as string,
       logoText: (r.logo_text ?? r.store_name) as string,
+      logoUrl: mediaVariant((r.logo_url ?? null) as string | null, 320),
       brandColor: r.brand_color as string | null,
     },
   };

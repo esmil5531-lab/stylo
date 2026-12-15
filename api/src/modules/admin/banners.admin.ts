@@ -22,6 +22,8 @@ export interface BannerInput {
   subtitle?: string | null;
   cta?: string | null;
   imageUrl?: string | null;
+  /** Made with «مولّد البنرات»: the text is inside the picture, the app shows it whole. */
+  designed?: boolean;
   link?: string | null;
   isActive?: boolean;
   startsAt?: string | null;
@@ -29,7 +31,7 @@ export interface BannerInput {
 }
 
 const SELECT = `
-  SELECT b.id, b.title_ar, b.subtitle_ar, b.cta_ar, b.image_url, b.link, b.sort_order, b.is_active,
+  SELECT b.id, b.title_ar, b.subtitle_ar, b.cta_ar, b.image_url, b.designed, b.link, b.sort_order, b.is_active,
          b.starts_at, b.ends_at, b.created_at, b.updated_at, u.full_name AS created_by
     FROM banners b LEFT JOIN users u ON u.id = b.created_by`;
 
@@ -48,6 +50,7 @@ function map(r: any, now: Date) {
     subtitle: r.subtitle_ar as string | null,
     cta: r.cta_ar as string | null,
     imageUrl: r.image_url as string | null,
+    designed: r.designed as boolean,
     link: r.link as string | null,
     sortOrder: r.sort_order as number,
     isActive: r.is_active as boolean,
@@ -82,12 +85,20 @@ function check(input: Partial<BannerInput>) {
   }
 }
 
+/** A designed banner IS its picture: without one there would be nothing to show. */
+function checkDesign(input: Pick<Partial<BannerInput>, 'designed' | 'imageUrl'>) {
+  if (input.designed && !input.imageUrl?.trim()) {
+    throw badRequest('design_needs_image', 'البنر المصمَّم يحتاج صورة التصميم');
+  }
+}
+
 export async function createBanner(ctx: Ctx, staff: StaffContext, input: BannerInput) {
   check(input);
+  checkDesign(input);
   const { rows } = await ctx.db.query(
     `INSERT INTO banners (title_ar, subtitle_ar, cta_ar, image_url, link, is_active, starts_at, ends_at, created_by,
-                          sort_order)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(max(sort_order), 0) + 1 FROM banners))
+                          sort_order, designed)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(max(sort_order), 0) + 1 FROM banners), $10)
      RETURNING id`,
     [
       input.title.trim(),
@@ -99,6 +110,7 @@ export async function createBanner(ctx: Ctx, staff: StaffContext, input: BannerI
       input.startsAt || null,
       input.endsAt || null,
       staff.userId,
+      input.designed ?? false,
     ],
   );
   return find(ctx.db, rows[0].id, ctx.now);
@@ -108,6 +120,10 @@ export async function updateBanner(ctx: Ctx, id: string, input: Partial<BannerIn
   check(input);
   await inTransaction(ctx.db, async (db) => {
     const current = await find(db, id, ctx.now);
+    checkDesign({
+      designed: input.designed ?? current.designed,
+      imageUrl: input.imageUrl !== undefined ? input.imageUrl : current.imageUrl,
+    });
     const starts = input.startsAt !== undefined ? input.startsAt : current.startsAt;
     const ends = input.endsAt !== undefined ? input.endsAt : current.endsAt;
     if (starts && ends && Date.parse(ends) <= Date.parse(starts)) {
@@ -120,6 +136,7 @@ export async function updateBanner(ctx: Ctx, id: string, input: Partial<BannerIn
     if (input.subtitle !== undefined) set('subtitle_ar', input.subtitle?.trim() || null);
     if (input.cta !== undefined) set('cta_ar', input.cta?.trim() || null);
     if (input.imageUrl !== undefined) set('image_url', input.imageUrl?.trim() || null);
+    if (input.designed !== undefined) set('designed', input.designed);
     if (input.link !== undefined) set('link', input.link || null);
     if (input.isActive !== undefined) set('is_active', input.isActive);
     if (input.startsAt !== undefined) set('starts_at', input.startsAt || null);

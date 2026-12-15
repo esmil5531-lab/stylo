@@ -12,6 +12,7 @@ import {
 } from '@/api/hooks';
 import type { Banner, BannerState } from '@/api/types';
 import { Async, Badge, Empty, ErrorAlert, Field, Icon, Modal, PageHead } from '@/components/ui';
+import { BannerStudio, type BannerDraft } from '@/components/BannerStudio';
 import { ImageUpload } from '@/components/ImageUpload';
 import { isImageUrl, mediaVariant } from '@/lib/media';
 import { formatDateTime } from '@/lib/format';
@@ -35,6 +36,8 @@ export function BannersPage() {
   const save = useSaveBanner();
   const reorder = useReorderBanners();
   const [editing, setEditing] = useState<Banner | 'new' | null>(null);
+  const [studio, setStudio] = useState(false);
+  const [draft, setDraft] = useState<BannerDraft | null>(null);
 
   const move = (list: Banner[], i: number, d: number) => {
     const ids = list.map((b) => b.id);
@@ -49,10 +52,15 @@ export function BannersPage() {
         title="بنرات الرئيسية"
         subtitle={`الشريط أعلى الصفحة الرئيسية في التطبيق. يظهر أول ${MAX_ON_HOME} بنرات معروضة بالترتيب، ويمكن جدولة البنر لفترة محددة.`}
         actions={
-          <button className="btn btn-primary" onClick={() => setEditing('new')}>
-            <Icon name="plus" />
-            إضافة بنر
-          </button>
+          <>
+            <button className="btn btn-outline" onClick={() => setStudio(true)}>
+              تصميم بنر من قالب
+            </button>
+            <button className="btn btn-primary" onClick={() => setEditing('new')}>
+              <Icon name="plus" />
+              إضافة بنر
+            </button>
+          </>
         }
       />
       <ErrorAlert error={save.error ?? reorder.error} />
@@ -107,14 +115,41 @@ export function BannersPage() {
           )
         }
       </Async>
-      {editing && <BannerForm banner={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <BannerForm
+          banner={editing === 'new' ? null : editing}
+          draft={editing === 'new' ? draft : null}
+          onClose={() => {
+            setEditing(null);
+            setDraft(null);
+          }}
+        />
+      )}
+      {studio && (
+        <BannerStudio
+          onClose={() => setStudio(false)}
+          onDone={(d) => {
+            setStudio(false);
+            setDraft(d);
+            setEditing('new');
+          }}
+        />
+      )}
     </div>
   );
 }
 
 /** Same layout as the app's HeroCarousel: text + button on the start side, visual on the end side. */
 /** Same look as the app's home hero (mobile/src/components/home/HeroCarousel.tsx). */
-function HeroPreview({ banner: b }: { banner: Pick<Banner, 'title' | 'subtitle' | 'cta' | 'imageUrl'> }) {
+function HeroPreview({ banner: b }: { banner: Pick<Banner, 'title' | 'subtitle' | 'cta' | 'imageUrl' | 'designed'> }) {
+  // «مولّد البنرات»: the picture already holds the text — shown whole at its 2:1 shape, as in the app.
+  if (b.designed && b.imageUrl) {
+    return (
+      <div className="hero-preview is-designed" aria-label="معاينة البنر">
+        <img className="hero-design" src={mediaVariant(b.imageUrl, 800)} alt={b.title} />
+      </div>
+    );
+  }
   return (
     <div className="hero-preview" aria-label="معاينة البنر">
       {b.imageUrl ? (
@@ -205,15 +240,16 @@ const toLocalInput = (iso: string | null) => {
 };
 const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
 
-function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () => void }) {
+function BannerForm({ banner, draft, onClose }: { banner: Banner | null; draft?: BannerDraft | null; onClose: () => void }) {
   const save = useSaveBanner();
   const remove = useDeleteBanner();
-  const initialLink = parseLink(banner?.link ?? '/products?feed=offers');
+  const initialLink = parseLink(banner?.link ?? draft?.link ?? '/products?feed=offers');
   const [f, setF] = useState({
-    title: banner?.title ?? '',
-    subtitle: banner?.subtitle ?? '',
-    cta: banner?.cta ?? 'تسوق الآن',
-    imageUrl: banner?.imageUrl ?? '',
+    title: banner?.title ?? draft?.title ?? '',
+    subtitle: banner?.subtitle ?? draft?.subtitle ?? '',
+    cta: banner?.cta ?? draft?.cta ?? 'تسوق الآن',
+    imageUrl: banner?.imageUrl ?? draft?.imageUrl ?? '',
+    designed: banner?.designed ?? draft?.designed ?? false,
     linkKind: initialLink.kind,
     linkValue: initialLink.value,
     isActive: banner?.isActive ?? true,
@@ -252,6 +288,7 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
         subtitle: f.subtitle.trim() || null,
         cta: f.cta.trim() || null,
         imageUrl: f.imageUrl.trim() || null,
+        designed: f.designed && !!f.imageUrl.trim(),
         link,
         isActive: f.isActive,
         startsAt: fromLocalInput(f.startsAt),
@@ -286,7 +323,9 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
         </>
       }
     >
-      <HeroPreview banner={{ title: f.title, subtitle: f.subtitle, cta: f.cta, imageUrl: isImageUrl(f.imageUrl) ? f.imageUrl : null }} />
+      <HeroPreview
+        banner={{ title: f.title, subtitle: f.subtitle, cta: f.cta, imageUrl: isImageUrl(f.imageUrl) ? f.imageUrl : null, designed: f.designed }}
+      />
       <div className="form-grid" style={{ marginTop: 14 }}>
         <Field label="العنوان" required error={show(errors.title)} full>
           <input className="input" value={f.title} maxLength={60} onChange={(e) => set('title', e.target.value)} autoFocus />
@@ -377,9 +416,19 @@ function BannerForm({ banner, onClose }: { banner: Banner | null; onClose: () =>
         </Field>
 
         <div className="form-section">الصورة والجدولة</div>
-        <Field label="صورة البنر" error={show(errors.imageUrl)} hint="اختياري — بدونها يظهر القماش الكحلي مع شعار ستايلو. صورة عرضية (1600×700 تقريباً)" full group>
-          <ImageUpload purpose="banner" shape="wide" value={f.imageUrl} onChange={(u) => set('imageUrl', u)} />
-        </Field>
+        {f.designed ? (
+          <div className="alert alert-info" style={{ gridColumn: '1 / -1' }}>
+            بنر مصمَّم من قالب: العنوان والوصف والزر داخل الصورة نفسها، والنصوص أعلاه تبقى للوصف وقارئ الشاشة. لتغيير
+            التصميم أنشئ تصميماً جديداً من «تصميم بنر من قالب».{' '}
+            <button type="button" className="link-btn" onClick={() => set('designed', false)}>
+              تحويله إلى بنر عادي
+            </button>
+          </div>
+        ) : (
+          <Field label="صورة البنر" error={show(errors.imageUrl)} hint="اختياري — بدونها يظهر القماش الكحلي مع شعار ستايلو. صورة عرضية (1600×700 تقريباً)" full group>
+            <ImageUpload purpose="banner" shape="wide" value={f.imageUrl} onChange={(u) => set('imageUrl', u)} />
+          </Field>
+        )}
         <Field label="يبدأ في" hint="اختياري">
           <input className="input" type="datetime-local" dir="ltr" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
         </Field>

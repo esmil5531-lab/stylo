@@ -1,3 +1,4 @@
+import { mediaVariant } from '../../lib/media.js';
 import type { Ctx } from '../../lib/context.js';
 import { notFound } from '../../lib/errors.js';
 import { listProducts } from '../catalog/catalog.service.js';
@@ -16,7 +17,8 @@ export function mapStore(r: any) {
     name: r.name_ar as string,
     nameEn: r.name_en as string | null,
     description: r.description_ar as string | null,
-    logoUrl: r.logo_url as string | null,
+    /** «شعار المتجر», shown whole (never cropped); null = the written name (logoText). */
+    logoUrl: mediaVariant(r.logo_url as string | null, 320),
     coverUrl: r.cover_url as string | null,
     logoText: (r.logo_text ?? r.name_en ?? r.name_ar) as string,
     brandColor: r.brand_color as string | null,

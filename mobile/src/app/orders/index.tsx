@@ -34,7 +34,7 @@ export default function OrdersScreen() {
                   style={styles.card}
                   onPress={() => router.push({ pathname: '/orders/[id]', params: { id: o.id } })}
                 >
-                  <StoreAvatar logoText={o.store.logoText} brandColor={o.store.brandColor} size={44} />
+                  <StoreAvatar logoUrl={o.store.logoUrl} logoText={o.store.logoText} brandColor={o.store.brandColor} size={44} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={styles.row}>
                       <Text style={styles.number}>{ar.orders.number(o.orderNumber)}</Text>

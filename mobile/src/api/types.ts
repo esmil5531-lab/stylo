@@ -116,7 +116,7 @@ export interface Look {
   audience: Audience;
   audienceLabel: string;
   /** Looks are curated per store, so a whole look fits one cart. */
-  store: { id: string; slug: string; name: string; logoText: string; brandColor: string | null };
+  store: { id: string; slug: string; name: string; logoText: string; logoUrl?: string | null; brandColor: string | null };
   items: LookPiece[];
   totalPrice: number;
 }
@@ -137,6 +137,8 @@ export interface Banner {
   subtitle: string | null;
   cta: string | null;
   imageUrl: string | null;
+  /** Made with «مولّد البنرات»: the text is in the picture — show it whole, nothing drawn on top. */
+  designed?: boolean;
   link: string | null;
 }
 
@@ -184,6 +186,8 @@ export interface CartStore {
   slug: string;
   name: string;
   logoText: string;
+  /** «شعار المتجر»; null/absent = the written name. */
+  logoUrl?: string | null;
   brandColor: string | null;
   city: string;
 }
@@ -270,7 +274,7 @@ export interface OrderSummary {
   /** Photos of the pieces (up to 4) for the orders list. */
   thumbs?: string[];
   itemsCount: number;
-  store: { id: string; slug: string; name: string; logoText: string; brandColor: string | null };
+  store: { id: string; slug: string; name: string; logoText: string; logoUrl?: string | null; brandColor: string | null };
 }
 
 export interface OrderDetail extends OrderSummary {

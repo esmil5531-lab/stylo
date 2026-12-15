@@ -4,6 +4,7 @@ import { useMyDeliveryPricing, useMyStore, useMyStoreBank, useSaveMyStoreBank, u
 import type { AdminStore, StoreBank } from '@/api/types';
 import { IntInput, Money, PhoneInput, phoneToInput } from '@/components/inputs';
 import { StoreLocationField } from '@/components/StoreLocation';
+import { StoreLogoField } from '@/components/StoreLogo';
 import { Async, Badge, Empty, ErrorAlert, Field, PageHead } from '@/components/ui';
 import { STORE_STATUS } from '@/lib/constants';
 import { normaliseLibyanPhone, parseIntInput, toWesternDigits } from '@/lib/numbers';
@@ -24,6 +25,7 @@ function MyStoreForm({ store }: { store: AdminStore }) {
     nameAr: store.nameAr,
     nameEn: store.nameEn ?? '',
     logoText: store.logoText ?? '',
+    logoUrl: store.logoUrl ?? '',
     phone: phoneToInput(store.phone),
     district: store.district ?? '',
     addressLine: store.addressLine ?? '',
@@ -51,6 +53,7 @@ function MyStoreForm({ store }: { store: AdminStore }) {
       nameAr: f.nameAr,
       nameEn: f.nameEn || null,
       logoText: f.logoText || null,
+      logoUrl: f.logoUrl || null,
       phone: phone ?? null,
       district: f.district || null,
       addressLine: f.addressLine || null,
@@ -73,7 +76,19 @@ function MyStoreForm({ store }: { store: AdminStore }) {
               <Field label="الاسم بالإنجليزية">
                 <input className="input" dir="ltr" value={f.nameEn} onChange={(e) => set('nameEn', e.target.value)} />
               </Field>
-              <Field label="الشعار النصي" hint="يظهر في التطبيق بدل الشعار، مثل LAURA">
+              <Field
+                label="شعار المتجر"
+                hint="اختياري — يُفضّل PNG بخلفية شفافة؛ يظهر كاملاً دون قص في صفحة متجرك والسلة والطلبات"
+                full
+                group
+              >
+                <StoreLogoField
+                  value={f.logoUrl}
+                  onChange={(u) => set('logoUrl', u)}
+                  logoText={f.logoText || f.nameEn.toUpperCase() || f.nameAr}
+                />
+              </Field>
+              <Field label="الشعار النصي" hint="يظهر في التطبيق إن لم ترفع صورة الشعار، مثل LAURA">
                 <input
                   className="input"
                   dir="ltr"

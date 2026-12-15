@@ -24,7 +24,10 @@ import { AppError, badRequest } from './errors.js';
 
 export const MEDIA_WIDTHS = [320, 800, 1600] as const;
 export type MediaWidth = (typeof MEDIA_WIDTHS)[number];
-export type MediaPurpose = 'product' | 'banner' | 'look' | 'category';
+export type MediaPurpose = 'product' | 'banner' | 'look' | 'category' | 'logo';
+
+/** Smallest side accepted: logos are often small or very wide (a wordmark), photos are not. */
+const MIN_SIDE: Record<MediaPurpose, number> = { product: 200, banner: 200, look: 200, category: 200, logo: 48 };
 
 /**
  * First bytes of the formats we accept. Checked before sharp sees the file so SVG, TIFF, PDF and
@@ -142,8 +145,13 @@ export async function storeImage(
   if (!meta.format || !ACCEPTED.has(meta.format) || !meta.width || !meta.height) {
     throw badRequest('not_an_image', 'الملف ليس صورة صالحة (JPG أو PNG أو WebP)');
   }
-  if (Math.min(meta.width, meta.height) < 200) {
-    throw badRequest('image_too_small', 'الصورة صغيرة جداً، استخدم صورة بعرض 600 بكسل على الأقل');
+  if (Math.min(meta.width, meta.height) < MIN_SIDE[purpose] || (purpose === 'logo' && Math.max(meta.width, meta.height) < 120)) {
+    throw badRequest(
+      'image_too_small',
+      purpose === 'logo'
+        ? 'الشعار صغير جداً، استخدم صورة بعرض 300 بكسل على الأقل'
+        : 'الصورة صغيرة جداً، استخدم صورة بعرض 600 بكسل على الأقل',
+    );
   }
 
   const yyyy = String(now.getUTCFullYear());
@@ -155,10 +163,11 @@ export async function storeImage(
   let size = { width: meta.width, height: meta.height };
   for (const w of MEDIA_WIDTHS) {
     // rotate() applies the EXIF orientation; WebP output carries no EXIF (GPS, camera…).
+    // fit 'inside' never crops nor stretches; a logo's transparency is kept (WebP alpha).
     const result = await sharp(input, { limitInputPixels: 60_000_000 })
       .rotate()
       .resize({ width: w, height: w, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: w === 320 ? 75 : 82 })
+      .webp(purpose === 'logo' ? { quality: 90, alphaQuality: 100 } : { quality: w === 320 ? 75 : 82 })
       .toBuffer({ resolveWithObject: true })
       .catch(() => null);
     if (!result) {

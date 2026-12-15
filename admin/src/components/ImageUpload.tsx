@@ -65,7 +65,7 @@ export function ImageUpload({
   value: string;
   onChange: (url: string) => void;
   purpose: UploadPurpose;
-  shape?: 'wide' | 'square' | 'portrait';
+  shape?: 'wide' | 'square' | 'portrait' | 'logo';
   hint?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);

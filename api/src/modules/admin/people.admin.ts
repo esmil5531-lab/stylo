@@ -34,7 +34,7 @@ async function assertPhoneFree(db: Queryable, phone: string, email?: string | nu
 // ================================================================ stores
 
 const STORE_SELECT = `
-  SELECT s.id, s.slug, s.name_ar, s.name_en, s.logo_text, s.brand_color, s.city, s.district, s.address_line,
+  SELECT s.id, s.slug, s.name_ar, s.name_en, s.logo_text, s.logo_url, s.brand_color, s.city, s.district, s.address_line,
          s.phone, s.lat, s.lng, s.maps_link, s.prep_hours, s.delivery_fee, s.status, s.is_featured, s.commission_bps, s.rating_avg, s.created_at,
          u.id AS owner_id, u.full_name AS owner_name, u.phone AS owner_phone,
          (s.city IN (SELECT city FROM service_cities)) AS in_service_area,
@@ -51,6 +51,8 @@ function mapStore(r: any) {
     nameAr: r.name_ar as string,
     nameEn: r.name_en as string | null,
     logoText: r.logo_text as string | null,
+    /** «شعار المتجر» (as saved, largest size); null = the written name. */
+    logoUrl: (r.logo_url ?? null) as string | null,
     brandColor: r.brand_color as string | null,
     city: r.city as string,
     /** false = its city is outside the delivery area: customers do not see this store. */
@@ -119,6 +121,7 @@ export interface StoreInput {
   status: (typeof STORE_STATUSES)[number];
   isFeatured: boolean;
   logoText?: string | null;
+  logoUrl?: string | null;
   commissionBps?: number;
   owner: { fullName: string; phone: string; email?: string | null };
 }
@@ -150,8 +153,8 @@ export async function createStore(ctx: Ctx, staff: StaffContext, input: StoreInp
 
     const { rows } = await db.query(
       `INSERT INTO stores (owner_id, slug, name_ar, name_en, logo_text, city, district, address_line, phone,
-                           prep_hours, delivery_fee, status, is_featured, commission_bps)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, 1000)) RETURNING id`,
+                           prep_hours, delivery_fee, status, is_featured, commission_bps, logo_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, 1000), $15) RETURNING id`,
       [
         ownerId,
         slug,
@@ -167,6 +170,7 @@ export async function createStore(ctx: Ctx, staff: StaffContext, input: StoreInp
         input.status,
         input.isFeatured,
         input.commissionBps ?? null,
+        input.logoUrl?.trim() || null,
       ],
     );
     const storeId = rows[0].id as string;
@@ -194,6 +198,7 @@ export async function updateStore(
     name_ar: input.nameAr?.trim(),
     name_en: input.nameEn === undefined ? undefined : input.nameEn?.trim() || null,
     logo_text: input.logoText === undefined ? undefined : input.logoText?.trim() || null,
+    logo_url: input.logoUrl === undefined ? undefined : input.logoUrl?.trim() || null,
     city: input.city,
     district: input.district === undefined ? undefined : input.district?.trim() || null,
     address_line: input.addressLine === undefined ? undefined : input.addressLine?.trim() || null,
@@ -222,7 +227,7 @@ export async function updateStore(
  */
 export type StoreProfileInput = Pick<
   Partial<StoreInput>,
-  'nameAr' | 'nameEn' | 'logoText' | 'district' | 'addressLine' | 'phone' | 'prepHours'
+  'nameAr' | 'nameEn' | 'logoText' | 'logoUrl' | 'district' | 'addressLine' | 'phone' | 'prepHours'
 >;
 
 export async function updateOwnStore(ctx: Ctx, staff: StaffContext, input: StoreProfileInput) {

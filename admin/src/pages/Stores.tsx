@@ -5,6 +5,7 @@ import type { AdminStore, StoreStatus } from '@/api/types';
 import { Count, IntInput, Money, MoneyInput, Percent, PercentInput, Phone, PhoneInput, phoneToInput } from '@/components/inputs';
 import { Can, useCan } from '@/components/Layout';
 import { StoreLocationField } from '@/components/StoreLocation';
+import { StoreBadge, StoreLogoField } from '@/components/StoreLogo';
 import { Async, Badge, Empty, ErrorAlert, Field, Icon, Modal, PageHead } from '@/components/ui';
 import { LIBYAN_CITIES, STORE_STATUS } from '@/lib/constants';
 import { dirhamsToInput, formatLYD, parseLYD } from '@/lib/format';
@@ -74,11 +75,16 @@ export function StoresPage() {
                         onClick={() => canWrite && setEditing(s)}
                       >
                         <td>
-                          <div className="cell-title">
-                            {s.nameAr} {s.isFeatured && <Badge tone="brand">مميز</Badge>}
-                          </div>
-                          <div className="cell-sub" dir="ltr" style={{ textAlign: 'right' }}>
-                            {s.nameEn ?? s.slug}
+                          <div className="store-cell">
+                            <StoreBadge logoUrl={s.logoUrl} logoText={s.logoText ?? s.nameEn ?? s.nameAr} size={36} />
+                            <div>
+                              <div className="cell-title">
+                                {s.nameAr} {s.isFeatured && <Badge tone="brand">مميز</Badge>}
+                              </div>
+                              <div className="cell-sub" dir="ltr" style={{ textAlign: 'right' }}>
+                                {s.nameEn ?? s.slug}
+                              </div>
+                            </div>
                           </div>
                         </td>
                         <td>
@@ -143,6 +149,7 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
     nameAr: store?.nameAr ?? '',
     nameEn: store?.nameEn ?? '',
     logoText: store?.logoText ?? '',
+    logoUrl: store?.logoUrl ?? '',
     city: store?.city ?? 'طرابلس',
     district: store?.district ?? '',
     addressLine: store?.addressLine ?? '',
@@ -183,6 +190,7 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
       nameAr: f.nameAr,
       nameEn: f.nameEn || null,
       logoText: f.logoText || null,
+      logoUrl: f.logoUrl || null,
       city: f.city,
       district: f.district || null,
       addressLine: f.addressLine || null,
@@ -225,6 +233,13 @@ function StoreForm({ store, onClose }: { store: AdminStore | null; onClose: () =
         </Field>
         <Field label="الاسم باللاتينية" hint="يُستخدم في رابط المتجر">
           <input className="input" dir="ltr" value={f.nameEn} onChange={(e) => set('nameEn', e.target.value)} />
+        </Field>
+        <Field label="شعار المتجر" hint="اختياري — يظهر كاملاً دون قص؛ بدونه يظهر الشعار النصي" full group>
+          <StoreLogoField
+            value={f.logoUrl}
+            onChange={(u) => set('logoUrl', u)}
+            logoText={f.logoText || f.nameEn.toUpperCase() || f.nameAr}
+          />
         </Field>
         <Field label="شعار نصي" hint="مثل LUNA — يظهر حتى رفع صورة الشعار">
           <input

@@ -166,6 +166,8 @@ export interface StoreInput {
   nameAr: string;
   nameEn?: string | null;
   logoText?: string | null;
+  /** «شعار المتجر» (uploaded or a link); null = the written name. */
+  logoUrl?: string | null;
   city: string;
   district?: string | null;
   addressLine?: string | null;
@@ -278,7 +280,7 @@ export const useMyStore = () =>
 
 export type StoreProfileInput = Pick<
   StoreInput,
-  'nameAr' | 'nameEn' | 'logoText' | 'district' | 'addressLine' | 'phone' | 'prepHours'
+  'nameAr' | 'nameEn' | 'logoText' | 'logoUrl' | 'district' | 'addressLine' | 'phone' | 'prepHours'
 >;
 
 export const useUpdateMyStore = () =>
