@@ -94,7 +94,9 @@ const EnvSchema = z.object({
   /** Let Google index the customer site. Default: on in production only (never index staging). */
   SEO_INDEXING: bool,
   /** Content of the google-site-verification meta tag (Google Search Console → HTML tag). */
-  GOOGLE_SITE_VERIFICATION: z.string().regex(/^[A-Za-z0-9_-]{10,100}$/).optional(),
+  /** Accepts the bare value, the whole <meta …> tag or the DNS form «google-site-verification=…»;
+   *  anything else is ignored (never stops the site from starting). */
+  GOOGLE_SITE_VERIFICATION: z.string().optional().transform(googleVerificationToken),
   /** Apple Developer Team ID: serves /.well-known/apple-app-site-association (links open the iOS app). */
   APPLE_TEAM_ID: z.string().regex(/^[A-Z0-9]{10}$/, 'APPLE_TEAM_ID is 10 capitals/digits').optional(),
   /** SHA-256 fingerprint(s) of the Android signing certificate (comma-separated): serves /.well-known/assetlinks.json. */
@@ -372,6 +374,16 @@ function normaliseReviewPhone(raw: string): string {
   } catch {
     throw new Error('REVIEW_LOGIN_PHONE must be a Libyan mobile number (e.g. 0912345678)');
   }
+}
+
+/** The token Google Search Console gives («HTML tag» method), from whatever was pasted. */
+export function googleVerificationToken(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const v = raw.trim();
+  const fromTag = /content\s*=\s*["']([^"']+)["']/i.exec(v)?.[1];
+  const fromDns = /^google-site-verification\s*[=:]\s*(\S+)$/i.exec(v)?.[1];
+  const token = (fromTag ?? fromDns ?? v).trim();
+  return /^[A-Za-z0-9_-]{10,100}$/.test(token) ? token : undefined;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

@@ -12,7 +12,7 @@ import { after, before, describe, it } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 
 import { buildApp } from '../src/app.js';
-import { loadConfig } from '../src/config.js';
+import { googleVerificationToken, loadConfig } from '../src/config.js';
 import { siteOrigin } from '../src/seo.js';
 import { createPool, type Pool } from '../src/db.js';
 
@@ -87,6 +87,23 @@ describe('robots.txt & sitemap.xml', () => {
     assert.ok(!res.body.includes('/admin'));
     const draft = await pool.query(`SELECT id FROM products WHERE status <> 'active' LIMIT 1`);
     if (draft.rows[0]) assert.ok(!res.body.includes(draft.rows[0].id));
+  });
+});
+
+describe('Google Search Console verification setting', () => {
+  it('takes the value, the whole meta tag or the DNS form; ignores anything else', () => {
+    const t = 'AbCdEf_123-xyzXYZ0987654321abcdefghijKLMNOPq';
+    assert.equal(googleVerificationToken(t), t);
+    assert.equal(googleVerificationToken(`  ${t}  `), t);
+    assert.equal(googleVerificationToken(`<meta name="google-site-verification" content="${t}" />`), t);
+    assert.equal(googleVerificationToken(`google-site-verification=${t}`), t);
+    assert.equal(googleVerificationToken('not a token!'), undefined);
+    assert.equal(googleVerificationToken(undefined), undefined);
+    // A wrong value never stops the server from starting.
+    const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, GOOGLE_SITE_VERIFICATION: '<meta oops>' });
+    assert.equal(cfg.seo.googleSiteVerification, undefined);
+    const ok = loadConfig({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, GOOGLE_SITE_VERIFICATION: `<meta name="google-site-verification" content="${t}">` });
+    assert.equal(ok.seo.googleSiteVerification, t);
   });
 });
 

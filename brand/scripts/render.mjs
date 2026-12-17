@@ -104,3 +104,59 @@ await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#0B1
   .png({ compressionLevel: 9 })
   .toFile(join(site, 'og-image.png'));
 console.log('png mobile/public/og-image.png 1200x630');
+
+// 8. Social media kit (profile pictures, covers, transparent logos): brand/social/, also published at
+//    https://<site>/brand-kit/<file> (mobile/public/brand-kit) so it can be downloaded from a phone.
+const social = join(ROOT, 'social');
+const kitPublic = join(site, 'brand-kit');
+mkdirSync(social, { recursive: true });
+const NAVY = '#0B1F2E';
+const IVORY = '#F8F6F1';
+const logoBuf = (file, size) => sharp(join(ROOT, 'logo', file), { density: 600 }).resize(size).png().toBuffer();
+const onCanvas = async (out, width, height, background, layers) => {
+  const parts = [];
+  for (const l of layers) parts.push({ input: await logoBuf(l.file, l.size), gravity: 'center' });
+  await sharp({ create: { width, height, channels: 4, background } })
+    .composite(parts)
+    .png({ compressionLevel: 9 })
+    .toFile(join(social, out));
+  console.log('png brand/social/' + out, `${width}x${height}`);
+};
+// Profile pictures 1080 × 1080: the platforms crop them to a circle, so the logo stays inside
+// a circle of 86 % of the width (its corners never touch the crop).
+await onCanvas('stylo-profile-navy-1080.png', 1080, 1080, NAVY, [{ file: 'stylo-logo-reversed-transparent.svg', size: { height: 720 } }]);
+await onCanvas('stylo-profile-ivory-1080.png', 1080, 1080, IVORY, [{ file: 'stylo-logo-primary.svg', size: { height: 720 } }]);
+await onCanvas('stylo-profile-mark-navy-1080.png', 1080, 1080, NAVY, [{ file: 'stylo-mark-silver.svg', size: { width: 640 } }]);
+// Covers: X/Twitter header 1500 × 500, Facebook cover 1640 × 856 (logo kept in the centre safe zone).
+await onCanvas('stylo-cover-x-1500x500.png', 1500, 500, NAVY, [{ file: 'stylo-logo-horizontal-reversed.svg', size: { height: 220 } }]);
+await onCanvas('stylo-cover-facebook-1640x856.png', 1640, 856, NAVY, [{ file: 'stylo-logo-horizontal-reversed.svg', size: { height: 260 } }]);
+// Story / reels cover 1080 × 1920 (Arabic lockup in the middle, clear of the top and bottom bars).
+await onCanvas('stylo-story-1080x1920.png', 1080, 1920, NAVY, [{ file: 'stylo-lockup-ar-navy.svg', size: { width: 760 } }]);
+// Transparent PNGs (2000 px) for designs: navy logo for light backgrounds, white/silver for dark ones.
+for (const [file, out, size] of [
+  ['stylo-logo-primary.svg', 'stylo-logo-transparent-navy.png', { width: 2000 }],
+  ['stylo-logo-reversed-transparent.svg', 'stylo-logo-transparent-white.png', { width: 2000 }],
+  ['stylo-lockup-ar.svg', 'stylo-logo-arabic-transparent-navy.png', { width: 2000 }],
+  ['stylo-logo-horizontal.svg', 'stylo-logo-horizontal-transparent-navy.png', { width: 2400 }],
+  ['stylo-logo-horizontal-reversed.svg', 'stylo-logo-horizontal-transparent-white.png', { width: 2400 }],
+  ['stylo-mark-navy.svg', 'stylo-mark-transparent-navy.png', { width: 1600 }],
+  ['stylo-mark-silver.svg', 'stylo-mark-transparent-silver.png', { width: 1600 }],
+]) {
+  await sharp(join(ROOT, 'logo', file), { density: 600 }).resize(size).png({ compressionLevel: 9 }).toFile(join(social, out));
+  console.log('png brand/social/' + out);
+}
+mkdirSync(kitPublic, { recursive: true });
+for (const f of readdirSync(social).filter((n) => n.endsWith('.png'))) install(join(social, f), join(kitPublic, f));
+// The whole kit in one zip (same bytes on every run: fixed dates, no extra attributes).
+// Skipped where the zip command is missing (e.g. Windows) — the PNGs above are enough.
+try {
+  const { execFileSync } = await import('node:child_process');
+  const { rmSync, utimesSync } = await import('node:fs');
+  const files = readdirSync(kitPublic).filter((n) => n.endsWith('.png')).sort();
+  for (const f of files) utimesSync(join(kitPublic, f), new Date('2026-12-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'));
+  rmSync(join(kitPublic, 'stylo-brand-kit.zip'), { force: true });
+  execFileSync('zip', ['-X', '-q', '-D', 'stylo-brand-kit.zip', ...files], { cwd: kitPublic });
+  console.log('zip mobile/public/brand-kit/stylo-brand-kit.zip');
+} catch (err) {
+  console.warn('brand kit zip skipped:', err.message);
+}
