@@ -14,7 +14,7 @@ import { AppError, notFound } from './lib/errors.js';
 import { createMessenger, type FetchLike, type Messenger } from './lib/messaging.js';
 import { createStorage, type MediaStorage } from './lib/media.js';
 import { mkdirSync } from 'node:fs';
-import { robotsTxt, sitemapXml } from './seo.js';
+import { robotsTxt, siteOrigin, sitemapXml } from './seo.js';
 import { createPusher, type Pusher } from './lib/push.js';
 import { createWebPusher, type WebPusher, type WebPushSend } from './lib/web-push.js';
 import { androidAssetLinks, appleAppSiteAssociation } from './lib/app-links.js';
@@ -298,7 +298,7 @@ export async function buildApp({ pool, config, now = () => new Date(), logger = 
   }
 
   // robots.txt + sitemap.xml for Google (see seo.ts).
-  const origin = (req: FastifyRequest) => config.seo.siteUrl ?? `${req.protocol}://${req.host}`;
+  const origin = (req: FastifyRequest) => siteOrigin(config.seo.siteUrl, req.protocol, req.host);
   app.get('/robots.txt', async (req, reply) => reply.type('text/plain; charset=utf-8').send(robotsTxt(origin(req), config.seo)));
   app.get('/sitemap.xml', async (req, reply) => {
     reply.header('cache-control', 'public, max-age=3600');

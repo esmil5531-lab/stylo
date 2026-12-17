@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +8,8 @@ import { BRAND } from '@/constants/brand';
 import { ar } from '@/i18n/ar';
 import { isUnread, useNotificationsSeenAt } from '@/lib/notificationsSeen';
 import { colors, fonts, spacing } from '@/theme';
+
+const MARK = require('../../../assets/brand/mark-navy.png');
 
 /** Reference top bar: bag + heart (start/right), STYLO wordmark (center), bell (end/left). */
 export function AppHeader() {
@@ -30,9 +33,10 @@ export function AppHeader() {
           <Ionicons name="heart-outline" size={24} color={colors.ink} />
         </Pressable>
       </View>
-      <Text style={styles.logo} accessibilityRole="header">
-        {BRAND.wordmark}
-      </Text>
+      <View style={styles.brand} accessibilityRole="header" accessibilityLabel={BRAND.wordmark}>
+        <Image source={MARK} style={styles.mark} contentFit="contain" accessible={false} />
+        <Text style={styles.logo}>{BRAND.wordmark}</Text>
+      </View>
       <View style={[styles.side, styles.end]}>
         <Pressable
           onPress={() => router.push('/notifications' as Href)}
@@ -61,9 +65,10 @@ const styles = StyleSheet.create({
   },
   side: { flexDirection: 'row', alignItems: 'center', gap: 14, width: 80 },
   end: { justifyContent: 'flex-end' },
+  // Monogram + wordmark, centred. Drawn LTR on purpose: the logo reads «S STYLO» everywhere.
+  brand: { flex: 1, flexDirection: 'row', direction: 'ltr', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  mark: { width: 38, height: 38 },
   logo: {
-    flex: 1,
-    textAlign: 'center',
     fontFamily: fonts.brand,
     fontSize: 28,
     letterSpacing: 2,

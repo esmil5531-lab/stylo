@@ -79,3 +79,28 @@ for (const [from, to] of [
 ]) {
   install(from, join(adminBrand, to));
 }
+
+// 7. Customer website (Google, link previews, phones' home screen): served at the site root
+//    from mobile/public (Expo copies it into the web export).
+const site = join(REPO, 'mobile', 'public');
+install(join(icons, 'favicon.svg'), join(site, 'favicon.svg'));
+install(join(icons, 'png', 'favicon-180.png'), join(site, 'apple-touch-icon.png'));
+install(join(icons, 'png', 'favicon-192.png'), join(site, 'icon-192.png'));
+install(join(icons, 'png', 'favicon-512.png'), join(site, 'icon-512.png'));
+// logo.png: square 512 px on white (schema.org Organization logo, Google Knowledge Panel).
+await sharp(join(ROOT, 'logo', 'stylo-logo-primary.svg'), { density: 384 })
+  .resize({ width: 512, height: 512, fit: 'contain', background: '#FFFFFF' })
+  .flatten({ background: '#FFFFFF' })
+  .png({ compressionLevel: 9 })
+  .toFile(join(site, 'logo.png'));
+console.log('png mobile/public/logo.png 512');
+// og-image.png: 1200 × 630 link-preview card = the Arabic lockup on deep navy.
+const lockup = await sharp(join(ROOT, 'logo', 'stylo-lockup-ar-navy.svg'), { density: 384 })
+  .resize({ height: 560 })
+  .png()
+  .toBuffer();
+await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#0B1F2E' } })
+  .composite([{ input: lockup, gravity: 'center' }])
+  .png({ compressionLevel: 9 })
+  .toFile(join(site, 'og-image.png'));
+console.log('png mobile/public/og-image.png 1200x630');

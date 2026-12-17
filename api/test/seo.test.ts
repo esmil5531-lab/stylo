@@ -13,6 +13,7 @@ import type { FastifyInstance } from 'fastify';
 
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { siteOrigin } from '../src/seo.js';
 import { createPool, type Pool } from '../src/db.js';
 
 const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgresql://stylo:stylo@localhost:5432/stylo_test';
@@ -89,7 +90,63 @@ describe('robots.txt & sitemap.xml', () => {
   });
 });
 
+describe('canonical host (bare domain vs www)', () => {
+  it('follows the spelling the page was served on, only for the same domain', () => {
+    assert.equal(siteOrigin('https://stylo.ly', 'https', 'www.stylo.ly'), 'https://www.stylo.ly');
+    assert.equal(siteOrigin('https://www.stylo.ly/', 'https', 'stylo.ly'), 'https://stylo.ly');
+    assert.equal(siteOrigin('https://stylo.ly', 'https', 'stylo.ly'), 'https://stylo.ly');
+    assert.equal(siteOrigin('https://stylo.ly/', 'http', 'evil.example'), 'https://stylo.ly');
+    assert.equal(siteOrigin('https://stylo.ly', 'http', 'www.stylo.ly.evil.example'), 'https://stylo.ly');
+    assert.equal(siteOrigin('https://stylo.ly', 'http', 'WWW.STYLO.LY:443'), 'https://www.stylo.ly');
+    assert.equal(siteOrigin(undefined, 'http', 'localhost:4000'), 'http://localhost:4000');
+  });
+
+  it('robots, sitemap and page tags served on www point to www — never to a redirect', async () => {
+    const www = 'https://www.stylo.example';
+    const headers = { host: 'www.stylo.example' };
+    assert.ok((await app.inject({ url: '/robots.txt', headers })).body.includes(`Sitemap: ${www}/sitemap.xml`));
+    const map = (await app.inject({ url: '/sitemap.xml', headers })).body;
+    assert.ok(map.includes(`<loc>${www}/</loc>`));
+    assert.ok(!map.includes(`<loc>${SITE}/`));
+    const home = (await app.inject({ url: '/', headers })).body;
+    assert.ok(home.includes(`<link rel="canonical" href="${www}/"/>`));
+    assert.ok(home.includes(`<meta property="og:url" content="${www}/"/>`));
+    // Another host keeps PUBLIC_SITE_URL.
+    const other = (await app.inject({ url: '/', headers: { host: 'attacker.example' } })).body;
+    assert.ok(other.includes(`<link rel="canonical" href="${SITE}/"/>`));
+  });
+});
+
 describe('page tags for Google and link previews', () => {
+  it('every page has the icons, the manifest and a link-preview picture', async () => {
+    const home = (await app.inject('/')).body;
+    for (const tag of [
+      '<link rel="icon" href="/favicon.ico" sizes="48x48"/>',
+      '<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>',
+      '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>',
+      '<link rel="manifest" href="/site.webmanifest"/>',
+      `<meta property="og:image" content="${SITE}/og-image.png"/>`,
+      '<meta property="og:image:width" content="1200"/>',
+      '<meta name="twitter:card" content="summary_large_image"/>',
+    ]) assert.ok(home.includes(tag), tag);
+    const org = [...home.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]!)).find((l) => l['@type'] === 'Organization');
+    assert.equal(org.logo, `${SITE}/logo.png`);
+    // A product shows its own photo, the brand card only when it has none — never both.
+    const product = (await app.inject(`/product/${DRESS}`)).body;
+    assert.equal((product.match(/property="og:image"/g) ?? []).length, 1);
+    const photo = await pool.query(`SELECT url FROM product_images WHERE product_id = $1 ORDER BY sort_order LIMIT 1`, [DRESS]);
+    assert.equal(product.includes('og-image.png'), !photo.rows[0]);
+  });
+
+  it('the brand files exist in the customer site sources', async () => {
+    const pub = fileURLToPath(new URL('../../mobile/public/', import.meta.url));
+    for (const f of ['favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'logo.png', 'og-image.png', 'site.webmanifest']) {
+      assert.ok((await readFile(join(pub, f))).length > 100, f);
+    }
+    const manifest = JSON.parse(await readFile(join(pub, 'site.webmanifest'), 'utf8'));
+    assert.equal(manifest.dir, 'rtl');
+  });
+
   it('product page: title, description with LYD price, canonical, OpenGraph, Product JSON-LD', async () => {
     const res = await app.inject(`/product/${DRESS}`);
     assert.equal(res.statusCode, 200);
