@@ -6,6 +6,7 @@ import { ORDER_ITEM_IMAGE_SQL, orderThumbsSql } from '../../lib/order-item-image
 import type { StaffContext } from './permissions.js';
 import { restockOrder } from '../orders/restock.js';
 import { failureNote, type DeliveryFailure } from '../orders/delivery-failure.js';
+import { orderRingStop } from './alerts.admin.js';
 import { customerRecord } from './customers.admin.js';
 import { type DriverContact, driverContacts, siteBase } from './driver-contact.js';
 import { listOrderReturns, returnDeadline, returnedQuantities } from './returns.admin.js';
@@ -153,7 +154,7 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
     order.driver && staff.permissions.has('orders.assign_driver')
       ? driverContacts(ctx.db, [id], siteBase(ctx.config.seo.siteUrl))
       : Promise.resolve(new Map<string, DriverContact>());
-  const [items, history, address, returns, returned, deadline, customer, contact] = await Promise.all([
+  const [items, history, address, returns, returned, deadline, customer, contact, ringStop] = await Promise.all([
     ctx.db.query(
       `SELECT oi.id, oi.product_name_ar, oi.sku, oi.size, oi.color_name_ar, oi.unit_price, oi.quantity, oi.line_total,
               ${ORDER_ITEM_IMAGE_SQL} AS image
@@ -173,6 +174,7 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
     // «سجل الزبون» is for Stylo only (owner decision Dec 2026): a store's team gets null.
     staff.storeId ? Promise.resolve(null) : customerRecord(ctx.db, order.customer.id, ctx.config.returns.refusalWarnAt),
     contacts,
+    orderRingStop(ctx.db, id),
   ]);
   return {
     ...order,
@@ -198,6 +200,8 @@ export async function getOrder(ctx: Ctx, staff: StaffContext, id: string) {
     customerRecord: customer,
     /** «واتساب للمندوب» (dispatch staff, active orders with a driver); never the delivery code. */
     driverContact: contact.get(id) ?? null,
+    /** «رنّة الطلب الجديد»: who stopped it in the store panel («استلمت» / «إيقاف الرنّة»), or null. */
+    ringStop,
     history: history.rows.map((r) => ({
       from: r.from_status as OrderStatus | null,
       to: r.to_status as OrderStatus,

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { enforceLimit, optionalLimiter } from '../../lib/rate-limit.js';
 import { Id, IdParams } from '../../lib/validation.js';
-import { getOrderAlerts } from './alerts.admin.js';
+import { getOrderAlerts, RING_STOP_ACTIONS, stopOrderRing } from './alerts.admin.js';
 import { getStoreBank, updateStoreBank, verifyStoreBank } from './bank.admin.js';
 import { setCustomerBlocked } from './customers.admin.js';
 import { createReturn, RETURN_REASONS } from './returns.admin.js';
@@ -929,6 +929,14 @@ export async function adminRoutes(app: FastifyInstance) {
 
   /** «تنبيهات الطلبات»: new / late pending orders (+ orders without a driver for dispatch). */
   app.get('/alerts', async (req) => getOrderAlerts(app.ctx(req), can(req, 'orders.read')));
+  /** «استلمت» / «إيقاف الرنّة»: a store's team stops the new-order ring (own store only, once per order). */
+  app.post('/alerts/ring/stop', async (req) => {
+    const staff = can(req, 'orders.read');
+    const body = z
+      .object({ orderIds: z.array(Id).min(1).max(20), action: z.enum(RING_STOP_ACTIONS) })
+      .parse(req.body);
+    return stopOrderRing(app.ctx(req), staff, [...new Set(body.orderIds)], body.action);
+  });
   /** «إشعارات الطلبات على هذا الجهاز» (Web Push): the browser's subscription for new-order alerts. */
   app.get('/push', async (req) => {
     can(req, 'orders.read');

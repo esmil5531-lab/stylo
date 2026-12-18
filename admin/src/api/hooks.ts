@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { qs, request } from './client';
 import type {
+  RingingAlert,
+  RingStopAction,
   AdminReview,
   CustodyRow,
   DriverCustody,
@@ -604,9 +606,23 @@ export const useOrderAlerts = (enabled: boolean) =>
     enabled,
     queryKey: ['order-alerts'],
     queryFn: () => get<OrderAlerts>('/admin/alerts'),
-    refetchInterval: 20_000,
+    // While the panel rings, check more often so a stop from another device is seen quickly.
+    refetchInterval: (q) => ((q.state.data?.ringing?.items.length ?? 0) > 0 ? 8_000 : 20_000),
     refetchIntervalInBackground: true,
   });
+
+/** «استلمت» / «إيقاف الرنّة»: stops the new-order ring for these orders on every device. */
+export function useStopRing() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { orderIds: string[]; action: RingStopAction }) =>
+      request<{ stopped: number; ringing: RingingAlert }>('POST', '/admin/alerts/ring/stop', v),
+    onSuccess: (res, v) => {
+      qc.setQueryData<OrderAlerts>(['order-alerts'], (old) => (old ? { ...old, ringing: res.ringing } : old));
+      for (const id of v.orderIds) void qc.invalidateQueries({ queryKey: ['order', id] });
+    },
+  });
+}
 
 // ---------------------------------------------------------------- «إدارة العمليات»
 /** Live operations (map, stages, drivers): refreshed every 20 s, also in a background tab. */

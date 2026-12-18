@@ -896,3 +896,32 @@ table.table { width: 100%; border-collapse: collapse; }
   .funnel-row { grid-template-columns: 1fr; gap: 4px; }
 }
 @media print { .funnel-track span { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
+/* ---------------------------------------------------------------- «رنّة الطلب الجديد» (store teams) */
+.order-alerts:empty { display: none; }
+.ring-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  padding: 12px 14px; border-radius: var(--radius-sm);
+  background: var(--accent); color: #fff; border: 1px solid var(--accent);
+  animation: ring-pulse 1.5s ease-in-out infinite;
+}
+.ring-bar .btn-outline { background: #fff; }
+.ring-icon { font-size: 22px; line-height: 1; }
+.ring-text { display: grid; gap: 2px; flex: 1; min-width: 200px; }
+.ring-text strong { font-size: 16px; }
+.ring-orders { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 600; }
+.ring-hint { font-size: 13px; opacity: .92; }
+.ring-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ring-bar .btn-primary { background: #fff; color: var(--accent); border-color: #fff; }
+.ring-arm, .ring-ready {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 8px 12px; border-radius: var(--radius-sm); font-size: 14px;
+  background: var(--brand-bg); color: var(--brand);
+}
+.ring-ready { background: var(--accent-soft); color: var(--accent); }
+@keyframes ring-pulse { 50% { box-shadow: 0 0 0 5px rgb(53 94 90 / .3); } }
+@media (prefers-reduced-motion: reduce) { .ring-bar { animation: none; } }
+@media (max-width: 700px) {
+  .ring-actions { width: 100%; }
+  .ring-actions .btn { flex: 1; }
+}

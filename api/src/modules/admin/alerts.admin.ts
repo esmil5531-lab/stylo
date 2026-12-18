@@ -1,5 +1,6 @@
 import { withTransaction, type Pool } from '../../db.js';
 import type { Ctx } from '../../lib/context.js';
+import { forbidden } from '../../lib/errors.js';
 import { restockOrder } from '../orders/restock.js';
 import type { StaffContext } from './permissions.js';
 
@@ -21,6 +22,73 @@ export interface OrderAlerts {
   unassigned: { count: number; oldestAt: string | null } | null;
   /** Minutes after which pending orders are cancelled automatically (0 = never). */
   autoCancelMinutes: number;
+  /**
+   * «رنّة الطلب الجديد» — store teams only (null for Stylo staff): the store's pending orders placed
+   * less than `minutes` ago that nobody stopped yet. The panel rings while `items` is not empty.
+   */
+  ringing: RingingAlert | null;
+}
+
+export interface RingingAlert {
+  minutes: number;
+  items: { id: string; orderNumber: number; placedAt: string; endsAt: string }[];
+}
+
+export type RingStopAction = 'acknowledged' | 'silenced';
+export const RING_STOP_ACTIONS = ['acknowledged', 'silenced'] as const;
+
+/** The store's orders still ringing now (server clock — the 5-minute cap never depends on a browser). */
+async function ringingFor(ctx: Ctx, storeId: string): Promise<RingingAlert> {
+  const minutes = ctx.config.orderAlerts.ringMinutes;
+  const { rows } = await ctx.db.query(
+    `SELECT o.id, o.order_number, o.placed_at
+       FROM orders o
+      WHERE o.store_id = $1 AND o.status = 'pending'
+        AND o.placed_at > $2::timestamptz - make_interval(mins => $3::int)
+        AND o.placed_at <= $2::timestamptz + interval '1 minute'
+        AND NOT EXISTS (SELECT 1 FROM order_ring_stops r WHERE r.order_id = o.id)
+      ORDER BY o.placed_at LIMIT 20`,
+    [storeId, ctx.now, minutes],
+  );
+  return {
+    minutes,
+    items: rows.map((r) => ({
+      id: r.id as string,
+      orderNumber: Number(r.order_number),
+      placedAt: (r.placed_at as Date).toISOString(),
+      endsAt: new Date((r.placed_at as Date).getTime() + minutes * 60_000).toISOString(),
+    })),
+  };
+}
+
+/**
+ * «استلمت» / «إيقاف الرنّة»: a store's team stops the ring for these orders, for good and on every
+ * device. Only orders of the person's own store are touched (others are ignored); the first stop of
+ * an order is the one kept (who, how, when). Stylo staff have no ring to stop.
+ */
+export async function stopOrderRing(ctx: Ctx, staff: StaffContext, orderIds: string[], action: RingStopAction) {
+  if (!staff.storeId) throw forbidden('رنّة الطلبات الجديدة خاصة بفريق المتجر');
+  const { rowCount } = await ctx.db.query(
+    `INSERT INTO order_ring_stops (order_id, store_id, action, stopped_by, stopped_at)
+     SELECT o.id, o.store_id, $3, $4, $5 FROM orders o
+      WHERE o.id = ANY($1::uuid[]) AND o.store_id = $2
+     ON CONFLICT (order_id) DO NOTHING`,
+    [orderIds, staff.storeId, action, ctx.userId, ctx.now],
+  );
+  return { stopped: rowCount ?? 0, ringing: await ringingFor(ctx, staff.storeId) };
+}
+
+/** «أوقف التنبيه»: who stopped an order's ring, shown on the order page. */
+export async function orderRingStop(db: Ctx['db'], orderId: string) {
+  const { rows } = await db.query(
+    `SELECT r.action, r.stopped_at, u.full_name
+       FROM order_ring_stops r LEFT JOIN users u ON u.id = r.stopped_by WHERE r.order_id = $1`,
+    [orderId],
+  );
+  const r = rows[0];
+  return r
+    ? { action: r.action as RingStopAction, by: (r.full_name as string | null) ?? null, at: (r.stopped_at as Date).toISOString() }
+    : null;
 }
 
 export async function getOrderAlerts(ctx: Ctx, staff: StaffContext): Promise<OrderAlerts> {
@@ -69,6 +137,7 @@ export async function getOrderAlerts(ctx: Ctx, staff: StaffContext): Promise<Ord
     },
     unassigned,
     autoCancelMinutes: cfg.autoCancelPendingMinutes,
+    ringing: staff.storeId ? await ringingFor(ctx, staff.storeId) : null,
   };
 }
 

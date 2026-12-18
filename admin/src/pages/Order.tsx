@@ -230,6 +230,7 @@ function Timeline({ order }: { order: AdminOrderDetail }) {
   const cancelled = order.status === 'cancelled';
   const steps: OrderStatus[] = cancelled ? [...PATH.filter((s) => byStatus.has(s)), 'cancelled'] : PATH;
   return (
+    <>
     <ol className="timeline">
       {steps.map((s) => {
         const h = byStatus.get(s);
@@ -255,6 +256,13 @@ function Timeline({ order }: { order: AdminOrderDetail }) {
         );
       })}
     </ol>
+    {order.ringStop && (
+      <div className="tl-meta ring-stop-note">
+        تنبيه الطلب الجديد: {order.ringStop.action === 'acknowledged' ? 'استلمه' : 'أوقف الرنّة'}{' '}
+        {order.ringStop.by ?? 'فريق المتجر'} · {formatDateTime(order.ringStop.at)}
+      </div>
+    )}
+    </>
   );
 }
 

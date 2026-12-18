@@ -127,6 +127,8 @@ const EnvSchema = z.object({
   GUEST_MAX_PER_IP_HOUR: z.coerce.number().int().positive().optional(),
   /** A pending order older than this (minutes) is flagged in the back office (late, unconfirmed). */
   PENDING_ALERT_MINUTES: z.coerce.number().int().min(1).max(24 * 60).default(15),
+  /** «رنّة الطلب الجديد» in the store panel: minutes a new order rings (1–5, never longer). */
+  STORE_RING_MINUTES: z.coerce.number().int().min(1).max(5).default(5),
   /** Cancel pending orders the store has not confirmed after this many minutes. 0 = never (default). */
   PENDING_AUTO_CANCEL_MINUTES: z.coerce.number().int().min(0).max(7 * 24 * 60).default(0),
   /** «إدارة العمليات»: a confirmed order still without a driver after this many minutes is late. */
@@ -338,6 +340,8 @@ export interface LimitsConfig {
 /** «تنبيهات الطلبات»: when an unconfirmed order counts as late, and the optional auto-cancel. */
 export interface OrderAlertsConfig {
   pendingAlertMinutes: number;
+  /** «رنّة الطلب الجديد»: a store's new order rings in its panel for at most this many minutes (≤ 5). */
+  ringMinutes: number;
   /** «إدارة العمليات» delays (minutes): no driver yet after confirmation / still on the road. */
   assignMinutes: number;
   deliveryMinutes: number;
@@ -504,6 +508,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     returns: { windowDays: e.RETURN_WINDOW_DAYS, refusalWarnAt: e.REFUSAL_WARN_AT },
     orderAlerts: {
       pendingAlertMinutes: e.PENDING_ALERT_MINUTES,
+      ringMinutes: e.STORE_RING_MINUTES,
       assignMinutes: e.SLA_ASSIGN_MINUTES,
       deliveryMinutes: e.SLA_DELIVERY_MINUTES,
       driverLocationStaleMinutes: e.DRIVER_LOCATION_STALE_MINUTES,

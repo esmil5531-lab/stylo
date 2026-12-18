@@ -246,6 +246,8 @@ export interface AdminOrderDetail extends AdminOrder {
   customerRecord: CustomerRecord | null;
   /** «واتساب للمندوب»: dispatch staff only, active orders with a driver (never the delivery code). */
   driverContact: { whatsappUrl: string; text: string } | null;
+  /** «رنّة الطلب الجديد»: who stopped it in the store panel, or null. */
+  ringStop: { action: RingStopAction; by: string | null; at: string } | null;
 }
 
 // ---------------------------------------------------------------- 0005: store panel, products, reports
@@ -651,6 +653,15 @@ export interface OrderAlerts {
   };
   unassigned: { count: number; oldestAt: string | null } | null;
   autoCancelMinutes: number;
+  /** «رنّة الطلب الجديد»: store teams only (null for Stylo staff). */
+  ringing: RingingAlert | null;
+}
+
+export type RingStopAction = 'acknowledged' | 'silenced';
+export interface RingingAlert {
+  /** The ring lasts at most this long per order (server clock). */
+  minutes: number;
+  items: { id: string; orderNumber: number; placedAt: string; endsAt: string }[];
 }
 
 // ---------------------------------------------------------------- «إدارة العمليات»

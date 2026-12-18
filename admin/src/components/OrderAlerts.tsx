@@ -5,8 +5,10 @@ import { Link, useLocation } from 'react-router';
 import { useOrderAlerts, usePushSettings } from '@/api/hooks';
 import { enableWebPush, webPushSupported } from '@/lib/webPush';
 import type { Me } from '@/api/types';
+import { chime, unlockAudio } from '@/lib/alertSound';
 
 import { Count } from './inputs';
+import { StoreRing } from './StoreRing';
 import { OrderNo } from './ui';
 
 /**
@@ -36,35 +38,6 @@ function writeStore(key: string, value: string) {
   } catch {
     /* private mode: alerts still work for this page */
   }
-}
-
-let audio: AudioContext | null = null;
-function unlockAudio() {
-  try {
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') void audio.resume();
-  } catch {
-    /* no Web Audio */
-  }
-}
-/** Two soft notes (no sound file to load). */
-function chime() {
-  if (!audio || audio.state !== 'running') return;
-  const ctx = audio;
-  const t = ctx.currentTime;
-  [880, 1175].forEach((freq, i) => {
-    const start = t + i * 0.18;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.4);
-  });
 }
 
 /** «منذ 25 د» · «منذ 3 س» · «منذ يومين». */
@@ -128,7 +101,8 @@ export function OrderAlertsBar({ me }: { me: Me }) {
     setFresh(newest);
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
-    if (soundOn) chime();
+    // Store teams hear the longer «رنّة» instead (StoreRing); Stylo staff keep the short chime.
+    if (soundOn && !me.store) chime();
     if (notifyState() === 'granted' && document.hidden) {
       try {
         new Notification('طلب جديد في ستايلو', {
@@ -142,7 +116,7 @@ export function OrderAlertsBar({ me }: { me: Me }) {
     }
     // soundOn is read at the moment the order arrives, on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newest, me.id, qc]);
+  }, [newest, me.id, me.store, qc]);
 
   const pendingCount = alerts.data?.pending.count ?? 0;
   useEffect(() => {
@@ -157,10 +131,12 @@ export function OrderAlertsBar({ me }: { me: Me }) {
 
   if (!enabled || !alerts.data) return null;
   const { pending, late, unassigned, autoCancelMinutes } = alerts.data;
+  // «رنّة الطلب الجديد» (store teams): always on top, on every page, never folded away.
+  const ringBar = alerts.data.ringing ? <StoreRing ringing={alerts.data.ringing} soundOn={soundOn} /> : null;
   const anyAlert = pending.count > 0 || late.count > 0 || (unassigned?.count ?? 0) > 0;
   // The sound / notification switches: with an alert, and always on the overview and orders pages.
   const showTools = anyAlert || pathname === '/' || pathname.startsWith('/orders');
-  if (!anyAlert && !showTools) return null;
+  if (!anyAlert && !showTools) return <div className="order-alerts">{ringBar}</div>;
   const toggleSound = () => {
     unlockAudio();
     const next = !soundOn;
@@ -183,6 +159,7 @@ export function OrderAlertsBar({ me }: { me: Me }) {
 
   return (
     <div className="order-alerts" aria-live="polite">
+      {ringBar}
       <button
         type="button"
         className={`order-alerts-toggle ${tone}${fresh ? ' is-fresh' : ''}`}
